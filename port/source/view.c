@@ -43,6 +43,10 @@ void picture_draw(bool zoom, int dx, int dy)
         top = 0;
     u16 *screen = bgGetGfxPtr(bg);
     int x0 = w < 256 ? (256 - w) / 2 : 0, y0 = h < 192 ? (192 - h) / 2 : 0;
+    // A smaller fitted image leaves part of the zoomed frame visible unless
+    // the letterbox is cleared. Panning at the same size needs no extra fill.
+    if (!zoom && (w < 256 || h < 192))
+        dmaFillHalfWords(0, screen, 256 * 192 * 2);
     unsigned xs[256];
     for (int x = 0; x < w && x < 256; x++)
         xs[x] = (x + left) * width / w;
@@ -67,7 +71,7 @@ bool picture_open(const char *path)
     videoSetMode(MODE_5_2D);
     bgHide(0);
     bg = bgInit(2, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
-    dmaFillHalfWords(0, bgGetGfxPtr(bg), 256 * 192 * 2);
+
     left = top = 0;
     picture_draw(false, 0, 0);
     return true;
