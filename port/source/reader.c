@@ -1,0 +1,218 @@
+#include "reader.h"
+#include <stdlib.h>
+#include <string.h>
+
+Encoding encoding;
+unsigned page;
+long pages[512];
+bool more;
+static FILE *file;
+static unsigned char *glyphs, *widths;
+static uint32_t block[256];
+static long length, bom;
+static Encoding detected;
+
+static int unit(FILE *f, Encoding enc)
+{
+    int a = fgetc(f);
+    if (a == EOF)
+        return EOF;
+    int b = fgetc(f);
+    if (b == EOF)
+        return 0xfffd;
+    return enc == UTF16LE ? a + b * 256 : b + a * 256;
+}
+
+int read_codepoint(FILE *f, Encoding enc)
+{
+    if (enc == UTF16LE || enc == UTF16BE) {
+        int c = unit(f, enc);
+        if (c < 0xd800 || c > 0xdfff)
+            return c;
+        if (c >= 0xdc00)
+            return 0xfffd;
+        long pos = ftell(f);
+        int d = unit(f, enc);
+        if (d >= 0xdc00 && d <= 0xdfff)
+            return 0x10000 + (c - 0xd800) * 1024 + d - 0xdc00;
+        if (pos >= 0)
+            fseek(f, pos, SEEK_SET);
+        return 0xfffd;
+    }
+    int c = fgetc(f);
+    if (c < 128 || enc == LATIN1)
+        return c;
+    if (c < 194 || c > 244)
+        return 0xfffd;
+    int n = c < 224 ? 1 : c < 240 ? 2 : 3;
+    int min = n == 1 ? 128 : n == 2 ? 2048 : 65536;
+    c &= 127 >> (n + 1);
+    while (n--) {
+        int b = fgetc(f);
+        if ((b & 192) != 128) {
+            if (b != EOF)
+                ungetc(b, f);
+            return 0xfffd;
+        }
+        c = c * 64 + (b & 63);
+    }
+    return c < min || c > 0x10ffff || (c >= 0xd800 && c <= 0xdfff) ? 0xfffd : c;
+}
+
+static bool font(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f)
+        return false;
+    if (fseek(f, 0, SEEK_END)) {
+        fclose(f);
+        return false;
+    }
+    long size = ftell(f);
+    rewind(f);
+    bool ok = false;
+    if (size >= 65560 && size <= 1024 * 1024) {
+        glyphs = malloc(size);
+        widths = malloc(65536);
+        if (glyphs && widths && fread(glyphs, 1, size, f) == (size_t)size) {
+            char name[80];
+            snprintf(name, sizeof(name), "%s", path);
+            name[strlen(name) - 1] = 'w';
+            FILE *w = fopen(name, "rb");
+            if (w) {
+                ok = fread(widths, 1, 65536, w) == 65536;
+                fclose(w);
+            }
+            glyphs[0] = 0;
+            unsigned pos = 65536;
+            for (unsigned i = 0; i < 65536; i++) {
+                if (!(i & 255))
+                    block[i >> 8] = pos;
+                pos += glyphs[i];
+                if (pos + 24 > (unsigned)size || widths[i] > 17 || (pos & 1))
+                    ok = false;
+            }
+        }
+    }
+    fclose(f);
+    if (!ok) {
+        free(glyphs);
+        free(widths);
+        glyphs = widths = NULL;
+    }
+    return ok;
+}
+
+bool reader_open(const char *name)
+{
+    file = fopen(name, "rb");
+    if (!file)
+        return false;
+    if (fseek(file, 0, SEEK_END) || (length = ftell(file)) < 0) {
+        reader_close();
+        return false;
+    }
+    rewind(file);
+    int a = fgetc(file), b = fgetc(file), c = fgetc(file);
+    detected = UTF8;
+    bom = 0;
+    if (a == 255 && b == 254) {
+        detected = UTF16LE;
+        bom = 2;
+    } else if (a == 254 && b == 255) {
+        detected = UTF16BE;
+        bom = 2;
+    } else if (a == 239 && b == 187 && c == 191)
+        bom = 3;
+    encoding = detected;
+    page = 0;
+    pages[0] = bom;
+    if (!font("/moonshell-next/font12.glf") && !font("/moonshl2/tfontjpn/font12.glf"))
+        font("/fishell2/tfontjpn/font12.glf");
+    return true;
+}
+
+void reader_close(void)
+{
+    if (file)
+        fclose(file);
+    file = NULL;
+    free(glyphs);
+    free(widths);
+    glyphs = widths = NULL;
+}
+
+void reader_cycle(void)
+{
+    encoding = (encoding + 1) % 4;
+    page = 0;
+    pages[0] = encoding == detected ? bom : 0;
+}
+
+const char *reader_encoding(void)
+{
+    return (const char *[]){"UTF-8", "UTF-16 LE", "UTF-16 BE", "Latin-1"}[encoding];
+}
+
+void reader_render(uint16_t *screen)
+{
+    more = false;
+    if (fseek(file, pages[page], SEEK_SET)) {
+        printf(" Read failed");
+        return;
+    }
+    int x = 0, y = 0;
+    if (glyphs)
+        for (unsigned i = 16 * 256; i < 256 * 192; i++)
+            screen[i] = 0x9ca2;
+    while (y < (glyphs ? 13 : 20)) {
+        int ch = read_codepoint(file, encoding);
+        if (ch == EOF)
+            break;
+        if (ch == '\r') {
+            long pos = ftell(file);
+            if (read_codepoint(file, encoding) != '\n' && pos >= 0)
+                fseek(file, pos, SEEK_SET);
+            ch = '\n';
+        }
+        if (ch == '\n') {
+            if (!glyphs)
+                putchar('\n');
+            x = 0;
+            y++;
+            continue;
+        }
+        if (ch < 32)
+            ch = ' ';
+        if (!glyphs) {
+            putchar(ch < 127 ? ch : '?');
+            if (++x == 31) {
+                putchar('\n');
+                x = 0;
+                y++;
+            }
+        } else {
+            if (ch > 65535 || !glyphs[ch] || !widths[ch])
+                ch = '?';
+            int w = widths[ch] ? widths[ch] : 8;
+            unsigned offset = block[ch >> 8];
+            for (int i = ch & ~255; i <= ch; i++)
+                offset += glyphs[i];
+            const uint16_t *g = (const uint16_t *)(glyphs + offset);
+            for (int row = 0; row < 12; row++)
+                for (int col = 0; col < 16; col++)
+                    if (g[row] & (1u << col))
+                        screen[(19 + y * 13 + row) * 256 + 4 + x + col] = 0xffff;
+            x += w;
+            if (x >= 232) {
+                x = 0;
+                y++;
+            }
+        }
+    }
+    long pos = ftell(file);
+    if (page < 511 && pos > pages[page] && pos < length) {
+        pages[page + 1] = pos;
+        more = true;
+    }
+}

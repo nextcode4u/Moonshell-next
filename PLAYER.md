@@ -18,3 +18,9 @@ Try PCM WAV, MP2, MP3, Ogg Vorbis, FLAC, DPG with MP2 audio, JPEG, PNG, BMP, sti
 MP3 artwork uses a small ID3v2.3 or v2.4 picture. Folder covers can use `jacket.bmp`, `cover.jpg` or `cover.png`. To try a skin, open a compatible `.skn` file. Only browser backgrounds are imported. To use them on startup, copy the skin to `/moonshell-next/default.skn`. The player also checks `/fishell2/skins/default.skn` and `/moonshl2/internal/default.skn`.
 
 Game music uses the inherited AY, GBS, HES, KSS, NSF and SAP decoders. L/R changes tracks within a file first. Tracks have a three-minute limit. Only a silent two-track NSF has been exercised in emulation.
+
+### Reading text
+
+The reader recognizes UTF-8 and byte-order marks for UTF-16. Press X to cycle through UTF-8, UTF-16 LE, UTF-16 BE and Latin-1. Changing encoding returns to page one.
+
+For non-ASCII characters, put a matching MoonShell `font12.glf` and `font12.glw` pair in `/moonshell-next/`. The reader also checks the existing Japanese font folders in MoonShell and FishShell. Missing characters appear as question marks.

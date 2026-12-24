@@ -15,6 +15,7 @@
 #include "movie.h"
 #include "skin.h"
 #include "settings.h"
+#include "reader.h"
 #include "../../source/arm9/source/extlink_filestruct.h"
 
 _Static_assert(sizeof(TExtLinkBody) == 4624, "EXT0 layout changed");
@@ -42,9 +43,7 @@ static void restore_top(void)
 }
 static const char *notice;
 static bool zoom;
-static FILE *reader;
-static long pages[512];
-static int page;
+
 static enum Kind mode = FOLDER;
 static const int rows = 14;
 
@@ -166,41 +165,12 @@ static void label(const char *s, int limit)
         putchar((unsigned char)*s < 32 ? '?' : *s);
 }
 
-static void text_page(void)
-{
-    header(&top, "Text reader");
-    if (fseek(reader, pages[page], SEEK_SET)) {
-        printf(" Read failed");
-        return;
-    }
-    int col = 0;
-    for (int lines = 0; lines < 20;) {
-        int ch = fgetc(reader);
-        if (ch == EOF)
-            break;
-        if (ch == '\r')
-            continue;
-        if (ch == '\n') {
-            putchar('\n');
-            lines++;
-            col = 0;
-            continue;
-        }
-        putchar(ch < 32 ? ' ' : ch);
-        if (++col == 31) {
-            putchar('\n');
-            lines++;
-            col = 0;
-        }
-    }
-    if (page < 511)
-        pages[page + 1] = ftell(reader);
-}
-
 static void draw(void)
 {
-    if (mode == TEXT)
-        text_page();
+    if (mode == TEXT) {
+        header(&top, "Text reader");
+        reader_render(wall);
+    }
     if (mode == MUSIC || mode == FOLDER) {
         header(&top, mode == MUSIC ? "Now playing" : "Moonshell-next");
         if (count) {
@@ -257,7 +227,8 @@ static void draw(void)
     else if (mode == IMAGE)
         printf("\n A Fit / original size\n D-pad Pan\n B Back");
     else
-        printf("\n Page %d\n Left / Right Turn page\n B Back", page + 1);
+        printf("\n Page %u\n Left / Right Turn page\n X Encoding: %s\n B Back", page + 1,
+               reader_encoding());
 }
 
 static void back(void)
@@ -272,8 +243,10 @@ static void back(void)
         prefs.movie = volume;
     if (mode == MUSIC || mode == VIDEO)
         audio_close();
-    if (mode == TEXT)
-        fclose(reader);
+    if (mode == TEXT) {
+        reader_close();
+        skin_draw(wall, false, -1);
+    }
     if (mode == IMAGE || mode == VIDEO) {
         if (mode == VIDEO)
             movie_close();
@@ -334,7 +307,7 @@ static void open_item(void)
         notice = "Bad or oversized image";
         return;
     }
-    if (item.kind == TEXT && !(reader = fopen(item.name, "rb"))) {
+    if (item.kind == TEXT && !reader_open(item.name)) {
         notice = "Cannot read text";
         return;
     }
@@ -545,7 +518,9 @@ int main(int argc, char **argv)
             } else if (mode == TEXT) {
                 if ((k & KEY_LEFT) && page)
                     page--;
-                if ((k & KEY_RIGHT) && page < 511 && pages[page + 1] >= 0 && fgetc(reader) != EOF)
+                if (k & KEY_X)
+                    reader_cycle();
+                else if ((k & KEY_RIGHT) && more)
                     page++;
             }
             draw();

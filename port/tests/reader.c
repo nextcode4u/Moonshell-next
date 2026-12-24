@@ -1,0 +1,25 @@
+#include "../source/reader.h"
+#include <assert.h>
+#include <string.h>
+
+static void chars(Encoding e, const unsigned char *data, size_t size, int first, int second)
+{
+    FILE *f = tmpfile();
+    assert(f && fwrite(data, 1, size, f) == size);
+    rewind(f);
+    assert(read_codepoint(f, e) == first);
+    assert(read_codepoint(f, e) == second);
+    assert(read_codepoint(f, e) == EOF);
+    fclose(f);
+}
+int main(void)
+{
+    chars(UTF8, (unsigned char *)"\xe6\x97\xa5\xc3\xa9", 5, 0x65e5, 233);
+    chars(UTF8, (unsigned char *)"\xf0\x9f\x8c\x99!", 5, 0x1f319, 33);
+    chars(UTF8, (unsigned char *)"\xe2!", 2, 0xfffd, 33);
+    chars(UTF16LE, (unsigned char *)"\x3c\xd8\x19\xdf!\0", 6, 0x1f319, 33);
+    chars(UTF16BE, (unsigned char *)"\x65\xe5\x00!", 4, 0x65e5, 33);
+    chars(UTF16BE, (unsigned char *)"\xd8\x00\x00!", 4, 0xfffd, 33);
+    chars(LATIN1, (unsigned char *)"\xe9!", 2, 233, 33);
+    puts("PASS UTF-8, UTF-16, Latin-1 and malformed character recovery");
+}
