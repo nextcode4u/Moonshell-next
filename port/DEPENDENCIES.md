@@ -1,0 +1,14 @@
+# Player build inputs
+
+The Makefile uses the BlocksDS 2.1.0 ARM9 rules and stock Maxmod ARM7. Keep certificates, NAND, BIOS, game data, legacy executables, commercial skins, music and generated media outside distributable builds. This target uses no original runtime asset bundle.
+
+| Component | Source | Terms and changes |
+|---|---|---|
+| Project | [FishShell2 snapshot](https://github.com/ipwndev/fishshell2/tree/9173b12ff2b8295f2aaf1a1423418072f2f5e2a4) | See [project license](../source/license.txt). Retain the inherited project license with this target. |
+| MPEG audio | [libmad](../source/arm9/source/plugin/Sound/libmp3) | GPL-2.0-or-later. Corrected the declared output span of fastsdct. |
+| Vorbis | [Tremor](../source/arm9/source/plugin/Sound/libogg/COPYING) | Xiph BSD-style license. Excluded legacy plugin includes and initialized the raw-seek end-of-stream flag. |
+| MPEG video | [libmpeg2](../source/arm9/source/plugin/Video/libmpeg2) | GPL-2.0-or-later per source headers. Legacy console and allocator includes are conditional. |
+| Images and zlib | [stb_image 2.34](https://github.com/nothings/stb/blob/1da9ade1e66195252114f5da497f244704a6c58d/stb_image.h) | Unmodified, dual MIT/public domain. See [notice](stb/LICENSE). |
+| FLAC | [dr_flac 0.13.4](https://github.com/mackron/dr_libs/blob/806ee9ada8ca9827b22f76827f739c290f37ba48/dr_flac.h) | Unmodified, MIT-0 or public domain as documented in the header. |
+
+This inventory covers the active player target. The original desktop utilities, companion apps, fonts, skins and unused plugins still require individual review before distribution.

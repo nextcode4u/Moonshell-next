@@ -2,6 +2,16 @@
 
 The first playable milestone is opening a folder, playing a WAV, pausing, seeking, and returning to the same file without losing the selection. Keep the DS memory budget viable before adding DSi enhancements.
 
+## Current milestone
+
+- [x] Build the player and probe independently using BlocksDS 2.1.0. Keep the historical player outside the active build.
+- [x] Browse folders, stream WAV, pause, seek, resume and keep the selected file in melonDS.
+- [x] Exercise MP3, Vorbis, FLAC, MP2-backed DPG0, text paging, PNG and two generations of skin backgrounds. See [tests and limits](TESTING.md).
+- [x] Add host regression tests for WAV, artwork, background loading and saved preferences.
+- [ ] Confirm this build on a physical DSi SD card and DS flashcart. Compare against the reference player on the same media.
+
+The current interface uses the BlocksDS console over bitmap backgrounds. Full theme rendering, companion apps, languages, format coverage and hardware validation are still open.
+
 ## 1. Establish the baseline
 
 - [x] Preserve [FishShell2 at 9173b12](https://github.com/ipwndev/fishshell2/tree/9173b12ff2b8295f2aaf1a1423418072f2f5e2a4) on main. Develop on next.
@@ -15,7 +25,7 @@ The first playable milestone is opening a folder, playing a WAV, pausing, seekin
 - [ ] Review [IPC6](source/ipc6.h), ARM7 timers, audio buffers, touch, lid and wake handling. Check for collisions with libnds services. Verify repeated start, stop and wake cycles without dropped input.
 - [ ] Adapt [legacy FAT calls](source/arm9/source/gba_nds_fat) to mounted filesystems. Start read-only. Exercise DLDI and native DSi SD independently. Test long Unicode paths, fragmented files and missing assets before enabling writes.
 - [ ] Restore the file list, fonts, skins, touch controls and settings in an isolated data directory. Avoid overwriting an existing MoonShell installation.
-- [ ] Complete the WAV milestone, then MP3, Ogg, MIDI and game music. Measure buffering and underruns while browsing. Restore DPG audio/video sync, text and images before tackling feature gaps.
+- [ ] Finish remaining music coverage including MIDI and game music. Measure buffering and underruns while browsing. Restore DPG audio/video sync, text and images before tackling feature gaps.
 
 ## 3. Match MoonShell 2.10 Stable
 
