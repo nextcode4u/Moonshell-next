@@ -1,0 +1,107 @@
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "../source/wave.h"
+#include "../source/skin.h"
+#include "../source/settings.h"
+#include "../source/art.h"
+#define STBI_ONLY_PNG
+#define STB_IMAGE_IMPLEMENTATION
+#include "../stb/stb_image.h"
+
+static void wave_tests(void)
+{
+    unsigned char wav[] = {'R', 'I', 'F',  'F',  50, 0, 0, 0,   'W', 'A', 'V',  'E',
+                           'J', 'U', 'N',  'K',  1,  0, 0, 0,   1,   0,   'f',  'm',
+                           't', ' ', 16,   0,    0,  0, 1, 0,   1,   0,   0x40, 0x1f,
+                           0,   0,   0x40, 0x1f, 0,  0, 1, 0,   8,   0,   'd',  'a',
+                           't', 'a', 4,    0,    0,  0, 0, 128, 255, 64};
+    Wave w;
+    int16_t pcm[8];
+    for (unsigned i = 0; i <= sizeof(wav); i++) {
+        FILE *f = tmpfile();
+        assert(f);
+        assert(fwrite(wav, 1, i, f) == i);
+        assert(wave_open(f, &w) == (i == sizeof(wav)));
+        if (i == sizeof(wav)) {
+            assert(w.rate == 8000 && w.start == 54 && w.bytes == 4);
+            assert(wave_read(f, &w, 0, pcm, 8) == 4);
+            assert(pcm[0] == -32768 && pcm[1] == -32768 && pcm[2] == 0 && pcm[4] == 32512);
+            assert(wave_read(f, &w, 4, pcm, 1) == 0);
+        }
+        fclose(f);
+    }
+    for (int i = 0; i < 4; i++) {
+        unsigned index = (unsigned[]){16, 32, 44, 50}[i];
+        unsigned char old = wav[index];
+        wav[index] = 255;
+        FILE *f = tmpfile();
+        assert(f && fwrite(wav, 1, sizeof(wav), f) == sizeof(wav));
+        assert(!wave_open(f, &w));
+        fclose(f);
+        wav[index] = old;
+    }
+    wav[32] = 2;
+    wav[38] = 0;
+    wav[39] = 125;
+    wav[42] = 4;
+    wav[44] = 16;
+    FILE *f = tmpfile();
+    assert(f && fwrite(wav, 1, sizeof(wav), f) == sizeof(wav));
+    assert(wave_open(f, &w) && wave_read(f, &w, 0, pcm, 1) == 1);
+    assert(pcm[0] == -32768 && pcm[1] == 16639);
+    fclose(f);
+}
+
+static void artwork_tests(void)
+{
+    unsigned char tag[] = {'I', 'D', '3', 3,   0,  0, 0, 0, 0,   27,  'A', 'P', 'I',
+                           'C', 0,   0,   0,   17, 0, 0, 0, 'i', 'm', 'a', 'g', 'e',
+                           '/', 'p', 'n', 'g', 0,  3, 0, 1, 2,   3,   4};
+    for (int v = 3; v <= 4; v++) {
+        tag[3] = v;
+        for (unsigned i = 0; i <= sizeof(tag); i++) {
+            FILE *f = tmpfile();
+            assert(f && fwrite(tag, 1, i, f) == i);
+            long start;
+            unsigned len;
+            bool success = id3_cover(f, &start, &len);
+            assert(success == (i == sizeof(tag)));
+            if (success)
+                assert(start == 33 && len == 4);
+            fclose(f);
+        }
+    }
+}
+
+int main(int argc, char **argv)
+{
+    assert(argc >= 2);
+    artwork_tests();
+    puts("PASS ID3v2.3/2.4 artwork offsets and truncation");
+    wave_tests();
+    puts("PASS PCM chunks, padding, short reads, lengths and stereo conversion");
+    for (int i = 1; i < argc; i++) {
+        assert(skin_load(argv[i]));
+        static uint16_t top[256 * 192], bottom[256 * 192];
+        skin_draw(top, false, -1);
+        skin_draw(bottom, true, 4);
+        assert(top[0] & 0x8000);
+        assert(bottom[4 * 8 * 256] == (0x8000 | 4 | (11 << 5) | (16 << 10)));
+        assert(!skin_load("/dev/null"));
+    }
+    puts("PASS skin loading and selection highlight");
+    prefs.music = 55;
+    assert(settings_save());
+    prefs.music = 33;
+    assert(settings_save());
+    prefs.music = 1;
+    settings_load();
+    assert(prefs.music == 33);
+    assert(remove("data/settings.ini") == 0);
+    settings_load();
+    assert(prefs.music == 55);
+    puts("PASS settings update and fallback");
+    return 0;
+}

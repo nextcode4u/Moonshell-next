@@ -1,0 +1,32 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+base=$PWD
+dir=$(mktemp -d)
+trap 'rm -r "$dir"' EXIT
+cc -std=c11 -g -Wall -Wextra -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
+  '-DROOT="data"' tests/host.c source/art.c source/wave.c source/skin.c source/settings.c -lm -o "$dir/check"
+cd "$dir"
+python3 - <<'PY'
+from struct import pack
+from pathlib import Path
+import zlib
+names = [b'FL_BG_Top.b15', b'FL_BG_Bottom.b15']
+directory = bytearray(32)
+data = bytearray()
+for name in names:
+    directory.extend(bytes([len(name)]) + name + b'\0')
+for i, name in enumerate(names):
+    raw = pack('<HHI',256,192,0) + pack('<H',0xff80+i)*49152
+    packed = zlib.compress(raw)
+    directory[16*i:16*i+16] = pack('<IIII',directory.index(name)-1,len(raw),len(packed),
+                                    52+len(directory)+len(data))
+    data.extend(packed)
+for engine, version in [('MoonShell2',5), ('FishShell2',4)]:
+    header = f'Skin files package for {engine} type.{version}'.encode()
+    Path(engine+'.skn').write_bytes(pack('<B43sII',42,header,2,len(directory))+directory+data)
+PY
+if [ -f "$base/../filesys/fishell2/skins/default.skn" ]; then
+    set -- "$base/../filesys/fishell2/skins/default.skn" "$@"
+fi
+"$dir/check" MoonShell2.skn FishShell2.skn "$@"
