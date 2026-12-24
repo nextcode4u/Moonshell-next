@@ -3,6 +3,8 @@
 #include <string.h>
 #include <strings.h>
 #include "audio.h"
+#include "midi.h"
+static bool midi;
 #include "gme.h"
 static Music_Emu *game;
 unsigned track, tracks;
@@ -144,6 +146,8 @@ static int16_t sample(mad_fixed_t value)
 
 static unsigned read_pcm(int16_t *dst, unsigned count)
 {
+    if (midi)
+        return midi_read(dst, count);
     if (game) {
         unsigned limit = GAME_RATE * GAME_SECONDS;
         if (position >= limit || gme_track_ended(game))
@@ -215,7 +219,7 @@ static mm_word fill(mm_word count, mm_addr buffer, mm_stream_formats format)
         if (got < count) {
             eof = true;
             if (ferror(file) ||
-                (!game && !mpeg &&
+                (!midi && !game && !mpeg &&
                  position < ((vorbis || flac) ? decoded_frames : wave.bytes / wave.stride)))
                 audio_error = "Audio read failed";
         }
@@ -231,6 +235,9 @@ void audio_close(void)
 {
     if (running)
         mmStreamClose();
+    if (midi)
+        midi_close();
+    midi = false;
     if (mpeg) {
         mad_frame_finish(&frame);
         mad_stream_finish(&input);
@@ -291,7 +298,13 @@ bool audio_open(const char *path)
         return false;
     }
     const char *ext = strrchr(path, '.');
-    if (game_extension(ext)) {
+    if (ext && (!strcasecmp(ext, ".mid") || !strcasecmp(ext, ".midi"))) {
+        audio_error = midi_open(path, isDSiMode());
+        if (audio_error)
+            goto fail;
+        midi = true;
+        rate = MIDI_RATE;
+    } else if (game_extension(ext)) {
         if (!open_game(file))
             goto fail;
     } else if (ext && !strcasecmp(ext, ".flac")) {
@@ -368,6 +381,8 @@ fail:
 unsigned audio_seconds(void) { return rate ? position / rate : 0; }
 unsigned audio_length(void)
 {
+    if (midi)
+        return midi_length();
     if (game)
         return GAME_SECONDS;
     if (vorbis || flac)
@@ -388,7 +403,8 @@ void audio_seek(int seconds)
     position = (unsigned)target * rate;
     if (movie)
         remaining = end - first - (uint64_t)target * bitrate / 8;
-    bool ok = game     ? !gme_seek(game, target * 1000L)
+    bool ok = midi     ? midi_seek(target)
+              : game   ? !gme_seek(game, target * 1000L)
               : flac   ? drflac_seek_to_pcm_frame(flac, position)
               : vorbis ? !ov_pcm_seek(&ogg, position)
               : mpeg   ? reset_mpeg(first + (uint64_t)target * bitrate / 8)

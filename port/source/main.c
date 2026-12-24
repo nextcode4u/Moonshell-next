@@ -57,8 +57,9 @@ static enum Kind kind(const char *path)
         return SKIN;
     if (!strcasecmp(e, ".dpg"))
         return VIDEO;
-    if (game_extension(e) || !strcasecmp(e, ".flac") || !strcasecmp(e, ".ogg") ||
-        !strcasecmp(e, ".wav") || !strcasecmp(e, ".mp3") || !strcasecmp(e, ".mp2"))
+    if (!strcasecmp(e, ".mid") || !strcasecmp(e, ".midi") || game_extension(e) ||
+        !strcasecmp(e, ".flac") || !strcasecmp(e, ".ogg") || !strcasecmp(e, ".wav") ||
+        !strcasecmp(e, ".mp3") || !strcasecmp(e, ".mp2"))
         return MUSIC;
     if (!strcasecmp(e, ".jpg") || !strcasecmp(e, ".jpeg") || !strcasecmp(e, ".png") ||
         !strcasecmp(e, ".bmp") || !strcasecmp(e, ".gif"))

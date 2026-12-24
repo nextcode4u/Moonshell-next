@@ -26,3 +26,5 @@ The reader recognizes UTF-8 and byte-order marks for UTF-16. Press X to cycle th
 For non-ASCII characters, put a matching MoonShell `font12.glf` and `font12.glw` pair in `/moonshell-next/`. The reader also checks the existing Japanese font folders in MoonShell and FishShell. Missing characters appear as question marks.
 
 Press Y in the text reader to save your page. Reopen the same file and press SELECT to return to the saved page. Bookmarks live under `/moonshell-next/bookmarks/` and require the same font layout. The reader supports up to 512 pages per document.
+
+For experimental MIDI playback, supply a small SoundFont at `/moonshell-next/bank.sf2`. The limits are 768 KiB on DS and 4 MiB on DSi. The player uses mono output with up to six voices on DS or twelve on DSi. Seeking restores controls and skips notes already in progress.

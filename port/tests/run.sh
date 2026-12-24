@@ -11,7 +11,10 @@ cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/index.c sou
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/reader.c source/reader.c -o "$dir/reader"
 "$dir/reader"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DROOT="marks"' tests/bookmark.c source/bookmark.c source/reader.c -o "$dir/marks-test"
+cc -std=c11 -fsanitize=address,undefined -no-pie '-DBANK_PATH="bank.sf2"' tests/midi.c source/midi.c -lm -o "$dir/midi-test"
 cd "$dir"
+python3 "$base/tests/silent.py"
+"$dir/midi-test"
 "$dir/marks-test"
 python3 - <<'PY'
 from struct import pack
