@@ -96,8 +96,10 @@
 #include <stdint.h>
 #include <alloca.h>
    
+#ifndef MOONSHELL_NEXT
 #include "plugin.h"
 #include "plugin_def.h"
+#endif
 
 #include "config_types.h"
 
