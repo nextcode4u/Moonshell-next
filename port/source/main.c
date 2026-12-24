@@ -175,6 +175,79 @@ static void label(const char *s, int limit)
         putchar((unsigned char)*s < 32 ? '?' : *s);
 }
 
+static void back(void);
+static void draw(void);
+
+static void control_box(int x, int y, int w, int h, uint16_t color)
+{
+    for (int row = 0; row < h; row++) {
+        int pad = row == 0 || row == h - 1 ? 3 : row == 1 || row == h - 2 ? 1 : 0;
+        uint16_t *dst = sub + 256 * (row + y) + x;
+        for (int i = pad; i < w - pad; i++)
+            dst[i] = color;
+    }
+}
+
+static void playback_controls(void)
+{
+    unsigned sec = audio_seconds(), total = audio_length();
+    consoleSetCursor(&bottom, 1, 3);
+    printf("%02u:%02u / %02u:%02u   Vol %3u", sec / 60, sec % 60, total / 60, total % 60, volume);
+    control_box(8, 36, 240, 19, 0xaca4);
+    unsigned fill = total ? (uint64_t)sec * 240 / total : 0;
+    if (fill)
+        control_box(8, 36, fill > 240 ? 240 : fill, 19, 0xeb24);
+    const char *names[] = {mode == MUSIC ? "Prev" : "-5 sec",
+                           paused ? "Play" : "Pause",
+                           mode == MUSIC ? "Next" : "+5 sec",
+                           "Vol -",
+                           "Stop",
+                           "Vol +"};
+    for (int i = 0; i < 6; i++) {
+        int x = 8 + 80 * (i % 3), y = 60 + 36 * (i / 3);
+        control_box(x, y, 76, 32, i == 1 ? 0xb183 : 0xb906);
+        consoleSetCursor(&bottom, (x + 38 - 4 * strlen(names[i])) / 8, (y + 12) / 8);
+        printf("%s", names[i]);
+    }
+    consoleSetCursor(&bottom, 1, 17);
+    printf("A Play / Pause   B Stop\n Left / Right     Seek 5s\n Up / Down        Volume");
+    if (mode == MUSIC)
+        printf("\n L / R            Prev / Next\n X Play folder    %s",
+               prefs.autoplay ? "On" : "Off");
+}
+
+// Touch coordinates share the same card and progress bounds as the renderer.
+static unsigned media_key(void)
+{
+    touchPosition p;
+    touchRead(&p);
+    if (p.px < 8 || p.px >= 248)
+        return 0;
+    if (p.py >= 36 && p.py < 55) {
+        unsigned len = audio_length();
+        if (!len)
+            return 0;
+        int delta = (int)((uint64_t)(p.px - 8) * (len - 1) / 239) - (int)audio_seconds();
+        if (mode == MUSIC)
+            audio_seek(delta);
+        else if (!movie_seek(delta)) {
+            back();
+            notice = "Video seek failed";
+        }
+        draw();
+        return 0;
+    }
+    if (p.py < 60 || p.py >= 128 || (p.py - 60) % 36 >= 32 || (p.px - 8) % 80 >= 76)
+        return 0;
+    const unsigned actions[] = {mode == MUSIC ? KEY_L : KEY_LEFT,
+                                KEY_A,
+                                mode == MUSIC ? KEY_R : KEY_RIGHT,
+                                KEY_DOWN,
+                                KEY_B,
+                                KEY_UP};
+    return actions[(p.py - 60) / 36 * 3 + (p.px - 8) / 80];
+}
+
 static void draw(void)
 {
     if (mode == TEXT) {
@@ -247,11 +320,8 @@ static void draw(void)
             prefs.show_hidden ? "on" : "off", prefs.hide_system ? "off" : "on");
         if (notice)
             printf(" %.30s", notice);
-    } else if (mode == MUSIC) {
-        printf("\n A Pause / resume\n B Stop and return\n Left / Right   Seek 5s\n Up / Down      "
-               "Volume\n L / R          Prev / next\n X              Play folder");
-    } else if (mode == VIDEO)
-        printf("\n A Pause / resume\n B Stop and return\n Left / Right Seek 5s\n Up / Down Volume");
+    } else if (mode == MUSIC || mode == VIDEO)
+        playback_controls();
     else if (mode == IMAGE)
         printf("\n A Fit / original size\n D-pad Pan\n B Back");
     else
@@ -561,6 +631,14 @@ int main(int argc, char **argv)
                     second = audio_seconds();
                     draw();
                 }
+            }
+            if (mode == VIDEO && second != audio_seconds()) {
+                second = audio_seconds();
+                draw();
+            }
+            if (mode == MUSIC || mode == VIDEO) {
+                if (k & KEY_TOUCH)
+                    k = media_key();
             }
             if (pen(k))
                 draw();

@@ -13,6 +13,8 @@ Build with [BlocksDS](https://blocksds.skylyrac.net/docs/) 2.1.0 and run `make -
 | Settings | In the browser X toggles hidden files and Y toggles system files. SELECT saves these choices, the two volumes and folder playback to `/moonshell-next/settings.ini`. |
 | Exit | B closes media and keeps your selection. START exits the application. The launcher determines where you land. |
 
+Tap the playback bar to seek. The buttons underneath control playback, track changes and volume.
+
 Try PCM WAV, MP2, MP3, Ogg Vorbis, FLAC, DPG with MP2 audio, JPEG, PNG, BMP, still GIF or plain text. Audio supports one or two channels from 8 to 48 kHz. Above 32,768 Hz the output rate is halved. MPEG seeking and duration are approximate.
 
 MP3 artwork uses a small ID3v2.3 or v2.4 picture. Folder covers can use `jacket.bmp`, `cover.jpg` or `cover.png`. To try a skin, open a compatible `.skn` file. Supported skins supply backgrounds, row graphics and file icons. Tap Single or Double in the browser header to switch row sizes. To use them on startup, copy the skin to `/moonshell-next/default.skn`. The player also checks `/fishell2/skins/default.skn` and `/moonshl2/internal/default.skn`.
