@@ -11,5 +11,6 @@ The Makefile uses the BlocksDS 2.1.0 ARM9 rules and stock Maxmod ARM7. Keep cert
 | MPEG video | [libmpeg2](../source/arm9/source/plugin/Video/libmpeg2) | GPL-2.0-or-later per source headers. Legacy console and allocator includes are conditional. |
 | Images and zlib | [stb_image 2.34](https://github.com/nothings/stb/blob/1da9ade1e66195252114f5da497f244704a6c58d/stb_image.h) | Unmodified, dual MIT/public domain. See [notice](stb/LICENSE). |
 | FLAC | [dr_flac 0.13.4](https://github.com/mackron/dr_libs/blob/806ee9ada8ca9827b22f76827f739c290f37ba48/dr_flac.h) | Unmodified, MIT-0 or public domain as documented in the header. |
+| MIDI | [TinySoundFont and TinyMidiLoader](https://github.com/schellingb/TinySoundFont/tree/a3621a19c6504885cd9583e6e26c35bc954fc8ec) | MIT and zlib respectively. Original notices are in the headers. No SoundFont bundled. |
 
 This inventory covers the active player target. The original desktop utilities, companion apps, fonts, skins and unused plugins still require individual review before distribution.
