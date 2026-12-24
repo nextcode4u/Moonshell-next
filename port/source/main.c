@@ -16,6 +16,7 @@
 #include "skin.h"
 #include "settings.h"
 #include "reader.h"
+#include "editor.h"
 #include "bookmark.h"
 #include "../../source/arm9/source/extlink_filestruct.h"
 
@@ -29,7 +30,7 @@ static Entry *items;
 static int count, cursor, capacity;
 static PrintConsole top, bottom;
 static u16 *sub, *wall;
-static bool cover;
+static bool cover, rescan;
 static int selected_row = -2;
 
 static void restore_top(void)
@@ -315,7 +316,8 @@ static void draw(void)
     else if (mode == IMAGE)
         printf("\n A Fit / original size\n D-pad Pan\n B Back");
     else
-        printf("\n Page %u\n Left / Right Turn page\n X Encoding: %s\n Y Save bookmark\n SELECT "
+        printf("\n Page %u\n Left / Right Turn page\n X Encoding: %s\n A Edit a copy\n Y Save "
+               "bookmark\n SELECT "
                "Load bookmark\n B Back",
                page + 1, reader_encoding());
     if (mode == TEXT && notice)
@@ -336,6 +338,12 @@ static void back(void)
         audio_close();
     if (mode == TEXT) {
         reader_close();
+        if (rescan) {
+            char *original = strdup(items[cursor].name);
+            scan(original);
+            free(original);
+            rescan = false;
+        }
         skin_draw(wall, false, -1);
     }
     if (mode == IMAGE || mode == VIDEO) {
@@ -556,17 +564,24 @@ static void launch_path(const char *path)
         notice = "File missing or unsupported";
 }
 
+static void restore_bottom(void)
+{
+    videoSetModeSub(MODE_5_2D);
+    int id = bgInitSub(2, BgType_Bmp16, BgSize_B16_256x256, 2, 0);
+    bgSetPriority(id, 3);
+    sub = bgGetGfxPtr(id);
+    consoleInit(&bottom, 0, BgType_Text4bpp, BgSize_T_256x256, 12, 0, false, true);
+    bgSetPriority(4, 0);
+    selected_row = -2;
+}
+
 int main(int argc, char **argv)
 {
     videoSetMode(MODE_0_2D);
     videoSetModeSub(MODE_5_2D);
     vramSetBankA(VRAM_A_MAIN_BG);
     vramSetBankC(VRAM_C_SUB_BG);
-    int id = bgInitSub(2, BgType_Bmp16, BgSize_B16_256x256, 2, 0);
-    bgSetPriority(id, 3);
-    sub = bgGetGfxPtr(id);
-    consoleInit(&bottom, 0, BgType_Text4bpp, BgSize_T_256x256, 12, 0, false, true);
-    bgSetPriority(4, 0);
+    restore_bottom();
     header(&bottom, "Opening storage");
     mm_ds_system sys = {.fifo_channel = FIFO_MAXMOD};
     if (!fatInitDefault())
@@ -673,7 +688,12 @@ int main(int argc, char **argv)
             } else if (mode == TEXT) {
                 if ((k & KEY_LEFT) && page)
                     page--;
-                if (k & KEY_Y)
+                if (k & KEY_A) {
+                    consoleSelect(&top);
+                    skin_draw(wall, false, -1);
+                    notice = edit_copy(items[cursor].name, &rescan);
+                    restore_bottom();
+                } else if (k & KEY_Y)
                     notice = bookmark_save(items[cursor].name) ? "Bookmark saved"
                                                                : "Cannot save bookmark";
                 else if (k & KEY_SELECT)

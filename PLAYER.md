@@ -29,6 +29,10 @@ For non-ASCII characters, put a matching MoonShell `font12.glf` and `font12.glw`
 
 Press Y in the text reader to save your page. Reopen the same file and press SELECT to return to the saved page. Bookmarks live under `/moonshell-next/bookmarks/` and require the same font layout. The reader supports up to 512 pages per document.
 
+Press A to edit an ASCII text file up to 128 KiB. Type on the touch keyboard and move with the D-pad. L/R jumps to the beginning or end. START writes a new numbered copy in the same folder. B cancels. Edited copies use LF line endings.
+
+### MIDI
+
 For experimental MIDI playback, supply a small SoundFont at `/moonshell-next/bank.sf2`. The limits are 768 KiB on DS and 4 MiB on DSi. The player uses mono output with up to six voices on DS or twelve on DSi. Seeking restores controls and skips notes already in progress.
 
 ### Voice recorder
