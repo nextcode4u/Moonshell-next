@@ -12,3 +12,6 @@ extern bool paused;
 extern unsigned rate, volume;
 extern const char *audio_error;
 unsigned audio_milliseconds(void);
+extern unsigned track, tracks;
+bool game_step(int delta);
+bool game_extension(const char *ext);

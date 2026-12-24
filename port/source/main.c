@@ -57,8 +57,8 @@ static enum Kind kind(const char *path)
         return SKIN;
     if (!strcasecmp(e, ".dpg"))
         return VIDEO;
-    if (!strcasecmp(e, ".flac") || !strcasecmp(e, ".ogg") || !strcasecmp(e, ".wav") ||
-        !strcasecmp(e, ".mp3") || !strcasecmp(e, ".mp2"))
+    if (game_extension(e) || !strcasecmp(e, ".flac") || !strcasecmp(e, ".ogg") ||
+        !strcasecmp(e, ".wav") || !strcasecmp(e, ".mp3") || !strcasecmp(e, ".mp2"))
         return MUSIC;
     if (!strcasecmp(e, ".jpg") || !strcasecmp(e, ".jpeg") || !strcasecmp(e, ".png") ||
         !strcasecmp(e, ".bmp") || !strcasecmp(e, ".gif"))
@@ -208,6 +208,10 @@ static void draw(void)
             label(items[cursor].name, 90);
         }
         if (mode == MUSIC) {
+            if (tracks) {
+                consoleSetCursor(&top, 1, 7);
+                printf("Track %u / %u", track + 1, tracks);
+            }
             consoleSetCursor(&top, 1, 9);
             unsigned sec = audio_seconds(), len = audio_length();
             printf("%s  %02u:%02u / %02u:%02u\n\n %u Hz   Volume %u\n\n %s",
@@ -341,6 +345,8 @@ static void open_item(void)
 
 static void skip(int step, bool manual)
 {
+    if (game_step(step))
+        return;
     for (int i = cursor + step; i >= 0 && i < count; i += step) {
         if (items[i].kind != MUSIC)
             continue;

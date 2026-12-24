@@ -3,6 +3,33 @@
 #include <string.h>
 #include <strings.h>
 #include "audio.h"
+#include "gme.h"
+static Music_Emu *game;
+unsigned track, tracks;
+enum { GAME_SECONDS = 180, GAME_RATE = 22050 };
+bool game_extension(const char *ext) { return ext && gme_identify_extension(ext) != NULL; }
+static bool open_game(FILE *f)
+{
+    if (fseek(f, 0, SEEK_END))
+        return false;
+    long size = ftell(f);
+    if (size < 16 || size > (isDSiMode() ? 2 * 1024 * 1024 : 512 * 1024))
+        return false;
+    rewind(f);
+    void *data = malloc(size);
+    if (!data)
+        return false;
+    bool ok =
+        fread(data, 1, size, f) == (size_t)size && !gme_open_data(data, size, &game, GAME_RATE);
+    free(data);
+    if (!ok || !game || gme_track_count(game) < 1)
+        return false;
+    tracks = gme_track_count(game);
+    track = 0;
+    rate = GAME_RATE;
+    gme_ignore_silence(game, 1);
+    return !gme_start_track(game, 0);
+}
 #include "wave.h"
 #include "../../source/arm9/source/plugin/Sound/libogg/ivorbisfile.h"
 #include <limits.h>
@@ -117,6 +144,18 @@ static int16_t sample(mad_fixed_t value)
 
 static unsigned read_pcm(int16_t *dst, unsigned count)
 {
+    if (game) {
+        unsigned limit = GAME_RATE * GAME_SECONDS;
+        if (position >= limit || gme_track_ended(game))
+            return 0;
+        if (count > limit - position)
+            count = limit - position;
+        if (gme_play(game, count * 2, dst)) {
+            audio_error = "Game audio failed";
+            return 0;
+        }
+        return count;
+    }
     if (vorbis || flac) {
         unsigned got = flac ? drflac_read_pcm_frames_s16(flac, count, dst) : 0;
         while (!flac && got < count) {
@@ -175,8 +214,9 @@ static mm_word fill(mm_word count, mm_addr buffer, mm_stream_formats format)
         }
         if (got < count) {
             eof = true;
-            if (ferror(file) || (!mpeg && position < ((vorbis || flac) ? decoded_frames
-                                                                       : wave.bytes / wave.stride)))
+            if (ferror(file) ||
+                (!game && !mpeg &&
+                 position < ((vorbis || flac) ? decoded_frames : wave.bytes / wave.stride)))
                 audio_error = "Audio read failed";
         }
     }
@@ -195,6 +235,11 @@ void audio_close(void)
         mad_frame_finish(&frame);
         mad_stream_finish(&input);
     }
+    if (game) {
+        gme_delete(game);
+        game = NULL;
+    }
+    track = tracks = 0;
     if (flac) {
         drflac_close(flac);
         flac = NULL;
@@ -246,7 +291,10 @@ bool audio_open(const char *path)
         return false;
     }
     const char *ext = strrchr(path, '.');
-    if (ext && !strcasecmp(ext, ".flac")) {
+    if (game_extension(ext)) {
+        if (!open_game(file))
+            goto fail;
+    } else if (ext && !strcasecmp(ext, ".flac")) {
         flac = drflac_open(flac_read, flac_seek, flac_tell, file, NULL);
         if (!flac || !flac->totalPCMFrameCount || flac->totalPCMFrameCount > UINT_MAX ||
             flac->sampleRate < 8000 || flac->sampleRate > 48000 || flac->channels < 1 ||
@@ -320,6 +368,8 @@ fail:
 unsigned audio_seconds(void) { return rate ? position / rate : 0; }
 unsigned audio_length(void)
 {
+    if (game)
+        return GAME_SECONDS;
     if (vorbis || flac)
         return decoded_frames / rate;
     return mpeg ? (uint64_t)(end - first) * 8 / bitrate : wave.bytes / wave.stride / rate;
@@ -338,7 +388,8 @@ void audio_seek(int seconds)
     position = (unsigned)target * rate;
     if (movie)
         remaining = end - first - (uint64_t)target * bitrate / 8;
-    bool ok = flac     ? drflac_seek_to_pcm_frame(flac, position)
+    bool ok = game     ? !gme_seek(game, target * 1000L)
+              : flac   ? drflac_seek_to_pcm_frame(flac, position)
               : vorbis ? !ov_pcm_seek(&ogg, position)
               : mpeg   ? reset_mpeg(first + (uint64_t)target * bitrate / 8)
                        : !fseek(file, wave.start + position * wave.stride, SEEK_SET);
@@ -369,4 +420,21 @@ unsigned audio_milliseconds(void)
 {
     unsigned latency = stream.buffer_length * (rate > 32768 ? 2 : 1);
     return position > latency ? (uint64_t)(position - latency) * 1000 / rate : 0;
+}
+
+bool game_step(int delta)
+{
+    int next = (int)track + delta;
+    if (!game || next < 0 || next >= (int)tracks)
+        return false;
+    if (gme_start_track(game, next)) {
+        audio_error = "Track unavailable";
+        eof = true;
+        drained = stream.buffer_length;
+    } else {
+        track = next;
+        position = drained = 0;
+        eof = false;
+    }
+    return true;
 }
