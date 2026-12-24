@@ -1,6 +1,24 @@
 BLOCKSDS ?= /opt/blocksds/core
-NAME := moonshell-probe
+NAME := moonshell-next
 GAME_TITLE := Moonshell-next
-GAME_SUBTITLE := Storage probe
+GAME_SUBTITLE := Media player
 GAME_AUTHOR := nextcode4u
+ifeq ($(PROBE),1)
+NAME := moonshell-probe
+GAME_SUBTITLE := Storage probe
+SOURCEDIRS := probe
+else
+MAD := ../source/arm9/source/plugin/Sound/libmp3
+VIDEO := ../source/arm9/source/plugin/Video/libmpeg2
+OGG := ../source/arm9/source/plugin/Sound/libogg
+SOURCES_C += $(wildcard $(OGG)/*.c)
+SOURCES_S := $(VIDEO)/motion_comp_arm_s.s
+DEFINES := -DMOONSHELL_NEXT
+SOURCES_C += $(addprefix $(MAD)/,bit.c fixed.c frame.c huffman.c layer12.c layer3.c stream.c synth.c timer.c)
+SOURCES_C += $(wildcard $(VIDEO)/*.c)
+INCLUDEDIRS := $(MAD)
+LIBS := -lmm9 -lnds9 -lm
+LIBDIRS := $(BLOCKSDS)/libs/maxmod
+CFLAGS := -marm -O3
+endif
 include $(BLOCKSDS)/sys/default_makefiles/rom_arm9/Makefile

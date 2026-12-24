@@ -1,58 +1,550 @@
-// Read-only port bring-up. Keep the historical source tree intact.
-#include <dirent.h>
-#include <errno.h>
-#include <fat.h>
 #include <nds.h>
-#include <stddef.h>
+#include <maxmod9.h>
+#include <fat.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <strings.h>
+#include <string.h>
+#include <dirent.h>
+#include <unistd.h>
+#include <errno.h>
+#include <sys/stat.h>
+#include "audio.h"
+#include "art.h"
+#include "view.h"
+#include "movie.h"
+#include "skin.h"
+#include "settings.h"
 #include "../../source/arm9/source/extlink_filestruct.h"
 
-_Static_assert(sizeof(TExtLinkBody) == 4624, "EXT0 size changed");
-_Static_assert(offsetof(TExtLinkBody, DataFullPathFilenameUnicode) == 1552,
-               "EXT0 Unicode field moved");
+_Static_assert(sizeof(TExtLinkBody) == 4624, "EXT0 layout changed");
+enum Kind { FOLDER, MUSIC, IMAGE, TEXT, VIDEO, SKIN, OTHER };
+typedef struct {
+    char *name;
+    enum Kind kind;
+} Entry;
+static Entry *items;
+static int count, cursor, capacity;
+static PrintConsole top, bottom;
+static u16 *sub, *wall;
+static bool cover;
+static int selected_row = -2;
 
-static void probe(void)
+static void restore_top(void)
 {
-    consoleClear();
-    printf("Moonshell-next / storage probe\nMode: %s\nEXT0: %u bytes\n",
-           isDSiMode() ? "DSi" : "DS", (unsigned)sizeof(TExtLinkBody));
-    DIR *dir = opendir(".");
-    if (!dir) {
-        printf("Cannot open working folder\n");
-        return;
-    }
-    unsigned count = 0;
-    for (;;) {
-        errno = 0;
-        struct dirent *entry = readdir(dir);
-        if (!entry || !entry->d_name[0]) {
-            if (errno)
-                printf("Read error %d\n", errno);
-            else
-                printf("Entries: %u\n", count);
-            break;
-        }
-        if (++count <= 10)
-            printf("%.30s\n", entry->d_name);
-    }
-    closedir(dir);
-    printf("A: scan again\n");
+    videoSetMode(MODE_5_2D);
+    int id = bgInit(2, BgType_Bmp16, BgSize_B16_256x256, 2, 0);
+    bgSetPriority(id, 3);
+    consoleInit(&top, 0, BgType_Text4bpp, BgSize_T_256x256, 12, 0, true, true);
+    bgSetPriority(0, 0);
+    wall = bgGetGfxPtr(id);
+    skin_draw(wall, false, -1);
+}
+static const char *notice;
+static bool zoom;
+static FILE *reader;
+static long pages[512];
+static int page;
+static enum Kind mode = FOLDER;
+static const int rows = 14;
+
+static enum Kind kind(const char *path)
+{
+    const char *e = strrchr(path, '.');
+    if (!e)
+        return OTHER;
+    if (!strcasecmp(e, ".skn"))
+        return SKIN;
+    if (!strcasecmp(e, ".dpg"))
+        return VIDEO;
+    if (!strcasecmp(e, ".flac") || !strcasecmp(e, ".ogg") || !strcasecmp(e, ".wav") ||
+        !strcasecmp(e, ".mp3") || !strcasecmp(e, ".mp2"))
+        return MUSIC;
+    if (!strcasecmp(e, ".jpg") || !strcasecmp(e, ".jpeg") || !strcasecmp(e, ".png") ||
+        !strcasecmp(e, ".bmp") || !strcasecmp(e, ".gif"))
+        return IMAGE;
+    if (!strcasecmp(e, ".txt") || !strcasecmp(e, ".md") || !strcasecmp(e, ".log"))
+        return TEXT;
+    return OTHER;
 }
 
-int main(void)
+static int compare(const void *a, const void *b)
 {
-    consoleDemoInit();
-    printf("Moonshell-next / storage probe\nMounting storage...\n");
-    if (fatInitDefault()) {
-        probe();
+    const Entry *x = a, *y = b;
+    if ((x->kind == FOLDER) != (y->kind == FOLDER))
+        return x->kind == FOLDER ? -1 : 1;
+    return strcasecmp(x->name, y->name);
+}
+
+static void scan(const char *select)
+{
+    DIR *dir = opendir(".");
+    for (int i = 0; i < count; i++)
+        free(items[i].name);
+    count = cursor = 0;
+    if (!dir) {
+        notice = "Cannot read folder";
+        return;
+    }
+    char cwd[1024];
+    bool root = getcwd(cwd, sizeof(cwd)) && strchr(cwd, '/') && !strchr(cwd, '/')[1];
+    for (;;) {
+        errno = 0;
+        struct dirent *d = readdir(dir);
+        if (!d || !d->d_name[0]) {
+            if (errno)
+                notice = "Folder read failed";
+            break;
+        }
+        const char *name = d->d_name;
+        if (!strcmp(name, ".") || !strcmp(name, "..") ||
+            ((!select || strcasecmp(select, name)) && !prefs.show_hidden && *name == '.'))
+            continue;
+        if (root && !prefs.show_hidden && !strcasecmp(name, "moonshell-next") &&
+            (!select || strcasecmp(name, select)))
+            continue;
+        bool folder = d->d_type == DT_DIR;
+        if (d->d_type == DT_UNKNOWN) {
+            struct stat st;
+            if (stat(name, &st))
+                continue;
+            folder = S_ISDIR(st.st_mode);
+        }
+        enum Kind k = folder ? FOLDER : kind(name);
+        if (k == OTHER)
+            continue;
+        if ((!select || strcasecmp(select, name)) && (!prefs.show_hidden || prefs.hide_system)) {
+            int attr = FAT_getAttr(name);
+            if (attr >= 0 && ((!prefs.show_hidden && (attr & ATTR_HIDDEN)) ||
+                              (prefs.hide_system && (attr & ATTR_SYSTEM))))
+                continue;
+        }
+        if (count == capacity) {
+            if (capacity >= (isDSiMode() ? 32768 : 4096)) {
+                notice = "Folder limit reached";
+                break;
+            }
+            int n = capacity ? capacity * 2 : 64;
+            Entry *p = realloc(items, n * sizeof(*items));
+            if (!p) {
+                notice = "Folder too large";
+                break;
+            }
+            items = p;
+            capacity = n;
+        }
+        char *copy = strdup(name);
+        if (!copy) {
+            notice = "Folder too large";
+            break;
+        }
+        items[count++] = (Entry){copy, k};
+    }
+    closedir(dir);
+    if (count)
+        qsort(items, count, sizeof(*items), compare);
+    if (select)
+        for (int i = 0; i < count; i++)
+            if (!strcasecmp(items[i].name, select)) {
+                cursor = i;
+                break;
+            }
+}
+
+static void header(PrintConsole *screen, const char *title)
+{
+    consoleSelect(screen);
+    consoleClear();
+    consoleSetColor(screen, CONSOLE_LIGHT_CYAN);
+    printf(" %s\n ------------------------------\n", title);
+    consoleSetColor(screen, CONSOLE_WHITE);
+}
+
+static void label(const char *s, int limit)
+{
+    for (; limit && *s; limit--, s++)
+        putchar((unsigned char)*s < 32 ? '?' : *s);
+}
+
+static void text_page(void)
+{
+    header(&top, "Text reader");
+    if (fseek(reader, pages[page], SEEK_SET)) {
+        printf(" Read failed");
+        return;
+    }
+    int col = 0;
+    for (int lines = 0; lines < 20;) {
+        int ch = fgetc(reader);
+        if (ch == EOF)
+            break;
+        if (ch == '\r')
+            continue;
+        if (ch == '\n') {
+            putchar('\n');
+            lines++;
+            col = 0;
+            continue;
+        }
+        putchar(ch < 32 ? ' ' : ch);
+        if (++col == 31) {
+            putchar('\n');
+            lines++;
+            col = 0;
+        }
+    }
+    if (page < 511)
+        pages[page + 1] = ftell(reader);
+}
+
+static void draw(void)
+{
+    if (mode == TEXT)
+        text_page();
+    if (mode == MUSIC || mode == FOLDER) {
+        header(&top, mode == MUSIC ? "Now playing" : "Moonshell-next");
+        if (count) {
+            printf("\n ");
+            label(items[cursor].name, 90);
+        }
+        if (mode == MUSIC) {
+            consoleSetCursor(&top, 1, 9);
+            unsigned sec = audio_seconds(), len = audio_length();
+            printf("%s  %02u:%02u / %02u:%02u\n\n %u Hz   Volume %u\n\n %s",
+                   paused ? "Paused" : "Playing", sec / 60, sec % 60, len / 60, len % 60, rate,
+                   volume, prefs.autoplay ? "Play folder" : "Single track");
+        } else {
+            consoleSetCursor(&top, 1, 10);
+            printf("%s   %d / %d\n\n WAV MP3 MP2 OGG FLAC DPG\n JPG  PNG  GIF  BMP\n TXT  MD   LOG",
+                   isDSiMode() ? "DSi" : "DS", count ? cursor + 1 : 0, count);
+        }
+    }
+    int row = (mode == FOLDER && count) ? 4 + cursor % rows : -1;
+    if (row != selected_row) {
+        skin_draw(sub, true, row);
+        selected_row = row;
+    }
+    header(&bottom, mode == FOLDER ? "File browser" : "Controls");
+    if (mode == FOLDER) {
+        char path[1024];
+        if (getcwd(path, sizeof(path)))
+            label(path + (strlen(path) > 30 ? strlen(path) - 30 : 0), 30);
+        if (!count)
+            printf("\n\n No supported files");
+        for (int i = cursor / rows * rows; i < count && i < cursor / rows * rows + rows; i++) {
+            consoleSetCursor(&bottom, 0, 4 + i % rows);
+            consoleSetColor(&bottom, i == cursor ? CONSOLE_YELLOW : CONSOLE_WHITE);
+            printf("%c %s ", i == cursor ? '>' : ' ',
+                   (const char *[]){"DIR", "MUS", "IMG", "TXT", "DPG", "SKN"}[items[i].kind]);
+            label(items[i].name, 24);
+        }
+        consoleSetCursor(&bottom, 0, 19);
+        consoleSetColor(&bottom, CONSOLE_LIGHT_CYAN);
+        printf(
+            " A Open   B Up   L/R Page\n X Hidden: %s   START Exit\n SELECT Save   Y System: %s\n",
+            prefs.show_hidden ? "on" : "off", prefs.hide_system ? "off" : "on");
+        if (notice)
+            printf(" %.30s", notice);
+    } else if (mode == MUSIC) {
+        printf("\n A Pause / resume\n B Stop and return\n Left / Right   Seek 5s\n Up / Down      "
+               "Volume\n L / R          Prev / next\n X              Play folder");
+    } else if (mode == VIDEO)
+        printf("\n A Pause / resume\n B Stop and return\n Up / Down Volume");
+    else if (mode == IMAGE)
+        printf("\n A Fit / original size\n D-pad Pan\n B Back");
+    else
+        printf("\n Page %d\n Left / Right Turn page\n B Back", page + 1);
+}
+
+static void back(void)
+{
+    if (mode == MUSIC) {
+        prefs.music = volume;
+        if (cover)
+            skin_draw(wall, false, -1);
+        cover = false;
+    }
+    if (mode == VIDEO)
+        prefs.movie = volume;
+    if (mode == MUSIC || mode == VIDEO)
+        audio_close();
+    if (mode == TEXT)
+        fclose(reader);
+    if (mode == IMAGE || mode == VIDEO) {
+        if (mode == VIDEO)
+            movie_close();
+        else
+            picture_close();
+        restore_top();
+    }
+    mode = FOLDER;
+}
+
+static void open_item(void)
+{
+    if (!count)
+        return;
+    Entry item = items[cursor];
+    if (item.kind == FOLDER) {
+        if (chdir(item.name))
+            notice = "Cannot open folder";
+        else
+            scan(NULL);
+        return;
+    }
+    if (item.kind == SKIN) {
+        if (!skin_load(item.name)) {
+            notice = "Incompatible skin";
+            return;
+        }
+        restore_top();
+        selected_row = -2;
+        notice = "Backgrounds applied";
+        return;
+    }
+    volume = item.kind == VIDEO ? prefs.movie : prefs.music;
+    if (item.kind == VIDEO) {
+        if (!movie_open(item.name)) {
+            restore_top();
+            notice = "Invalid DPG";
+            return;
+        }
+        if (!audio_open(item.name)) {
+            mode = VIDEO;
+            back();
+            notice = audio_error;
+            return;
+        }
+    }
+    if (item.kind == MUSIC) {
+        cover = art_show(item.name, wall);
+        if (!audio_open(item.name)) {
+            if (cover)
+                skin_draw(wall, false, -1);
+            cover = false;
+            notice = audio_error;
+            return;
+        }
+    }
+    if (item.kind == IMAGE && !picture_open(item.name)) {
+        notice = "Bad or oversized image";
+        return;
+    }
+    if (item.kind == TEXT && !(reader = fopen(item.name, "rb"))) {
+        notice = "Cannot read text";
+        return;
+    }
+    mode = item.kind;
+    zoom = false;
+    page = 0;
+}
+
+static void skip(int step, bool manual)
+{
+    for (int i = cursor + step; i >= 0 && i < count; i += step) {
+        if (items[i].kind != MUSIC)
+            continue;
+        back();
+        cursor = i;
+        open_item();
+        return;
+    }
+    if (!manual)
+        back();
+}
+
+static void browser(unsigned keys)
+{
+    if (keys & KEY_B) {
+        char path[1024];
+        if (!getcwd(path, sizeof(path)))
+            return;
+        char *name = strrchr(path, '/');
+        if (name && name[1] && !chdir(".."))
+            scan(name + 1);
+    } else if (keys & KEY_SELECT) {
+        notice = settings_save() ? "Settings saved" : "Settings save failed";
+    } else if (keys & KEY_Y) {
+        prefs.hide_system = !prefs.hide_system;
+        scan(NULL);
+    } else if (keys & KEY_X) {
+        prefs.show_hidden = !prefs.show_hidden;
+        scan(NULL);
+    } else if (count) {
+        if (keys & KEY_TOUCH) {
+            touchPosition p;
+            touchRead(&p);
+            int r = p.py / 8 - 4, index = cursor / rows * rows + r;
+            if (r >= 0 && r < rows && index < count) {
+                if (cursor == index)
+                    open_item();
+                else
+                    cursor = index;
+            }
+            return;
+        }
+        if (keys & KEY_A) {
+            open_item();
+            return;
+        }
+        if (keys & KEY_UP)
+            cursor--;
+        if (keys & KEY_DOWN)
+            cursor++;
+        if (keys & (KEY_L | KEY_LEFT))
+            cursor -= rows;
+        if (keys & (KEY_R | KEY_RIGHT))
+            cursor += rows;
+        if (cursor < 0)
+            cursor = 0;
+        if (cursor >= count)
+            cursor = count - 1;
+    }
+}
+
+static void launch_path(const char *path)
+{
+    char copy[1024];
+    if (strlen(path) >= sizeof(copy)) {
+        notice = "Path too long";
+        scan(NULL);
+        return;
+    }
+    strcpy(copy, path);
+    char *name = strrchr(copy, '/');
+    if (name) {
+        *name++ = 0;
+        if (name - copy >= 2 && name[-2] == ':') {
+            name[-1] = '/';
+        }
+        char folder[1024];
+        memcpy(folder, copy, name - copy);
+        folder[name - copy] = 0;
+        if (chdir(*folder ? folder : "/")) {
+            notice = "Folder not found";
+            scan(NULL);
+            return;
+        }
+    } else
+        name = copy;
+    scan(name);
+    if (count && !strcasecmp(items[cursor].name, name))
+        open_item();
+    else
+        notice = "File missing or unsupported";
+}
+
+int main(int argc, char **argv)
+{
+    videoSetMode(MODE_0_2D);
+    videoSetModeSub(MODE_5_2D);
+    vramSetBankA(VRAM_A_MAIN_BG);
+    vramSetBankC(VRAM_C_SUB_BG);
+    int id = bgInitSub(2, BgType_Bmp16, BgSize_B16_256x256, 2, 0);
+    bgSetPriority(id, 3);
+    sub = bgGetGfxPtr(id);
+    consoleInit(&bottom, 0, BgType_Text4bpp, BgSize_T_256x256, 12, 0, false, true);
+    bgSetPriority(4, 0);
+    header(&bottom, "Opening storage");
+    mm_ds_system sys = {.fifo_channel = FIFO_MAXMOD};
+    if (!fatInitDefault())
+        printf(" No FAT volume mounted");
+    else if (!mmInit(&sys))
+        printf(" Audio startup failed");
+    else {
+        settings_load();
+        if (!skin_load("/moonshell-next/default.skn") && !skin_load("/fishell2/skins/default.skn"))
+            skin_load("/moonshl2/internal/default.skn");
+        restore_top();
+        if (argc > 1 && argv[1])
+            launch_path(argv[1]);
+        else {
+            chdir("/");
+            scan(NULL);
+        }
+        keysSetRepeat(18, 4);
+        draw();
+        unsigned second = 0;
         for (;;) {
             swiWaitForVBlank();
             scanKeys();
-            if (keysDown() & KEY_A)
-                probe();
+            unsigned k =
+                keysDown() | (keysDownRepeat() & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT));
+            if (k & KEY_START) {
+                back();
+                return 0;
+            }
+            if (mode == VIDEO) {
+                bool playing = audio_update();
+                if (!playing || (!paused && !movie_update(audio_milliseconds()))) {
+                    notice = playing ? "Video decode failed" : audio_error;
+                    back();
+                    draw();
+                    continue;
+                }
+            }
+            if (mode == MUSIC) {
+                if (!audio_update()) {
+                    if (!audio_error && prefs.autoplay)
+                        skip(1, false);
+                    else {
+                        notice = audio_error;
+                        back();
+                    }
+                    draw();
+                    continue;
+                }
+                if (second != audio_seconds()) {
+                    second = audio_seconds();
+                    draw();
+                }
+            }
+            if (!k)
+                continue;
+            notice = NULL;
+            if (mode == FOLDER)
+                browser(k);
+            else if (k & KEY_B)
+                back();
+            else if (mode == VIDEO) {
+                if (k & KEY_A)
+                    audio_pause();
+                if (k & (KEY_UP | KEY_DOWN))
+                    audio_volume(k & KEY_UP ? 4 : -4);
+            } else if (mode == MUSIC) {
+                if (k & KEY_A)
+                    audio_pause();
+                if (k & KEY_X)
+                    prefs.autoplay = !prefs.autoplay;
+                if (k & (KEY_LEFT | KEY_RIGHT))
+                    audio_seek(k & KEY_LEFT ? -5 : 5);
+                else if (k & (KEY_UP | KEY_DOWN))
+                    audio_volume(k & KEY_UP ? 4 : -4);
+                else if (k & (KEY_L | KEY_R))
+                    skip(k & KEY_L ? -1 : 1, true);
+            } else if (mode == IMAGE) {
+                if (k & KEY_A)
+                    zoom = !zoom;
+                picture_draw(zoom,
+                             k & KEY_LEFT    ? -24
+                             : k & KEY_RIGHT ? 24
+                                             : 0,
+                             k & KEY_UP     ? -24
+                             : k & KEY_DOWN ? 24
+                                            : 0);
+            } else if (mode == TEXT) {
+                if ((k & KEY_LEFT) && page)
+                    page--;
+                if ((k & KEY_RIGHT) && page < 511 && pages[page + 1] >= 0 && fgetc(reader) != EOF)
+                    page++;
+            }
+            draw();
         }
     }
-    printf("No FAT volume mounted\n");
-    for (;;)
+    for (;;) {
         swiWaitForVBlank();
+        scanKeys();
+        if (keysDown() & KEY_START)
+            return 1;
+    }
 }
