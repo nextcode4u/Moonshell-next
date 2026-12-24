@@ -249,7 +249,7 @@ static void draw(void)
         printf("\n A Pause / resume\n B Stop and return\n Left / Right   Seek 5s\n Up / Down      "
                "Volume\n L / R          Prev / next\n X              Play folder");
     } else if (mode == VIDEO)
-        printf("\n A Pause / resume\n B Stop and return\n Up / Down Volume");
+        printf("\n A Pause / resume\n B Stop and return\n Left / Right Seek 5s\n Up / Down Volume");
     else if (mode == IMAGE)
         printf("\n A Fit / original size\n D-pad Pan\n B Back");
     else
@@ -511,6 +511,10 @@ int main(int argc, char **argv)
                     audio_pause();
                 if (k & (KEY_UP | KEY_DOWN))
                     audio_volume(k & KEY_UP ? 4 : -4);
+                if ((k & (KEY_LEFT | KEY_RIGHT)) && !movie_seek(k & KEY_LEFT ? -5 : 5)) {
+                    back();
+                    notice = "Video seek failed";
+                }
             } else if (mode == MUSIC) {
                 if (k & KEY_A)
                     audio_pause();

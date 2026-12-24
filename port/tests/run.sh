@@ -6,6 +6,8 @@ dir=$(mktemp -d)
 trap 'rm -r "$dir"' EXIT
 cc -std=c11 -g -Wall -Wextra -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
   '-DROOT="data"' tests/host.c source/art.c source/wave.c source/skin.c source/settings.c -lm -o "$dir/check"
+cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/index.c source/dpg_index.c -o "$dir/index"
+"$dir/index"
 cd "$dir"
 python3 - <<'PY'
 from struct import pack

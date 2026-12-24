@@ -8,7 +8,7 @@ Build with [BlocksDS](https://blocksds.skylyrac.net/docs/) 2.1.0 and run `make -
 |---|---|
 | Browse | Up/Down to move, Left/Right or L/R to page, A to open, B to go back. Tap a row to select it and tap again to open. |
 | Music | A pauses or resumes, Left/Right seeks about five seconds, Up/Down adjusts volume, L/R changes tracks, X toggles folder playback. |
-| DPG video | A pauses or resumes, Up/Down adjusts movie volume. |
+| DPG video | A pauses or resumes, Left/Right seeks five seconds, Up/Down adjusts movie volume. |
 | Pictures and text | A toggles image zoom, D-pad pans, Left/Right turns text pages. |
 | Settings | In the browser X toggles hidden files and Y toggles system files. SELECT saves these choices, the two volumes and folder playback to `/moonshell-next/settings.ini`. |
 | Exit | B closes media and keeps your selection. START exits the application. The launcher determines where you land. |

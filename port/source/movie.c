@@ -2,6 +2,9 @@
 #include <stdio.h>
 #include <string.h>
 #include "movie.h"
+#include "dpg_index.h"
+#include "audio.h"
+static DpgIndex seek_index;
 #include <setjmp.h>
 #include <stdlib.h>
 #include "../../source/arm9/source/plugin/Video/libmpeg2/mpeg2.h"
@@ -96,6 +99,17 @@ bool movie_open(const char *path)
         h[5] < 36 || !h[6] || h[5] > size || h[6] > size - h[5] || h[7] < h[5] + h[6] ||
         h[7] > size || !h[8] || h[8] > size - h[7] || fseek(file, h[7], SEEK_SET))
         goto fail;
+    seek_index = (DpgIndex){.start = h[7], .size = h[8]};
+    if (h[0] >= 0x32475044 && h[5] >= 44) {
+        uint32_t table[2];
+        if (fseek(file, 36, SEEK_SET) || fread(table, 1, 8, file) != 8 ||
+            fseek(file, h[7], SEEK_SET))
+            goto fail;
+        if (table[0] >= 44 && table[0] <= size && table[1] <= size - table[0] && !(table[1] % 8)) {
+            seek_index.table = table[0];
+            seek_index.entries = table[1] / 8;
+        }
+    }
     frames = h[1];
     fps = h[2];
     left = h[8];
@@ -165,4 +179,39 @@ bool movie_update(unsigned milliseconds)
         }
     }
     return true;
+}
+
+bool movie_seek(int seconds)
+{
+    int target = (int)audio_seconds() + seconds;
+    int length = audio_length();
+    if (target >= length)
+        target = length - 1;
+    if (target < 0)
+        target = 0;
+    uint32_t frame = (uint64_t)target * fps / 256;
+    if (frame >= frames)
+        frame = frames - 1;
+    DpgPoint point;
+    if (!dpg_find(file, &seek_index, frame, &point) ||
+        fseek(file, seek_index.start + point.offset, SEEK_SET))
+        return false;
+    mpeg2_close(codec);
+    codec = NULL;
+    if (setjmp(oom))
+        return false;
+    codec = mpeg2_init();
+    if (!codec)
+        return false;
+    left = seek_index.size - point.offset;
+    index_frame = point.frame;
+    // A keyframe can precede the requested time. Decode the intervening pictures
+    // without displaying them or waiting for the audio clock to catch up.
+    unsigned ms = (uint64_t)frame * 256000 / fps + 1;
+    while (index_frame <= frame) {
+        if (!movie_update(ms))
+            return false;
+    }
+    audio_seek(target - (int)audio_seconds());
+    return !audio_error;
 }

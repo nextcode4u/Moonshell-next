@@ -1,0 +1,26 @@
+#include "../source/dpg_index.h"
+#include <assert.h>
+#include <string.h>
+int main(void)
+{
+    unsigned char data[2080] = {0};
+    const char seq[] = {0, 0, 1, (char)0xb3, 0, 0, 1, 0, 0, 0, 1, 0};
+    memcpy(data + 40, seq, sizeof(seq));
+    memcpy(data + 40 + 1022, seq, sizeof(seq));
+    DpgPoint table[] = {{0, 0}, {2, 1022}};
+    memcpy(data + 2000, table, sizeof(table));
+    FILE *f = tmpfile();
+    assert(f && fwrite(data, 1, sizeof(data), f) == sizeof(data));
+    DpgPoint p;
+    DpgIndex idx = {.start = 40, .size = 1800};
+    assert(dpg_find(f, &idx, 3, &p) && p.frame == 2 && p.offset == 1022);
+    assert(dpg_find(f, &idx, 0, &p) && !p.frame && !p.offset);
+    assert(!dpg_find(f, &idx, 4, &p));
+    idx.table = 2000;
+    idx.entries = 2;
+    assert(dpg_find(f, &idx, 2, &p) && p.offset == 1022);
+    idx.table = 2001;
+    assert(dpg_find(f, &idx, 2, &p) && p.offset == 1022);
+    fclose(f);
+    puts("PASS DPG seek table, scan fallback, split start code, reverse seek and EOF");
+}

@@ -336,6 +336,8 @@ void audio_seek(int seconds)
     eof = false;
     drained = 0;
     position = (unsigned)target * rate;
+    if (movie)
+        remaining = end - first - (uint64_t)target * bitrate / 8;
     bool ok = flac     ? drflac_seek_to_pcm_frame(flac, position)
               : vorbis ? !ov_pcm_seek(&ogg, position)
               : mpeg   ? reset_mpeg(first + (uint64_t)target * bitrate / 8)

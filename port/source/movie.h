@@ -3,3 +3,4 @@
 bool movie_open(const char *path);
 bool movie_update(unsigned milliseconds);
 void movie_close(void);
+bool movie_seek(int seconds);
