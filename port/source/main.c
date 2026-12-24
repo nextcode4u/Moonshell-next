@@ -364,6 +364,69 @@ static void skip(int step, bool manual)
         back();
 }
 
+// Wait for release before treating a pen press as a tap. Dragging across the
+// selected item must never open it. Physical buttons cancel a pending gesture.
+static bool pen(unsigned keys)
+{
+    static bool active, drag;
+    static int x, y, last;
+    if (mode != FOLDER || (keys & ~KEY_TOUCH)) {
+        active = false;
+        return false;
+    }
+    if (keysHeld() & KEY_TOUCH) {
+        touchPosition p;
+        touchRead(&p);
+        if (!active) {
+            if (!(keys & KEY_TOUCH))
+                return false;
+            x = p.px;
+            y = last = p.py;
+            active = true;
+            drag = false;
+            return false;
+        }
+        if (abs(p.py - y) > 5 || abs(p.px - x) > 5)
+            drag = true;
+        if (!drag || !count || y < 32 || y >= 144)
+            return false;
+        int height = rows == 14 ? 8 : large ? 32 : 16;
+        int steps = (last - p.py) / height;
+        if (!steps)
+            return false;
+        last -= steps * height;
+        int old = cursor;
+        cursor += steps;
+        if (cursor < 0)
+            cursor = 0;
+        if (cursor >= count)
+            cursor = count - 1;
+        return old != cursor;
+    }
+    if (!active)
+        return false;
+    active = false;
+    if (drag)
+        return false;
+    if (y < 16 && x >= 160 && skin_rows(false) && skin_rows(true)) {
+        large = !large;
+        update_rows();
+        return true;
+    }
+    if (y < 32)
+        return false;
+    int r = (y - 32) / (rows == 14 ? 8 : large ? 32 : 16);
+    int index = cursor / rows * rows + r;
+    if (r >= rows || index >= count)
+        return false;
+    notice = NULL;
+    if (index == cursor)
+        open_item();
+    else
+        cursor = index;
+    return true;
+}
+
 static void browser(unsigned keys)
 {
     if (keys & KEY_B) {
@@ -382,28 +445,6 @@ static void browser(unsigned keys)
         prefs.show_hidden = !prefs.show_hidden;
         scan(NULL);
     } else if (count) {
-        if (keys & KEY_TOUCH) {
-            touchPosition p;
-            touchRead(&p);
-            if (p.py < 16 && p.px >= 160 && skin_rows(false) && skin_rows(true)) {
-                large = !large;
-                update_rows();
-                return;
-            }
-            if (p.py < 32)
-                return;
-            int r = (p.py - 32) / (rows == 14 ? 8
-                                   : large    ? 32
-                                              : 16),
-                index = cursor / rows * rows + r;
-            if (r >= 0 && r < rows && index < count) {
-                if (cursor == index)
-                    open_item();
-                else
-                    cursor = index;
-            }
-            return;
-        }
         if (keys & KEY_A) {
             open_item();
             return;
@@ -521,6 +562,9 @@ int main(int argc, char **argv)
                     draw();
                 }
             }
+            if (pen(k))
+                draw();
+            k &= ~KEY_TOUCH;
             if (!k)
                 continue;
             notice = NULL;

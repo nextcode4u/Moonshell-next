@@ -6,7 +6,7 @@ Build with [BlocksDS](https://blocksds.skylyrac.net/docs/) 2.1.0 and run `make -
 
 | Activity | Controls |
 |---|---|
-| Browse | Up/Down to move, Left/Right or L/R to page, A to open, B to go back. Tap a row to select it and tap again to open. |
+| Browse | Up/Down to move, Left/Right or L/R to page, A to open, B to go back. Drag to scroll. Tap a row to select it and tap again to open. |
 | Music | A pauses or resumes, Left/Right seeks about five seconds, Up/Down adjusts volume, L/R changes tracks, X toggles folder playback. |
 | DPG video | A pauses or resumes, Left/Right seeks five seconds, Up/Down adjusts movie volume. |
 | Pictures and text | A toggles image zoom, D-pad pans, Left/Right turns text pages. |
