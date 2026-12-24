@@ -29,7 +29,9 @@
 static void * (* malloc_hook) (unsigned size, mpeg2_alloc_t reason) = NULL;
 static int (* free_hook) (void * buf) = NULL;
 
+#ifndef MOONSHELL_NEXT
 #include "_console.h"
+#endif
 
 void * mpeg2_malloc (unsigned size, mpeg2_alloc_t reason)
 {//_consolePrintOne("mpeg2_malloc(%d);\n",size);

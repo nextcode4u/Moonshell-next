@@ -14,9 +14,13 @@
 #define DATA_IN_MTCM_SET_CONST
 #define DATA_IN_MTCM_VAR
 
+#ifdef MOONSHELL_NEXT
+#define _consolePrintf(...) ((void)0)
+#else
 #include "_console.h"
 #include "_consoleWriteLog.h"
 #include "_const.h"
+#endif
 
 
 #endif /* CONFIG_H */

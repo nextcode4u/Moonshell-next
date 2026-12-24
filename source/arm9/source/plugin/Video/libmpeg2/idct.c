@@ -34,10 +34,12 @@
 #include "attributes.h"
 #include "mpeg2_internal.h"
 
+#ifndef MOONSHELL_NEXT
 #include "_console.h"
 #include "_consoleWriteLog.h"
 
 #include "memtool.h"
+#endif
 
 #define inline __inline__ __attribute__((always_inline))
 

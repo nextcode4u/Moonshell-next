@@ -1,0 +1,168 @@
+#include <nds.h>
+#include <stdio.h>
+#include <string.h>
+#include "movie.h"
+#include <setjmp.h>
+#include <stdlib.h>
+#include "../../source/arm9/source/plugin/Video/libmpeg2/mpeg2.h"
+
+// The inherited MPEG decoder assumes every allocation succeeds. Trap failure
+// at its public boundary and reclaim even partially initialized frames.
+static jmp_buf oom;
+static void *blocks[24];
+
+static void *movie_alloc(unsigned bytes, mpeg2_alloc_t reason)
+{
+    (void)reason;
+    if (bytes && bytes <= 256 * 1024) {
+        for (unsigned i = 0; i < 24; i++)
+            if (!blocks[i]) {
+                void *p = malloc(bytes + 63);
+                if (!p)
+                    break;
+                blocks[i] = p;
+                return (void *)(((uintptr_t)p + 63) & ~(uintptr_t)63);
+            }
+    }
+    longjmp(oom, 1);
+}
+static int movie_free(void *p)
+{
+    for (unsigned i = 0; i < 24; i++) {
+        if (blocks[i] && (((uintptr_t)blocks[i] + 63) & ~(uintptr_t)63) == (uintptr_t)p) {
+            free(blocks[i]);
+            blocks[i] = NULL;
+            break;
+        }
+    }
+    return 1;
+}
+static FILE *file;
+static mpeg2dec_t *codec;
+static unsigned left, fps, frames, index_frame;
+static unsigned char buffer[8192];
+static u16 *screen;
+
+static int clamp(int n) { return n < 0 ? 0 : n > 255 ? 31 : n >> 3; }
+
+static void present(const mpeg2_info_t *info)
+{
+    const mpeg2_sequence_t *seq = info->sequence;
+    unsigned w = seq->width, h = seq->height;
+    const mpeg2_fbuf_t *frame = info->display_fbuf;
+    for (unsigned y = 0; y < h; y++) {
+        u16 *dst = screen + (y + (192 - h) / 2) * 256 + (256 - w) / 2;
+        for (unsigned x = 0; x < w; x += 2) {
+            unsigned c = (y / 2) * (w / 2) + x / 2;
+            int u = frame->buf[1][c] - 128, v = frame->buf[2][c] - 128;
+            int r = 409 * v, g = -100 * u - 208 * v, b = 516 * u;
+            for (unsigned i = 0; i < 2; i++) {
+                int l = 298 * (frame->buf[0][y * w + x + i] - 16) + 128;
+                *dst++ =
+                    BIT(15) | RGB15(clamp((l + r) >> 8), clamp((l + g) >> 8), clamp((l + b) >> 8));
+            }
+        }
+    }
+}
+
+void movie_close(void)
+{
+    if (codec)
+        mpeg2_close(codec);
+    mpeg2_malloc_hooks(NULL, NULL);
+    for (unsigned i = 0; i < 24; i++) {
+        free(blocks[i]);
+        blocks[i] = NULL;
+    }
+    if (file)
+        fclose(file);
+    codec = NULL;
+    file = NULL;
+    videoSetMode(MODE_0_2D);
+}
+
+bool movie_open(const char *path)
+{
+    uint32_t h[9];
+    file = fopen(path, "rb");
+    if (!file)
+        return false;
+    if (fseek(file, 0, SEEK_END))
+        goto fail;
+    long size = ftell(file);
+    rewind(file);
+    if (size < 36 || fread(h, 1, sizeof(h), file) != sizeof(h) || h[0] < 0x30475044 ||
+        h[0] > 0x34475044 || (h[0] & 0xffffff) != 0x475044 || !h[1] || !h[2] || h[2] > 60 * 256 ||
+        h[5] < 36 || !h[6] || h[5] > size || h[6] > size - h[5] || h[7] < h[5] + h[6] ||
+        h[7] > size || !h[8] || h[8] > size - h[7] || fseek(file, h[7], SEEK_SET))
+        goto fail;
+    frames = h[1];
+    fps = h[2];
+    left = h[8];
+    index_frame = 0;
+    mpeg2_malloc_hooks(movie_alloc, movie_free);
+    if (setjmp(oom))
+        goto fail;
+    codec = mpeg2_init();
+    if (!codec)
+        goto fail;
+    videoSetMode(MODE_5_2D);
+    bgHide(0);
+    screen = bgGetGfxPtr(bgInit(2, BgType_Bmp16, BgSize_B16_256x256, 0, 0));
+    dmaFillHalfWords(0, screen, 256 * 192 * 2);
+    return true;
+fail:
+    movie_close();
+    return false;
+}
+
+bool movie_update(unsigned milliseconds)
+{
+    unsigned target = (uint64_t)milliseconds * fps / 256000;
+    if (index_frame >= frames || index_frame > target)
+        return true;
+    if (setjmp(oom)) {
+        codec = NULL;
+        return false;
+    }
+    const mpeg2_info_t *info = mpeg2_info(codec);
+    for (int i = 0; i < 32; i++) {
+        switch (mpeg2_parse(codec)) {
+        case STATE_BUFFER: {
+            if (!left) {
+                index_frame = frames;
+                return true;
+            }
+            unsigned n = left > sizeof(buffer) ? sizeof(buffer) : left;
+            if (fread(buffer, 1, n, file) != n)
+                return false;
+            left -= n;
+            mpeg2_buffer(codec, buffer, buffer + n);
+            break;
+        }
+        case STATE_SEQUENCE:
+        case STATE_SEQUENCE_REPEATED: {
+            const mpeg2_sequence_t *s = info->sequence;
+            if (!s || !s->width || !s->height || s->width > 256 || s->height > 192 ||
+                s->chroma_width * 2 != s->width || s->chroma_height * 2 != s->height)
+                return false;
+            break;
+        }
+        case STATE_SLICE:
+        case STATE_END:
+            if (info->display_fbuf && info->sequence) {
+                if (index_frame + 1 >= target || !(index_frame % 4))
+                    present(info);
+                index_frame++;
+                return true;
+            }
+            break;
+        case STATE_INVALID:
+        case STATE_INVALID_END:
+            return false;
+        default:
+            break;
+        }
+    }
+    return true;
+}
