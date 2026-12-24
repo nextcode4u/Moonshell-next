@@ -1,0 +1,14 @@
+#pragma once
+#include <stdbool.h>
+bool audio_open(const char *path);
+void audio_close(void);
+bool audio_update(void);
+void audio_pause(void);
+void audio_seek(int seconds);
+void audio_volume(int delta);
+unsigned audio_seconds(void);
+unsigned audio_length(void);
+extern bool paused;
+extern unsigned rate, volume;
+extern const char *audio_error;
+unsigned audio_milliseconds(void);

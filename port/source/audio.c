@@ -1,0 +1,370 @@
+#include <nds.h>
+#include <maxmod9.h>
+#include <string.h>
+#include <strings.h>
+#include "audio.h"
+#include "wave.h"
+#include "../../source/arm9/source/plugin/Sound/libogg/ivorbisfile.h"
+#include <limits.h>
+#define DR_FLAC_IMPLEMENTATION
+#define DR_FLAC_NO_STDIO
+#define DR_FLAC_NO_SIMD
+#define DR_FLAC_NO_OGG
+#include "../dr_libs/dr_flac.h"
+#undef assert
+#include "global.h"
+#include "synth.h"
+
+static FILE *file;
+static drflac *flac;
+static size_t flac_read(void *f, void *out, size_t count) { return fread(out, 1, count, f); }
+static drflac_bool32 flac_seek(void *f, int offset, drflac_seek_origin origin)
+{
+    return !fseek(f, offset,
+                  origin == DRFLAC_SEEK_SET   ? SEEK_SET
+                  : origin == DRFLAC_SEEK_CUR ? SEEK_CUR
+                                              : SEEK_END);
+}
+static drflac_bool32 flac_tell(void *f, drflac_int64 *cursor)
+{
+    *cursor = ftell(f);
+    return *cursor >= 0;
+}
+static OggVorbis_File ogg;
+static bool vorbis;
+static unsigned decoded_frames, channels;
+static size_t ogg_read(void *dst, size_t size, size_t n, void *src)
+{
+    return fread(dst, size, n, src);
+}
+static int ogg_seek(void *src, ogg_int64_t pos, int whence)
+{
+    if (pos < LONG_MIN || pos > LONG_MAX)
+        return -1;
+    return fseek(src, pos, whence);
+}
+static long ogg_tell(void *src) { return ftell(src); }
+static int ogg_close(void *src)
+{
+    (void)src;
+    return 0;
+}
+static Wave wave;
+static struct mad_stream input;
+static struct mad_frame frame;
+static struct mad_synth synth;
+static unsigned char compressed[16384 + MAD_BUFFER_GUARD];
+static bool movie;
+static unsigned remaining;
+static unsigned pcm_index, first, end, bitrate;
+static bool mpeg, final_block, running, eof;
+static mm_stream stream;
+static unsigned position, drained;
+unsigned rate, volume = 96;
+bool paused;
+const char *audio_error;
+
+static bool decode(void)
+{
+    for (unsigned tries = 0; tries < 512; tries++) {
+        if (!input.buffer || input.error == MAD_ERROR_BUFLEN) {
+            if (final_block)
+                return false;
+            unsigned keep = input.next_frame ? input.bufend - input.next_frame : 0;
+            if (keep >= 16384)
+                return false;
+            if (keep)
+                memmove(compressed, input.next_frame, keep);
+            unsigned n = 16384 - keep;
+            if (movie && n > remaining)
+                n = remaining;
+            unsigned bytes = keep + fread(compressed + keep, 1, n, file);
+            if (movie)
+                remaining -= bytes - keep;
+            if (ferror(file)) {
+                audio_error = "Audio read failed";
+                return false;
+            }
+            if (bytes < 16384) {
+                final_block = true;
+                memset(compressed + bytes, 0, MAD_BUFFER_GUARD);
+                bytes += MAD_BUFFER_GUARD;
+            }
+            mad_stream_buffer(&input, compressed, bytes);
+            input.error = MAD_ERROR_NONE;
+        }
+        if (!mad_frame_decode(&frame, &input)) {
+            if (rate && frame.header.samplerate != rate) {
+                audio_error = "Sample rate changed";
+                return false;
+            }
+            mad_synth_frame(&synth, &frame);
+            pcm_index = 0;
+            return true;
+        }
+        if (input.error != MAD_ERROR_BUFLEN && !MAD_RECOVERABLE(input.error))
+            break;
+    }
+    audio_error = "Invalid MPEG audio";
+    return false;
+}
+
+static int16_t sample(mad_fixed_t value)
+{
+    int v = value >> (MAD_F_FRACBITS - 15);
+    return v > 32767 ? 32767 : v < -32768 ? -32768 : v;
+}
+
+static unsigned read_pcm(int16_t *dst, unsigned count)
+{
+    if (vorbis || flac) {
+        unsigned got = flac ? drflac_read_pcm_frames_s16(flac, count, dst) : 0;
+        while (!flac && got < count) {
+            int section = 0;
+            int bytes = ov_read(&ogg, dst + got * channels, (count - got) * channels * 2, &section);
+            if (bytes <= 0) {
+                if (bytes < 0)
+                    audio_error = "Vorbis read failed";
+                break;
+            }
+            got += bytes / (channels * 2);
+        }
+        if (channels == 1)
+            for (unsigned j = got; j > 0; j--)
+                dst[2 * j - 1] = dst[2 * j - 2] = dst[j - 1];
+        return got;
+    }
+    if (!mpeg)
+        return wave_read(file, &wave, position, dst, count);
+    unsigned i = 0;
+    while (i < count) {
+        if (pcm_index == synth.pcm.length && !decode())
+            break;
+        *dst++ = sample(synth.pcm.samples[0][pcm_index]);
+        *dst++ = sample(synth.pcm.samples[synth.pcm.channels - 1][pcm_index++]);
+        i++;
+    }
+    return i;
+}
+
+// Manual mode keeps file access and decoding out of interrupt handlers.
+static mm_word fill(mm_word count, mm_addr buffer, mm_stream_formats format)
+{
+    (void)format;
+    unsigned got = 0;
+    if (!paused && !eof) {
+        if (rate <= 32768) {
+            got = read_pcm(buffer, count);
+            position += got;
+        } else {
+            // Maxmod accepts up to 32768 Hz. Average adjacent stereo pairs.
+            static int16_t pairs[1024];
+            int16_t *dst = buffer;
+            while (got < count) {
+                unsigned n = count - got > 256 ? 256 : count - got;
+                unsigned samples = read_pcm(pairs, n * 2);
+                position += samples;
+                for (unsigned i = 0; i + 1 < samples; i += 2) {
+                    *dst++ = (pairs[2 * i] + pairs[2 * i + 2]) / 2;
+                    *dst++ = (pairs[2 * i + 1] + pairs[2 * i + 3]) / 2;
+                    got++;
+                }
+                if (samples < n * 2)
+                    break;
+            }
+        }
+        if (got < count) {
+            eof = true;
+            if (ferror(file) || (!mpeg && position < ((vorbis || flac) ? decoded_frames
+                                                                       : wave.bytes / wave.stride)))
+                audio_error = "Audio read failed";
+        }
+    }
+    if (got < count)
+        memset((char *)buffer + got * 4, 0, (count - got) * 4);
+    if (eof)
+        drained += count - got;
+    return count;
+}
+
+void audio_close(void)
+{
+    if (running)
+        mmStreamClose();
+    if (mpeg) {
+        mad_frame_finish(&frame);
+        mad_stream_finish(&input);
+    }
+    if (flac) {
+        drflac_close(flac);
+        flac = NULL;
+    }
+    if (vorbis)
+        ov_clear(&ogg);
+    vorbis = false;
+    if (file)
+        fclose(file);
+    file = NULL;
+    running = mpeg = movie = paused = eof = final_block = false;
+    rate = position = drained = pcm_index = 0;
+}
+
+static void start(void)
+{
+    stream = (mm_stream){.sampling_rate = rate > 32768 ? rate / 2 : rate,
+                         .buffer_length = 4096,
+                         .callback = fill,
+                         .format = MM_STREAM_16BIT_STEREO,
+                         .timer = MM_TIMER0,
+                         .manual = true};
+    mmStreamOpen(&stream);
+    mmStreamVolume(volume);
+    running = true;
+}
+
+static bool reset_mpeg(unsigned offset)
+{
+    if (mpeg) {
+        mad_frame_finish(&frame);
+        mad_stream_finish(&input);
+    }
+    mpeg = true;
+    mad_stream_init(&input);
+    mad_frame_init(&frame);
+    mad_synth_init(&synth);
+    final_block = false;
+    return !fseek(file, offset, SEEK_SET) && decode();
+}
+
+bool audio_open(const char *path)
+{
+    audio_close();
+    audio_error = NULL;
+    file = fopen(path, "rb");
+    if (!file) {
+        audio_error = "Cannot open audio";
+        return false;
+    }
+    const char *ext = strrchr(path, '.');
+    if (ext && !strcasecmp(ext, ".flac")) {
+        flac = drflac_open(flac_read, flac_seek, flac_tell, file, NULL);
+        if (!flac || !flac->totalPCMFrameCount || flac->totalPCMFrameCount > UINT_MAX ||
+            flac->sampleRate < 8000 || flac->sampleRate > 48000 || flac->channels < 1 ||
+            flac->channels > 2)
+            goto fail;
+        rate = flac->sampleRate;
+        channels = flac->channels;
+        decoded_frames = flac->totalPCMFrameCount;
+    } else if (ext && !strcasecmp(ext, ".ogg")) {
+        ov_callbacks cb = {ogg_read, ogg_seek, ogg_close, ogg_tell};
+        if (ov_open_callbacks(file, &ogg, NULL, 0, cb) < 0)
+            goto fail;
+        vorbis = true;
+        vorbis_info *info = ov_info(&ogg, 0);
+        ogg_int64_t total = ov_pcm_total(&ogg, -1);
+        if (!info || total <= 0 || total > UINT_MAX || ogg.links != 1 || info->channels < 1 ||
+            info->channels > 2 || info->rate < 8000 || info->rate > 48000)
+            goto fail;
+        rate = info->rate;
+        channels = info->channels;
+        decoded_frames = total;
+    } else if (ext && !strcasecmp(ext, ".wav")) {
+        if (!wave_open(file, &wave))
+            goto fail;
+        rate = wave.rate;
+    } else {
+        if (fseek(file, 0, SEEK_END))
+            goto fail;
+        long size = ftell(file);
+        if (size < 10)
+            goto fail;
+        end = size;
+        rewind(file);
+        unsigned char tag[10];
+        if (fread(tag, 1, 10, file) != 10)
+            goto fail;
+        first = 0;
+        if (ext && !strcasecmp(ext, ".dpg")) {
+            uint32_t h[7];
+            rewind(file);
+            if (fread(h, 1, sizeof(h), file) != sizeof(h) || h[5] >= end || h[6] > end - h[5])
+                goto fail;
+            first = h[5];
+            remaining = h[6];
+            end = first + remaining;
+            movie = true;
+        } else if (!memcmp(tag, "ID3", 3)) {
+            for (int i = 6; i < 10; i++) {
+                if (tag[i] & 128)
+                    goto fail;
+                first = first * 128 + tag[i];
+            }
+            first += 10;
+        }
+        if (first >= end || !reset_mpeg(first))
+            goto fail;
+        rate = synth.pcm.samplerate;
+        bitrate = frame.header.bitrate;
+        if (!bitrate || rate < 8000 || rate > 48000)
+            goto fail;
+    }
+    start();
+    return true;
+fail:
+    audio_close();
+    if (!audio_error)
+        audio_error = "Unsupported or damaged audio";
+    return false;
+}
+
+unsigned audio_seconds(void) { return rate ? position / rate : 0; }
+unsigned audio_length(void)
+{
+    if (vorbis || flac)
+        return decoded_frames / rate;
+    return mpeg ? (uint64_t)(end - first) * 8 / bitrate : wave.bytes / wave.stride / rate;
+}
+
+void audio_seek(int seconds)
+{
+    int target = (int)audio_seconds() + seconds;
+    int length = audio_length();
+    if (target >= length)
+        target = length - 1;
+    if (target < 0)
+        target = 0;
+    eof = false;
+    drained = 0;
+    position = (unsigned)target * rate;
+    bool ok = flac     ? drflac_seek_to_pcm_frame(flac, position)
+              : vorbis ? !ov_pcm_seek(&ogg, position)
+              : mpeg   ? reset_mpeg(first + (uint64_t)target * bitrate / 8)
+                       : !fseek(file, wave.start + position * wave.stride, SEEK_SET);
+    if (!ok) {
+        audio_error = "Seek failed";
+        eof = true;
+        drained = stream.buffer_length;
+    }
+}
+
+void audio_pause(void) { paused = !paused; }
+void audio_volume(int delta)
+{
+    int v = (int)volume + delta;
+    volume = v < 0 ? 0 : v > 127 ? 127 : v;
+    mmStreamVolume(volume);
+}
+
+bool audio_update(void)
+{
+    if (!running)
+        return false;
+    mmStreamUpdate();
+    return drained < stream.buffer_length;
+}
+
+unsigned audio_milliseconds(void)
+{
+    unsigned latency = stream.buffer_length * (rate > 32768 ? 2 : 1);
+    return position > latency ? (uint64_t)(position - latency) * 1000 / rate : 0;
+}
