@@ -1,26 +1,32 @@
 # Local testing
 
-## Local player tests, December 24, 2026
+## Build and check
 
-Use the BlocksDS 2.1.0 shell. The player and the earlier diagnostic are separate targets.
+In a BlocksDS 2.1.0 shell, run the following from the repository root.
 
 ```sh
 make -C port -j4
+make -C port RECORDER=1
 make -C port PROBE=1
 sh port/tests/run.sh
 ```
 
-The host tests require Linux, Python 3 and a C compiler with AddressSanitizer and UndefinedBehaviorSanitizer. They create synthetic type 4 and 5 skin samples and use a temporary settings directory. An optional absolute path to a second skin can be passed to the script.
+The host tests need Linux, Python 3 and C/C++ compilers with AddressSanitizer and UndefinedBehaviorSanitizer. Pass an absolute path to a skin as an optional argument. The tests create temporary files.
 
-| Area | Local evidence | Remaining checks |
-|---|---|---|
-| Build | Built the player twice with matching SHA-256, including once from a clean source-only export. Built the diagnostic separately. | Compare link maps after each new decoder. Legacy decoder warnings remain. |
-| PCM | Host checks covered odd chunk padding, truncated headers and data, mono 8-bit and stereo 16-bit conversion. In melonDS DS mode, played a 32 kHz WAV, paused, sought forward five seconds and resumed. | Real-time output, clicks, long-term clock drift and 20 reopen cycles on hardware. |
-| Compressed audio | Captured distinct left and right test tones from MP3, Vorbis and FLAC in DS mode. Verified MP3 artwork and folder selection after closing playback. | VBR seeking accuracy, malformed codec streams, memory and slow-card behavior. |
-| Video | A generated DPG0 with 256×192 MPEG-1 at 10 fps and MP2 sound advanced in DS and DSi emulation. Reopened in DS mode. | Long sync, seeking, GOP indexes, DPG1–4, subtitles, alternate audio and physical playback. |
-| Images and text | Opened a 320×240 PNG and switched text pages. | Remaining image formats, large pictures and multilingual text. |
-| Skins and settings | Applied FishShell type 4 and MoonShell type 5 default backgrounds, checked a settings write on a disposable FAT card and fallback loading on host. | Full skin controls, colors, languages, damaged-card behavior. |
-| DSi | A disposable 4 GiB FAT32 image with 32 KiB clusters booted the player and opened WAV, MP3, Vorbis, FLAC and DPG through the internal slot in melonDS. | Hardware, launcher arguments, lid and wake, actual SD throughput. |
+## Local results, December 24, 2026
+
+These checks cover several development builds. No physical console results are implied.
+
+| Check | What passed |
+|---|---|
+| Browser | On a DS DLDI image, the first capture after opening showed 1,000 entries. Enabling hidden files revealed entry 1,001. The earlier build still showed the parent folder at the last capture after 21 seconds. These snapshots are not a hardware benchmark. |
+| Audio | WAV pause, seek and return, MP3 artwork, stereo tone captures for WAV, MP3, Vorbis and FLAC. |
+| Video | Forward and backward seeking on DPG0. A 30-minute DPG4 test with repeated 256×192 video and MP2 audio returned to the browser. The dummy audio device did not verify audible sync. |
+| MIDI and game music | A silent MIDI fixture with a blank test SoundFont advanced and sought. A silent two-track NSF switched tracks. The Game Boy register test checks all 16 packed wave bytes after reset. |
+| Skins | Type 4 and 5 backgrounds. Type 5 file icons, row highlights, tap to change row size, drag to scroll and touch playback controls. |
+| Reader | Japanese and accented text with a matching font pair. A bookmark restored page two. Keyboard input saved a numbered ASCII copy, preserved the original and refreshed the browser. |
+| Recorder | On a disposable image, two recordings used distinct names. The first remained byte-identical. FFprobe identified 16 kHz mono PCM. A real microphone is still needed to check sound quality. |
+| DSi SD | A 4 GiB FAT32 image with 32 KiB clusters opened WAV, MP3 and DPG with the single-pass directory reader and returned to the browser on a damaged WAV. |
 
 ### Pause and seek regression
 
@@ -32,7 +38,7 @@ An earlier DSi run stalled after a paused WAV seek and continued repeating a sho
 
 All 20 returns matched the same browser screenshot. The first and last cycles also showed playback advancing beyond the new seek position. The MP3 advanced afterward. A separate pass returned a four-byte WAV to the browser with an error. Recheck on hardware.
 
-Test build SHA-256 is `9057129de6dc9fb0c42720892cb3a3abceaf07518e529a480f034a6ad5db21b5`.
+The earlier pause regression build SHA-256 was `9057129de6dc9fb0c42720892cb3a3abceaf07518e529a480f034a6ad5db21b5`.
 
 These tests used generated media. They do not establish playback quality or complete player compatibility. The current player uses Maxmod on the standard SDK ARM7. The legacy ARM7 and desktop tools are excluded.
 

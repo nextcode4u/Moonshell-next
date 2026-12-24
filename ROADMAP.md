@@ -1,16 +1,20 @@
 # Moonshell-next roadmap
 
-The first playable milestone is opening a folder, playing a WAV, pausing, seeking, and returning to the same file without losing the selection. Keep the DS memory budget viable before adding DSi enhancements.
+## Working in local tests
 
-## Current milestone
+- BlocksDS player, storage probe and voice recorder build separately.
+- Tested browsing, playback, seeking and returning to the selected file in melonDS.
+- Classic skins can supply backgrounds, file icons and two row sizes.
+- The reader supports several encodings, manual bookmarks and editing ASCII copies.
+- MIDI and game music have passed silent tests. Audible playback still needs validation.
 
-- [x] Build the player and probe independently using BlocksDS 2.1.0. Keep the historical player outside the active build.
-- [x] Browse folders, stream WAV, pause, seek, resume and keep the selected file in melonDS.
-- [x] Exercise MP3, Vorbis, FLAC, MP2-backed DPG0, text paging, PNG and two generations of skin backgrounds. See [tests and limits](TESTING.md).
-- [x] Add host regression tests for WAV, artwork, background loading and saved preferences.
-- [ ] Confirm this build on a physical DSi SD card and DS flashcart. Compare against the reference player on the same media.
+See the [player guide](PLAYER.md) and [test results](TESTING.md).
 
-The current interface uses the BlocksDS console over bitmap backgrounds. Full theme rendering, companion apps, languages, format coverage and hardware validation are still open.
+## Next checks
+
+- [ ] Test physical DS flashcart and DSi SD playback, sleep and wake.
+- [ ] Compare long-video audio sync, MIDI voices and game music against real hardware.
+- [ ] Finish remaining skin controls, localization and companion tools.
 
 ## 1. Establish the baseline
 
