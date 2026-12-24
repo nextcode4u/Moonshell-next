@@ -7,6 +7,10 @@ ifeq ($(PROBE),1)
 NAME := moonshell-probe
 GAME_SUBTITLE := Storage probe
 SOURCEDIRS := probe
+else ifeq ($(RECORDER),1)
+NAME := moonshell-recorder
+GAME_SUBTITLE := Voice recorder
+SOURCEDIRS := recorder
 else
 MAD := ../source/arm9/source/plugin/Sound/libmp3
 VIDEO := ../source/arm9/source/plugin/Video/libmpeg2
