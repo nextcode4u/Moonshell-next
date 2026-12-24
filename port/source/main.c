@@ -46,7 +46,15 @@ static const char *notice;
 static bool zoom;
 
 static enum Kind mode = FOLDER;
-static const int rows = 14;
+static bool large;
+static int rows = 14;
+static void update_rows(void)
+{
+    if (!skin_rows(large))
+        large = false;
+    rows = skin_rows(large) ? (large ? 3 : 7) : 14;
+    selected_row = -2;
+}
 
 static enum Kind kind(const char *path)
 {
@@ -195,19 +203,37 @@ static void draw(void)
                    isDSiMode() ? "DSi" : "DS", count ? cursor + 1 : 0, count);
         }
     }
-    int row = (mode == FOLDER && count) ? 4 + cursor % rows : -1;
-    if (row != selected_row) {
+    int row = (rows == 14 && mode == FOLDER && count) ? 4 + cursor % rows : -1;
+    if (row != selected_row || (mode == FOLDER && rows != 14)) {
         skin_draw(sub, true, row);
-        selected_row = row;
+        selected_row = mode == FOLDER && rows != 14 ? -3 : row;
     }
     header(&bottom, mode == FOLDER ? "File browser" : "Controls");
     if (mode == FOLDER) {
+        if (skin_rows(false) && skin_rows(true)) {
+            consoleSetCursor(&bottom, 21, 0);
+            printf("[%s]", large ? "Double" : "Single");
+            consoleSetCursor(&bottom, 0, 2);
+        }
         char path[1024];
         if (getcwd(path, sizeof(path)))
             label(path + (strlen(path) > 30 ? strlen(path) - 30 : 0), 30);
         if (!count)
             printf("\n\n No supported files");
         for (int i = cursor / rows * rows; i < count && i < cursor / rows * rows + rows; i++) {
+            if (rows != 14) {
+                bool light = skin_item(sub, i % rows, items[i].kind, large, i == cursor);
+                consoleSetColor(&bottom, light ? CONSOLE_BLACK : CONSOLE_WHITE);
+                consoleSetCursor(&bottom, large ? 5 : 3,
+                                 4 + (i % rows) * (large ? 4 : 2) + (large ? 1 : 0));
+                label(items[i].name, large ? 26 : 28);
+                if (large) {
+                    consoleSetCursor(&bottom, 5, 6 + (i % rows) * 4);
+                    printf("%s", (const char *[]){"Folder", "Audio", "Image", "Text", "Video",
+                                                  "Skin"}[items[i].kind]);
+                }
+                continue;
+            }
             consoleSetCursor(&bottom, 0, 4 + i % rows);
             consoleSetColor(&bottom, i == cursor ? CONSOLE_YELLOW : CONSOLE_WHITE);
             printf("%c %s ", i == cursor ? '>' : ' ',
@@ -281,7 +307,8 @@ static void open_item(void)
         }
         restore_top();
         selected_row = -2;
-        notice = "Backgrounds applied";
+        update_rows();
+        notice = "Skin applied";
         return;
     }
     volume = item.kind == VIDEO ? prefs.movie : prefs.music;
@@ -358,7 +385,17 @@ static void browser(unsigned keys)
         if (keys & KEY_TOUCH) {
             touchPosition p;
             touchRead(&p);
-            int r = p.py / 8 - 4, index = cursor / rows * rows + r;
+            if (p.py < 16 && p.px >= 160 && skin_rows(false) && skin_rows(true)) {
+                large = !large;
+                update_rows();
+                return;
+            }
+            if (p.py < 32)
+                return;
+            int r = (p.py - 32) / (rows == 14 ? 8
+                                   : large    ? 32
+                                              : 16),
+                index = cursor / rows * rows + r;
             if (r >= 0 && r < rows && index < count) {
                 if (cursor == index)
                     open_item();
@@ -440,6 +477,7 @@ int main(int argc, char **argv)
         if (!skin_load("/moonshell-next/default.skn") && !skin_load("/fishell2/skins/default.skn"))
             skin_load("/moonshl2/internal/default.skn");
         restore_top();
+        update_rows();
         if (argc > 1 && argv[1])
             launch_path(argv[1]);
         else {

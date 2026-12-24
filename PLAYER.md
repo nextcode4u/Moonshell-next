@@ -15,7 +15,7 @@ Build with [BlocksDS](https://blocksds.skylyrac.net/docs/) 2.1.0 and run `make -
 
 Try PCM WAV, MP2, MP3, Ogg Vorbis, FLAC, DPG with MP2 audio, JPEG, PNG, BMP, still GIF or plain text. Audio supports one or two channels from 8 to 48 kHz. Above 32,768 Hz the output rate is halved. MPEG seeking and duration are approximate.
 
-MP3 artwork uses a small ID3v2.3 or v2.4 picture. Folder covers can use `jacket.bmp`, `cover.jpg` or `cover.png`. To try a skin, open a compatible `.skn` file. Only browser backgrounds are imported. To use them on startup, copy the skin to `/moonshell-next/default.skn`. The player also checks `/fishell2/skins/default.skn` and `/moonshl2/internal/default.skn`.
+MP3 artwork uses a small ID3v2.3 or v2.4 picture. Folder covers can use `jacket.bmp`, `cover.jpg` or `cover.png`. To try a skin, open a compatible `.skn` file. Supported skins supply backgrounds, row graphics and file icons. Tap Single or Double in the browser header to switch row sizes. To use them on startup, copy the skin to `/moonshell-next/default.skn`. The player also checks `/fishell2/skins/default.skn` and `/moonshl2/internal/default.skn`.
 
 Game music uses the inherited AY, GBS, HES, KSS, NSF and SAP decoders. L/R changes tracks within a file first. Tracks have a three-minute limit. Only a silent two-track NSF has been exercised in emulation.
 
