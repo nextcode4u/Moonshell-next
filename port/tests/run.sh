@@ -16,6 +16,8 @@ gme=../source/arm9/source/plugin/Sound/libgme
 c++ -std=c++11 -I"$gme" -I"$gme/format_Gb" -fsanitize=address -no-pie tests/gb.cpp "$gme/format_Gb/Gb_Apu.cpp" "$gme/format_Gb/Gb_Oscs.cpp" "$gme/Blip_Buffer.cpp" -o "$dir/gb"
 "$dir/gb"
 echo "PASS Game Boy wave table reset"
+cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/launch.c source/launch.c -o "$dir/launch"
+"$dir/launch"
 cd "$dir"
 python3 "$base/tests/silent.py"
 "$dir/midi-test"

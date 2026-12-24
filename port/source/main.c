@@ -18,9 +18,8 @@
 #include "reader.h"
 #include "editor.h"
 #include "bookmark.h"
-#include "../../source/arm9/source/extlink_filestruct.h"
+#include "launch.h"
 
-_Static_assert(sizeof(TExtLinkBody) == 4624, "EXT0 layout changed");
 enum Kind { FOLDER, MUSIC, IMAGE, TEXT, VIDEO, SKIN, OTHER };
 typedef struct {
     char *name;
@@ -534,31 +533,36 @@ static void browser(unsigned keys)
 
 static void launch_path(const char *path)
 {
-    char copy[1024];
-    if (strlen(path) >= sizeof(copy)) {
-        notice = "Path too long";
-        scan(NULL);
-        return;
-    }
-    strcpy(copy, path);
-    char *name = strrchr(copy, '/');
-    if (name) {
-        *name++ = 0;
-        if (name - copy >= 2 && name[-2] == ':') {
-            name[-1] = '/';
-        }
-        char folder[1024];
-        memcpy(folder, copy, name - copy);
-        folder[name - copy] = 0;
-        if (chdir(*folder ? folder : "/")) {
-            notice = "Folder not found";
+    char resolved[MEDIA_PATH], folder[MEDIA_PATH];
+    const char *name;
+    const char *leaf = strrchr(path, '/');
+    leaf = leaf ? leaf + 1 : path;
+    // Only honor an explicit handoff. A stale extlink.dat on the card must
+    // never choose a file during a normal launch.
+    if (!strcasecmp(leaf, "extlink.dat")) {
+        FILE *f = fopen(path, "rb");
+        bool ok = ext0_read(f, resolved);
+        if (f)
+            fclose(f);
+        if (!ok) {
+            notice = "Invalid EXT0 file";
             scan(NULL);
             return;
         }
-    } else
-        name = copy;
+        path = resolved;
+    }
+    if (!split_media_path(path, folder, &name)) {
+        notice = "Invalid media path";
+        scan(NULL);
+        return;
+    }
+    if (*folder && chdir(folder)) {
+        notice = "Folder not found";
+        scan(NULL);
+        return;
+    }
     scan(name);
-    if (count && !strcasecmp(items[cursor].name, name))
+    if (count && items[cursor].kind != FOLDER && !strcasecmp(items[cursor].name, name))
         open_item();
     else
         notice = "File missing or unsupported";
