@@ -14,3 +14,7 @@ The Makefile uses the BlocksDS 2.1.0 ARM9 rules and stock Maxmod ARM7. Keep cert
 | MIDI | [TinySoundFont and TinyMidiLoader](https://github.com/schellingb/TinySoundFont/tree/a3621a19c6504885cd9583e6e26c35bc954fc8ec) | MIT and zlib respectively. Original notices are in the headers. No SoundFont bundled. |
 
 This inventory covers the active player target. The original desktop utilities, companion apps, fonts, skins and unused plugins still require individual review before distribution.
+
+### Directory metadata
+
+The BlocksDS 2.1.0 build reads attributes in the directory pass using the SDK's FatFs library. The matching headers come from [wf-fatfs](https://github.com/blocksds/wf-fatfs/blob/2b5c26e2a1eb4cdbbcb57070d49a6ebf7b60c7f9/source/ff.h) and [libnds](https://github.com/blocksds/libnds/blob/0a32e336bf76f08b1e8dfd55d7fda7365d031dff/source/arm9/libc/fatfs/ffconf.h). Other SDK versions use the portable directory API. Recheck the ABI before enabling direct enumeration for another SDK.

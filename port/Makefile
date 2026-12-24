@@ -27,7 +27,7 @@ SOURCES_CPP += $(foreach dir,$(GME_DIRS),$(wildcard $(dir)/*.cpp))
 INCLUDEDIRS += $(GME_DIRS)
 CXXFLAGS := -fno-exceptions -fno-rtti -marm -O2
 LIBS := -lmm9 -lnds9 -lm
-LIBDIRS := $(BLOCKSDS)/libs/maxmod
+LIBDIRS := $(BLOCKSDS)/libs/maxmod $(BLOCKSDS)/libs/version
 CFLAGS := -marm -O3
 endif
 include $(BLOCKSDS)/sys/default_makefiles/rom_arm9/Makefile

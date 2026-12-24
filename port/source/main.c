@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <strings.h>
 #include <string.h>
-#include <dirent.h>
+#include "folder.h"
 #include <unistd.h>
 #include <errno.h>
 #include <sys/stat.h>
@@ -87,7 +87,7 @@ static int compare(const void *a, const void *b)
 
 static void scan(const char *select)
 {
-    DIR *dir = opendir(".");
+    void *dir = folder_open();
     for (int i = 0; i < count; i++)
         free(items[i].name);
     count = cursor = 0;
@@ -98,36 +98,26 @@ static void scan(const char *select)
     char cwd[1024];
     bool root = getcwd(cwd, sizeof(cwd)) && strchr(cwd, '/') && !strchr(cwd, '/')[1];
     for (;;) {
-        errno = 0;
-        struct dirent *d = readdir(dir);
-        if (!d || !d->d_name[0]) {
-            if (errno)
+        FileInfo info;
+        int result = folder_next(dir, &info);
+        if (result <= 0) {
+            if (result < 0)
                 notice = "Folder read failed";
             break;
         }
-        const char *name = d->d_name;
+        const char *name = info.name;
         if (!strcmp(name, ".") || !strcmp(name, "..") ||
             ((!select || strcasecmp(select, name)) && !prefs.show_hidden && *name == '.'))
             continue;
         if (root && !prefs.show_hidden && !strcasecmp(name, "moonshell-next") &&
             (!select || strcasecmp(name, select)))
             continue;
-        bool folder = d->d_type == DT_DIR;
-        if (d->d_type == DT_UNKNOWN) {
-            struct stat st;
-            if (stat(name, &st))
-                continue;
-            folder = S_ISDIR(st.st_mode);
-        }
-        enum Kind k = folder ? FOLDER : kind(name);
+        enum Kind k = info.folder ? FOLDER : kind(name);
         if (k == OTHER)
             continue;
-        if ((!select || strcasecmp(select, name)) && (!prefs.show_hidden || prefs.hide_system)) {
-            int attr = FAT_getAttr(name);
-            if (attr >= 0 && ((!prefs.show_hidden && (attr & ATTR_HIDDEN)) ||
-                              (prefs.hide_system && (attr & ATTR_SYSTEM))))
-                continue;
-        }
+        if ((!select || strcasecmp(select, name)) &&
+            ((!prefs.show_hidden && info.hidden) || (prefs.hide_system && info.system)))
+            continue;
         if (count == capacity) {
             if (capacity >= (isDSiMode() ? 32768 : 4096)) {
                 notice = "Folder limit reached";
@@ -149,7 +139,7 @@ static void scan(const char *select)
         }
         items[count++] = (Entry){copy, k};
     }
-    closedir(dir);
+    folder_close(dir);
     if (count)
         qsort(items, count, sizeof(*items), compare);
     if (select)
