@@ -10,7 +10,9 @@ cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/index.c sou
 "$dir/index"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/reader.c source/reader.c -o "$dir/reader"
 "$dir/reader"
+cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DROOT="marks"' tests/bookmark.c source/bookmark.c source/reader.c -o "$dir/marks-test"
 cd "$dir"
+"$dir/marks-test"
 python3 - <<'PY'
 from struct import pack
 from pathlib import Path

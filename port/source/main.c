@@ -16,6 +16,7 @@
 #include "skin.h"
 #include "settings.h"
 #include "reader.h"
+#include "bookmark.h"
 #include "../../source/arm9/source/extlink_filestruct.h"
 
 _Static_assert(sizeof(TExtLinkBody) == 4624, "EXT0 layout changed");
@@ -227,8 +228,11 @@ static void draw(void)
     else if (mode == IMAGE)
         printf("\n A Fit / original size\n D-pad Pan\n B Back");
     else
-        printf("\n Page %u\n Left / Right Turn page\n X Encoding: %s\n B Back", page + 1,
-               reader_encoding());
+        printf("\n Page %u\n Left / Right Turn page\n X Encoding: %s\n Y Save bookmark\n SELECT "
+               "Load bookmark\n B Back",
+               page + 1, reader_encoding());
+    if (mode == TEXT && notice)
+        printf("\n\n %.30s", notice);
 }
 
 static void back(void)
@@ -518,7 +522,13 @@ int main(int argc, char **argv)
             } else if (mode == TEXT) {
                 if ((k & KEY_LEFT) && page)
                     page--;
-                if (k & KEY_X)
+                if (k & KEY_Y)
+                    notice = bookmark_save(items[cursor].name) ? "Bookmark saved"
+                                                               : "Cannot save bookmark";
+                else if (k & KEY_SELECT)
+                    notice = bookmark_load(items[cursor].name) ? "Bookmark loaded"
+                                                               : "No matching bookmark";
+                else if (k & KEY_X)
                     reader_cycle();
                 else if ((k & KEY_RIGHT) && more)
                     page++;

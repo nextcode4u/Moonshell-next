@@ -14,3 +14,4 @@ void reader_render(uint16_t *screen);
 void reader_cycle(void);
 const char *reader_encoding(void);
 int read_codepoint(FILE *file, Encoding enc);
+uint32_t reader_layout(void);

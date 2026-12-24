@@ -216,3 +216,13 @@ void reader_render(uint16_t *screen)
         more = true;
     }
 }
+
+uint32_t reader_layout(void)
+{
+    if (!widths)
+        return 0;
+    uint32_t hash = 2166136261u;
+    for (unsigned i = 0; i < 65536; i++)
+        hash = (hash ^ widths[i]) * 16777619u;
+    return hash;
+}

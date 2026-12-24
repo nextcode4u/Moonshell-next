@@ -1,0 +1,136 @@
+#include "bookmark.h"
+#include "reader.h"
+#include <errno.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#ifndef ROOT
+#define ROOT "/moonshell-next"
+#endif
+#define MARKS ROOT "/bookmarks"
+
+static uint32_t mix(uint32_t hash, const void *bytes, size_t size)
+{
+    const unsigned char *p = bytes;
+    while (size--)
+        hash = (hash ^ *p++) * 16777619u;
+    return hash;
+}
+
+static bool identity(const char *name, char *path, uint32_t meta[5])
+{
+    char cwd[1024];
+    if (!getcwd(cwd, sizeof(cwd)))
+        return false;
+    uint32_t hash = mix(2166136261u, cwd, strlen(cwd) + 1);
+    hash = mix(hash, name, strlen(name));
+    snprintf(path, 128, MARKS "/%08lx.mark", (unsigned long)hash);
+    FILE *f = fopen(name, "rb");
+    if (!f)
+        return false;
+    unsigned char sample[256];
+    bool ok = false;
+    if (!fseek(f, 0, SEEK_END)) {
+        long size = ftell(f);
+        if (size > 0 && !fseek(f, 0, SEEK_SET)) {
+            unsigned n = size > 256 ? 256 : size;
+            if (fread(sample, 1, n, f) == n) {
+                meta[0] = 0x314b4d4d;
+                meta[1] = hash;
+                meta[2] = size;
+                meta[3] = mix(hash, sample, n);
+                meta[4] = reader_layout();
+                ok = true;
+            }
+        }
+    }
+    fclose(f);
+    return ok;
+}
+
+bool bookmark_save(const char *name)
+{
+    char path[128], tmp[136], old[136];
+    uint32_t data[7];
+    if (!identity(name, path, data) || page >= 512 || (mkdir(ROOT, 0777) && errno != EEXIST) ||
+        (mkdir(MARKS, 0777) && errno != EEXIST))
+        return false;
+    data[5] = encoding;
+    data[6] = page;
+    snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+    snprintf(old, sizeof(old), "%s.bak", path);
+    FILE *f = fopen(tmp, "wb");
+    if (!f)
+        return false;
+    uint32_t hash = mix(mix(2166136261u, data, sizeof(data)), pages, (page + 1) * sizeof(long));
+    bool ok = fwrite(data, sizeof(data), 1, f) == 1 &&
+              fwrite(pages, sizeof(long), page + 1, f) == page + 1 &&
+              fwrite(&hash, sizeof(hash), 1, f) == 1;
+    if (fclose(f) || !ok)
+        return false;
+    struct stat st;
+    bool exists = !stat(path, &st);
+    if (!exists && errno != ENOENT)
+        return false;
+    if (exists) {
+        if (remove(old) && errno != ENOENT)
+            return false;
+        if (rename(path, old))
+            return false;
+    }
+    if (rename(tmp, path)) {
+        if (exists)
+            rename(old, path);
+        return false;
+    }
+    return true;
+}
+
+bool bookmark_load(const char *name)
+{
+    char path[128], old[136];
+    uint32_t meta[5], data[7], check;
+    if (!identity(name, path, meta))
+        return false;
+    FILE *f = fopen(path, "rb");
+    if (!f && errno == ENOENT) {
+        snprintf(old, sizeof(old), "%s.bak", path);
+        f = fopen(old, "rb");
+    }
+    if (!f)
+        return false;
+    if (fseek(f, 0, SEEK_END)) {
+        fclose(f);
+        return false;
+    }
+    long size = ftell(f);
+    rewind(f);
+    long *offsets = NULL;
+    bool ok = false;
+    if (fread(data, sizeof(data), 1, f) != 1 || memcmp(meta, data, sizeof(meta)) ||
+        data[5] > LATIN1 || data[6] >= 512)
+        goto done;
+    unsigned count = data[6] + 1;
+    if (size != (long)(sizeof(data) + sizeof(check) + count * sizeof(long)))
+        goto done;
+    offsets = malloc(count * sizeof(long));
+    if (!offsets || fread(offsets, sizeof(long), count, f) != count ||
+        fread(&check, sizeof(check), 1, f) != 1 || ferror(f) ||
+        check != mix(mix(2166136261u, data, sizeof(data)), offsets, count * sizeof(long)))
+        goto done;
+    for (unsigned i = 0; i < count; i++)
+        if (offsets[i] < 0 || (uint32_t)offsets[i] >= meta[2] ||
+            (i && offsets[i] <= offsets[i - 1]))
+            goto done;
+    memcpy(pages, offsets, count * sizeof(long));
+    page = data[6];
+    encoding = data[5];
+    ok = true;
+done:
+    free(offsets);
+    fclose(f);
+    return ok;
+}

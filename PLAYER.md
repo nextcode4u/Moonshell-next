@@ -24,3 +24,5 @@ Game music uses the inherited AY, GBS, HES, KSS, NSF and SAP decoders. L/R chang
 The reader recognizes UTF-8 and byte-order marks for UTF-16. Press X to cycle through UTF-8, UTF-16 LE, UTF-16 BE and Latin-1. Changing encoding returns to page one.
 
 For non-ASCII characters, put a matching MoonShell `font12.glf` and `font12.glw` pair in `/moonshell-next/`. The reader also checks the existing Japanese font folders in MoonShell and FishShell. Missing characters appear as question marks.
+
+Press Y in the text reader to save your page. Reopen the same file and press SELECT to return to the saved page. Bookmarks live under `/moonshell-next/bookmarks/` and require the same font layout. The reader supports up to 512 pages per document.
