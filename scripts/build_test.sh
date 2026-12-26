@@ -21,8 +21,8 @@ trap 'rm -r "$tmp"' EXIT
 kit=$tmp/kit
 mkdir -p "$kit/apps/Moonshell-next" "$kit/licenses" "$tmp/src" "$tmp/maps"
 git archive --format=zip --prefix=Moonshell-next/ -o "$kit/player-source.zip" "$revision" \
-    README.md PLAYER.md ROADMAP.md TESTING.md port source/license.txt \
-    scripts/check_languages.py scripts/compare_reference.py \
+    README.md PLAYER.md ROADMAP.md TESTING.md HARDWARE.md port source/license.txt \
+    scripts/check_languages.py scripts/compare_reference.py scripts/hardware_samples.py \
     source/arm9/source/{extlink_filestruct.h,plugin/{Sound/libmp3,Sound/libgme,Sound/libogg,Video/libmpeg2}}
 unzip -q "$kit/player-source.zip" -d "$tmp/src"
 (
@@ -39,7 +39,7 @@ unzip -q "$kit/player-source.zip" -d "$tmp/src"
     cmp "$tmp/source.bin" "$tmp/sdk.bin"
     cp port/moonshell-{next,recorder}.nds "$kit/apps/Moonshell-next/"
     cp port/moonshell-probe.nds "$tmp/maps/"
-    cp PLAYER.md TESTING.md ROADMAP.md "$kit/"
+    cp PLAYER.md TESTING.md ROADMAP.md HARDWARE.md "$kit/"
     cp source/license.txt "$kit/licenses/GPL-3.txt"
     cp source/arm9/source/plugin/Sound/libmp3/COPYING "$kit/licenses/GPL-2.txt"
     cp source/arm9/source/plugin/Sound/libogg/COPYING "$kit/licenses/Tremor.txt"
@@ -56,8 +56,12 @@ unzip -q "$kit/player-source.zip" -d "$tmp/src"
     head -38 port/tsf/tml.h > "$kit/licenses/TinyMidiLoader.txt"
     tail -55 port/dr_libs/dr_flac.h > "$kit/licenses/dr_flac.txt"
     echo "$revision" > "$kit/commit.txt"
+    if [[ ${HARDWARE_SAMPLES:-0} == 1 ]]; then
+        python3 scripts/hardware_samples.py "$tmp/samples.zip"
+        unzip -q "$tmp/samples.zip" -d "$kit"
+    fi
     cd "$kit"
-    sha256sum apps/Moonshell-next/*.nds player-source.zip > SHA256SUMS
+    find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS
     sha256sum -c SHA256SUMS
     zip -qr "$tmp/Moonshell-next.zip" .
     unzip -tq "$tmp/Moonshell-next.zip"

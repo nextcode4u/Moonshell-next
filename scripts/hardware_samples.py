@@ -1,0 +1,61 @@
+"""Create disposable signal tests. No ROMs, recordings or device data required."""
+import argparse
+from pathlib import Path
+import struct
+import subprocess
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile, ZIP_DEFLATED
+
+
+def ffmpeg(*args):
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", *map(str, args)], check=True)
+
+
+def samples(root):
+    root.mkdir()
+    wav = root / "01 Left and right.wav"
+    # A quiet calibration pulse pans between the speakers every two seconds.
+    signal = ("aevalsrc=0.10*sin(2*PI*440*t)*lt(mod(t\\,4)\\,2)"
+              "|0.10*sin(2*PI*440*t)*gte(mod(t\\,4)\\,2):s=32000:d=24")
+    ffmpeg("-f", "lavfi", "-i", signal, "-c:a", "pcm_s16le", wav)
+    art = root / "02 Test pattern.png"
+    ffmpeg("-f", "lavfi", "-i", "testsrc2=s=320x160", "-frames:v", 1,
+           "-threads", 1, art)
+    ffmpeg("-i", wav, "-i", art, "-map", "0:a", "-map", "1:v",
+           "-c:a", "aac", "-b:a", "96k", "-c:v", "copy", "-disposition:v",
+           "attached_pic", "-metadata", "title=Channel check", "-metadata",
+           "artist=Moonshell-next", root / "03 Stereo.m4a")
+    with TemporaryDirectory() as tmp:
+        audio = Path(tmp) / "test.mp2"
+        video = Path(tmp) / "test.m1v"
+        ffmpeg("-i", wav, "-c:a", "mp2", "-b:a", "96k", audio)
+        # MPEG-1 uses a standard frame rate. The DPG header specifies 10 fps.
+        pattern = ("color=c=0x122134:s=256x192:r=25:d=9.6,"
+                   "drawbox=x=0:y=0:w=128:h=192:color=cyan:t=fill:enable='lt(mod(n,40),20)',"
+                   "drawbox=x=128:y=0:w=128:h=192:color=cyan:t=fill:enable='gte(mod(n,40),20)'")
+        ffmpeg("-f", "lavfi", "-i", pattern, "-an", "-c:v", "mpeg1video",
+               "-bf", 0, "-g", 10, "-f", "mpeg1video", video)
+        a, v = audio.read_bytes(), video.read_bytes()
+        assert v.count(b"\0\0\1\0") == 240
+        header = struct.pack("<4s8I", b"DPG0", 240, 10 * 256, 32000, 0,
+                             36, len(a), 36 + len(a), len(v))
+        (root / "04 Channel sync.dpg").write_bytes(header + a + v)
+    lines = [f"Line {n:03} / bookmark test" for n in range(1, 90)]
+    (root / "05 Bookmark.txt").write_text("\n".join(lines), encoding="ascii")
+    (root / "06 Unicode.txt").write_text("東京 / café\n" + "\n".join(lines),
+                                         encoding="utf-16")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp) / "Moon tests"
+        samples(root)
+        with ZipFile(args.output, "x", ZIP_DEFLATED) as target:
+            for sample in sorted(root.iterdir()):
+                target.write(sample, f"{root.name}/{sample.name}")
+            target.writestr("apps/Moonshell-next/Channel check.argv",
+                            '"sd:/apps/Moonshell-next/moonshell-next.nds" '
+                            '"sd:/Moon tests/01 Left and right.wav"\n')
