@@ -375,7 +375,16 @@ static void open_item(void)
         restore_top();
         selected_row = -2;
         update_rows();
-        notice = "Skin applied";
+        char cwd[1024];
+        const char *root = getcwd(cwd, sizeof(cwd)) ? strchr(cwd, '/') : NULL;
+        int length = root ? snprintf(prefs.skin, sizeof(prefs.skin), "%s%s%s", root,
+                                     root[strlen(root) - 1] == '/' ? "" : "/", item.name)
+                          : -1;
+        if (length < 0 || (size_t)length >= sizeof(prefs.skin)) {
+            prefs.skin[0] = 0;
+            notice = "Skin path too long to save";
+        } else
+            notice = "Skin applied. SELECT to save";
         return;
     }
     volume = item.kind == VIDEO ? prefs.movie : prefs.music;
@@ -477,6 +486,7 @@ static bool pen(unsigned keys)
         return false;
     if (y < 16 && x >= 160 && skin_rows(false) && skin_rows(true)) {
         large = !large;
+        prefs.double_rows = large;
         update_rows();
         return true;
     }
@@ -594,7 +604,9 @@ int main(int argc, char **argv)
         printf(" Audio startup failed");
     else {
         settings_load();
-        if (!skin_load("/moonshell-next/default.skn") && !skin_load("/fishell2/skins/default.skn"))
+        large = prefs.double_rows;
+        if ((!prefs.skin[0] || !skin_load(prefs.skin)) &&
+            !skin_load("/moonshell-next/default.skn") && !skin_load("/fishell2/skins/default.skn"))
             skin_load("/moonshl2/internal/default.skn");
         restore_top();
         update_rows();

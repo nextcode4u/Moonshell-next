@@ -1,70 +1,146 @@
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 #include <errno.h>
 #include <sys/stat.h>
 #include "settings.h"
 
-Preferences prefs = {96, 96, false, false, true};
+Preferences prefs = {.music = 96, .movie = 96, .hide_system = true};
 #ifndef ROOT
 #define ROOT "/moonshell-next"
 #endif
 #define CFG ROOT "/settings.ini"
-#define NEW ROOT "/settings.tmp"
+#define LEGACY_TMP ROOT "/settings.tmp"
 #define OLD ROOT "/settings.bak"
+
+// Current files have a completion marker. Older plain INI files remain valid.
+static bool load(const char *path, bool apply)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f)
+        return false;
+    Preferences tmp = prefs;
+    bool seen = false, marked = false, complete = false;
+    char line[1100];
+    while (fgets(line, sizeof(line), f)) {
+        if (!strchr(line, '\n') && !feof(f)) {
+            int c;
+            do
+                c = fgetc(f);
+            while (c != '\n' && c != EOF);
+            continue;
+        }
+        line[strcspn(line, "\r\n")] = 0;
+        if (!strcmp(line, "; Moonshell-next 1")) {
+            marked = true;
+            continue;
+        }
+        if (!strcmp(line, "; end")) {
+            complete = true;
+            continue;
+        }
+        char *s = strchr(line, '=');
+        if (!s)
+            continue;
+        *s++ = 0;
+        if (!strcmp(line, "skin")) {
+            if (strlen(s) < sizeof(tmp.skin) && (!*s || *s == '/')) {
+                strcpy(tmp.skin, s);
+                seen = true;
+            }
+            continue;
+        }
+        if (!*s || strspn(s, "0123456789") != strlen(s))
+            continue;
+        unsigned long value = strtoul(s, NULL, 10);
+        if (!strcmp(line, "music_volume") && value <= 127)
+            tmp.music = value;
+        else if (!strcmp(line, "movie_volume") && value <= 127)
+            tmp.movie = value;
+        else if (!strcmp(line, "autoplay") && value <= 1)
+            tmp.autoplay = value;
+        else if (!strcmp(line, "show_hidden") && value <= 1)
+            tmp.show_hidden = value;
+        else if (!strcmp(line, "hide_system") && value <= 1)
+            tmp.hide_system = value;
+        else if (!strcmp(line, "double_rows") && value <= 1)
+            tmp.double_rows = value;
+        else
+            continue;
+        seen = true;
+    }
+    bool good = seen && (!marked || complete) && !ferror(f);
+    if (fclose(f) || !good)
+        return false;
+    if (apply)
+        prefs = tmp;
+    return true;
+}
 
 void settings_load(void)
 {
-    FILE *f = fopen(CFG, "rb");
-    if (!f && errno == ENOENT)
-        f = fopen(OLD, "rb");
+    if (!load(CFG, true) && !load(OLD, true))
+        load(LEGACY_TMP, true);
+}
+
+// Verify a closed file before replacing anything it protects. DLDI can
+// persist file data but lose a final directory-only rename on shutdown.
+static bool write_checked(const char *path, const char *text, size_t size)
+{
+    FILE *f = fopen(path, "wb");
     if (!f)
-        return;
-    char line[80];
-    while (fgets(line, sizeof(line), f)) {
-        char key[32], extra;
-        unsigned value;
-        if (sscanf(line, "%31[a-z_]=%u %c", key, &value, &extra) != 2)
-            continue;
-        if (!strcmp(key, "music_volume") && value <= 127)
-            prefs.music = value;
-        if (!strcmp(key, "movie_volume") && value <= 127)
-            prefs.movie = value;
-        if (!strcmp(key, "autoplay") && value <= 1)
-            prefs.autoplay = value;
-        if (!strcmp(key, "show_hidden") && value <= 1)
-            prefs.show_hidden = value;
-        if (!strcmp(key, "hide_system") && value <= 1)
-            prefs.hide_system = value;
+        return false;
+    size_t written = fwrite(text, 1, size, f);
+    bool ok = written == size && !ferror(f);
+    if (fclose(f) || !ok)
+        return false;
+    f = fopen(path, "rb");
+    if (!f)
+        return false;
+    char chunk[128];
+    for (size_t i = 0; i < size; i += sizeof(chunk)) {
+        size_t n = size - i;
+        if (n > sizeof(chunk))
+            n = sizeof(chunk);
+        if (fread(chunk, 1, n, f) != n || memcmp(chunk, text + i, n)) {
+            ok = false;
+            break;
+        }
     }
-    fclose(f);
+    return !fclose(f) && ok;
 }
 
 bool settings_save(void)
 {
     if (mkdir(ROOT, 0777) && errno != EEXIST)
         return false;
-    FILE *f = fopen(NEW, "wb");
-    if (!f)
+    static char text[1280];
+    int n =
+        snprintf(text, sizeof(text),
+                 "; Moonshell-next "
+                 "1\nmusic_volume=%u\nmovie_volume=%u\nautoplay=%d\nshow_hidden=%d\nhide_system=%"
+                 "d\ndouble_rows=%d\nskin=%s\n; end\n",
+                 prefs.music, prefs.movie, prefs.autoplay, prefs.show_hidden, prefs.hide_system,
+                 prefs.double_rows, prefs.skin);
+    if (n < 0 || (size_t)n >= sizeof(text) || strpbrk(prefs.skin, "\r\n"))
         return false;
-    int n = fprintf(
-        f, "music_volume=%u\nmovie_volume=%u\nautoplay=%d\nshow_hidden=%d\nhide_system=%d\n",
-        prefs.music, prefs.movie, prefs.autoplay, prefs.show_hidden, prefs.hide_system);
-    if (fclose(f) || n < 0)
-        return false;
-    struct stat st;
-    bool exists = stat(CFG, &st) == 0;
+    FILE *f = fopen(CFG, "rb");
+    bool exists = f != NULL;
     if (!exists && errno != ENOENT)
         return false;
     if (exists) {
-        if (remove(OLD) && errno != ENOENT)
+        static char previous[sizeof(text)];
+        size_t bytes = fread(previous, 1, sizeof(previous), f);
+        bool failed = ferror(f);
+        if (fclose(f) || failed)
             return false;
-        if (rename(CFG, OLD))
+        if (bytes == sizeof(previous))
+            return false;
+        if (bytes == (size_t)n && !memcmp(text, previous, bytes))
+            return true;
+        // Preserve the last good backup if the primary was interrupted.
+        if (load(CFG, false) && !write_checked(OLD, previous, bytes))
             return false;
     }
-    if (rename(NEW, CFG)) {
-        if (exists)
-            rename(OLD, CFG);
-        return false;
-    }
-    return true;
+    return write_checked(CFG, text, n);
 }
