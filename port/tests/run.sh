@@ -6,6 +6,11 @@ dir=$(mktemp -d)
 trap 'rm -r "$dir"' EXIT
 cc -std=c11 -Wall -Wextra -fsanitize=undefined tests/schedule.c -o "$dir/schedule"
 TZ=UTC "$dir/schedule"
+cc -std=c11 -D_DEFAULT_SOURCE -Wall -fsanitize=address,undefined -no-pie tests/verify.c probe/verify.c -o "$dir/verify"
+mkdir -p "$dir/sd/A folder"
+truncate -s 131073 "$dir/sd/A folder/large file"
+touch "$dir/sd/empty"
+"$dir/verify" "$dir/sd"
 sh tests/tta.sh "$dir"
 sh tests/tracker.sh
 sh tests/aac.sh
