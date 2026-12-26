@@ -28,6 +28,7 @@ enum Kind { FOLDER, MUSIC, IMAGE, TEXT, VIDEO, SKIN, OTHER };
 typedef struct {
     char *name;
     enum Kind kind;
+    unsigned bytes;
 } Entry;
 static Entry *items;
 static int count, cursor, capacity;
@@ -57,12 +58,12 @@ static unsigned remaining_seconds(void)
 
 static enum Kind mode = FOLDER;
 static bool large;
-static int rows = 14;
+static int rows = PLAIN_ROWS;
 static void update_rows(void)
 {
     if (!skin_rows(large))
         large = false;
-    rows = skin_rows(large) ? (large ? 3 : 7) : 14;
+    rows = skin_rows(large) ? (large ? DOUBLE_ROWS : SINGLE_ROWS) : PLAIN_ROWS;
     selected_row = -2;
 }
 
@@ -149,7 +150,7 @@ static void scan_folder(const char *select, bool explicit_target)
             notice = "Folder too large";
             break;
         }
-        items[count++] = (Entry){copy, k};
+        items[count++] = (Entry){copy, k, info.bytes};
     }
     folder_close(dir);
     if (count)
@@ -271,6 +272,16 @@ static unsigned media_key(void)
     return actions[(p.py - 60) / 36 * 3 + (p.px - 8) / 80];
 }
 
+static void file_size(unsigned bytes)
+{
+    if (bytes < 1024)
+        printf("%u B", bytes);
+    else if (bytes < 1024 * 1024)
+        printf("%u KiB", bytes / 1024);
+    else
+        printf("%u.%u MiB", bytes >> 20, ((bytes & 0xfffff) * 10) >> 20);
+}
+
 static void draw(void)
 {
     if (mode == TEXT) {
@@ -307,15 +318,36 @@ static void draw(void)
                    tr(paused ? UI_PAUSED : UI_ONE), sec / 60, sec % 60, len / 60, len % 60, rate,
                    volume, prefs.autoplay ? tr(UI_FOLDER) : tr(UI_TRACK));
         } else {
+            consoleSetCursor(&top, 1, 8);
+            if (count) {
+                Entry *item = &items[cursor];
+                printf("%s", tr(UI_FILE_FOLDER + item->kind));
+                if (item->kind != FOLDER) {
+                    printf("  ");
+                    file_size(item->bytes);
+                }
+            }
             consoleSetCursor(&top, 1, 10);
-            printf("%s   %d / %d\n\n WAV MP3 MP2 OGG FLAC DPG\n JPG  PNG  GIF  BMP\n TXT  MD   LOG",
-                   isDSiMode() ? "DSi" : "DS", count ? cursor + 1 : 0, count);
+            printf("%s   %d / %d", isDSiMode() ? "DSi" : "DS", count ? cursor + 1 : 0, count);
+            consoleSetCursor(&top, 1, 12);
+            printf("%s %d / %d", tr(UI_PAGE), count ? cursor / rows + 1 : 0,
+                   (count + rows - 1) / rows);
+            consoleSetCursor(&top, 1, 16);
+            consoleSetColor(&top, CONSOLE_LIGHT_CYAN);
+            printf("%s\n X %s: %s  START %s\n SELECT %s  Y %s:%s\n", tr(UI_OPEN), tr(UI_HID),
+                   tr(prefs.show_hidden ? UI_ON : UI_OFF), tr(UI_EXIT), tr(UI_OPTIONS), tr(UI_SYS),
+                   tr(prefs.hide_system ? UI_OFF : UI_ON));
+            if (notice) {
+                consoleSetCursor(&top, 1, 21);
+                consoleSetColor(&top, CONSOLE_YELLOW);
+                printf("%.30s", notice);
+            }
         }
     }
-    int row = (rows == 14 && mode == FOLDER && count) ? 4 + cursor % rows : -1;
+    int row = (rows == PLAIN_ROWS && mode == FOLDER && count) ? 4 + cursor % rows : -1;
     if (row != selected_row || mode == FOLDER) {
         skin_draw(sub, true, row);
-        selected_row = mode == FOLDER && rows != 14 ? -3 : row;
+        selected_row = mode == FOLDER && rows != PLAIN_ROWS ? -3 : row;
     }
     header(&bottom, mode == FOLDER ? tr(UI_BROWSER) : tr(UI_CONTROLS));
     if (mode == FOLDER) {
@@ -330,7 +362,7 @@ static void draw(void)
         if (!count)
             printf("\n\n %s", tr(UI_NONE));
         for (int i = cursor / rows * rows; i < count && i < cursor / rows * rows + rows; i++) {
-            if (rows != 14) {
+            if (rows != PLAIN_ROWS) {
                 bool light = skin_item(sub, i % rows, items[i].kind, large, i == cursor);
                 consoleSetColor(&bottom, light ? CONSOLE_BLACK : CONSOLE_WHITE);
                 consoleSetCursor(&bottom, large ? 5 : 3,
@@ -341,6 +373,10 @@ static void draw(void)
                 if (large) {
                     consoleSetCursor(&bottom, 5, 6 + (i % rows) * 4);
                     printf("%s", tr(UI_FILE_FOLDER + items[i].kind));
+                    if (items[i].kind != FOLDER) {
+                        consoleSetCursor(&bottom, 19, 6 + (i % rows) * 4);
+                        file_size(items[i].bytes);
+                    }
                 }
                 continue;
             }
@@ -352,13 +388,6 @@ static void draw(void)
                               items[i].name))
                 label(items[i].name, 24);
         }
-        consoleSetCursor(&bottom, 0, 19);
-        consoleSetColor(&bottom, CONSOLE_LIGHT_CYAN);
-        printf(" %s\n X %s: %s  START %s\n SELECT %s  Y %s:%s\n", tr(UI_OPEN), tr(UI_HID),
-               tr(prefs.show_hidden ? UI_ON : UI_OFF), tr(UI_EXIT), tr(UI_OPTIONS), tr(UI_SYS),
-               tr(prefs.hide_system ? UI_OFF : UI_ON));
-        if (notice)
-            printf(" %.30s", notice);
     } else if (mode == MUSIC || mode == VIDEO)
         playback_controls();
     else if (mode == IMAGE)
@@ -512,9 +541,9 @@ static bool pen(unsigned keys)
         }
         if (abs(p.py - y) > 5 || abs(p.px - x) > 5)
             drag = true;
-        if (!drag || !count || y < 32 || y >= 144)
+        if (!drag || !count || y < LIST_TOP || y >= 192)
             return false;
-        int height = rows == 14 ? 8 : large ? 32 : 16;
+        int height = rows == PLAIN_ROWS ? 8 : large ? 32 : 16;
         int steps = (last - p.py) / height;
         if (!steps)
             return false;
@@ -540,7 +569,7 @@ static bool pen(unsigned keys)
     }
     if (y < 32)
         return false;
-    int r = (y - 32) / (rows == 14 ? 8 : large ? 32 : 16);
+    int r = (y - 32) / (rows == PLAIN_ROWS ? 8 : large ? 32 : 16);
     int index = cursor / rows * rows + r;
     if (r >= rows || index >= count)
         return false;

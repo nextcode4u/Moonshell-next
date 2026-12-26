@@ -103,9 +103,9 @@ bool skin_rows(bool large) { return active.layers[large][6].data && active.layer
 bool skin_item(uint16_t *dst, unsigned row, unsigned kind, bool large, bool selected)
 {
     unsigned side = large ? 32 : 16;
-    if (kind >= 6 || row >= (large ? 3 : 7) || !walls || !skin_rows(large))
+    if (kind >= 6 || row >= (large ? DOUBLE_ROWS : SINGLE_ROWS) || !walls || !skin_rows(large))
         return false;
-    unsigned y = 32 + row * side;
+    unsigned y = LIST_TOP + row * side;
     uint16_t *area = dst + y * 256;
     memcpy(area, walls + PIXELS + y * 256, side * 256 * 2);
     draw_layer(&active.layers[large][selected ? 7 : 6], dst, 0, y - 1, 256, side + 2);

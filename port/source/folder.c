@@ -42,7 +42,8 @@ int folder_next(void *dir, FileInfo *entry)
                         info->fattrib & AM_SYS,
                         info->fattrib & AM_RDO,
                         info->fattrib & AM_ARC,
-                        !info->fsize};
+                        !info->fsize,
+                        info->fsize};
     return 1;
 }
 
@@ -81,7 +82,8 @@ int folder_next(void *dir, FileInfo *entry)
                         attr & ATTR_SYSTEM,
                         attr & ATTR_READONLY,
                         attr & ATTR_ARCHIVE,
-                        !folder && st.st_size == 0};
+                        !folder && st.st_size == 0,
+                        folder ? 0 : st.st_size};
     return 1;
 }
 

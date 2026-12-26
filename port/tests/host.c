@@ -100,9 +100,9 @@ int main(int argc, char **argv)
         assert(bottom[4 * 8 * 256] == (0x8000 | 4 | (11 << 5) | (16 << 10)));
         for (int large = 0; large <= 1; large++)
             if (skin_rows(large)) {
-                for (unsigned i = 0; i < 6; i++)
-                    skin_item(bottom, i % (large ? 3 : 7), i, large, i % 2);
-                assert(!skin_item(bottom, 7, 0, large, false));
+                for (unsigned i = 0; i < (large ? DOUBLE_ROWS : SINGLE_ROWS); i++)
+                    skin_item(bottom, i, i % 6, large, i % 2);
+                assert(!skin_item(bottom, large ? DOUBLE_ROWS : SINGLE_ROWS, 0, large, false));
             }
         assert(!skin_load("/dev/null"));
     }
