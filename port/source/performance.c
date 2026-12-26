@@ -30,6 +30,9 @@ void performance_view(void)
         printf(" Late gaps can mean skips.\n Retest without lid changes.\n");
     } else
         printf(" Play audio or a video first.\n");
+    if (timing.pictures)
+        printf("\n DPG frames: %u\n Skipped draws: %u\n Peak lag: %u frames\n", timing.pictures,
+               timing.skipped, timing.max_lag);
     printf("\n B Back");
     do {
         swiWaitForVBlank();

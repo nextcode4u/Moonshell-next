@@ -2,6 +2,8 @@
 #include <stdio.h>
 #include <string.h>
 #include "movie.h"
+#include "dpg_clock.h"
+#include "performance.h"
 #include "dpg_index.h"
 #include "audio.h"
 static DpgIndex seek_index;
@@ -130,9 +132,8 @@ fail:
     return false;
 }
 
-bool movie_update(unsigned milliseconds)
+static bool advance(unsigned target, bool seeking)
 {
-    unsigned target = (uint64_t)milliseconds * fps / 256000;
     if (index_frame >= frames || index_frame > target)
         return true;
     if (setjmp(oom)) {
@@ -166,8 +167,19 @@ bool movie_update(unsigned milliseconds)
         case STATE_SLICE:
         case STATE_END:
             if (info->display_fbuf && info->sequence) {
-                if (index_frame + 1 >= target || !(index_frame % 4))
-                    present(info);
+                if (seeking) {
+                    if (index_frame == target)
+                        present(info);
+                } else {
+                    unsigned lag = target - index_frame;
+                    if (lag > timing.max_lag)
+                        timing.max_lag = lag;
+                    if (lag <= 1 || !(index_frame % 4))
+                        present(info);
+                    else
+                        timing.skipped++;
+                    timing.pictures++;
+                }
                 index_frame++;
                 return true;
             }
@@ -180,6 +192,14 @@ bool movie_update(unsigned milliseconds)
         }
     }
     return true;
+}
+
+bool movie_update(unsigned milliseconds)
+{
+    unsigned target = dpg_frame(milliseconds, fps);
+    if (target >= frames)
+        target = frames - 1;
+    return advance(target, false);
 }
 
 static bool seek_poll(void)
@@ -219,11 +239,12 @@ bool movie_seek(int seconds)
     seek_index.observed_offset = ~0u;
     // A keyframe can precede the requested time. Decode the intervening pictures
     // without displaying them or waiting for the audio clock to catch up.
-    unsigned ms = (uint64_t)frame * 256000 / fps + 1;
     while (index_frame <= frame) {
-        if (!seek_poll() || !movie_update(ms))
+        if (!seek_poll() || !advance(frame, true))
             return false;
     }
+    if (index_frame != frame + 1)
+        return false;
     audio_seek(target - (int)audio_seconds());
     if (resume)
         audio_pause();

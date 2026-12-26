@@ -3,6 +3,7 @@
 #include <string.h>
 #include <strings.h>
 #include "audio.h"
+#include "dpg_clock.h"
 #include "performance.h"
 #include <nds/system_counter.h>
 #include "tracker.h"
@@ -96,7 +97,7 @@ static unsigned remaining;
 static unsigned pcm_index, first, end, bitrate;
 static bool mpeg, final_block, running, eof;
 static mm_stream stream;
-static unsigned position, drained;
+static unsigned position, drained, seek_floor;
 unsigned rate, volume = 96;
 bool paused;
 const char *audio_error;
@@ -286,7 +287,7 @@ void audio_close(void)
         fclose(file);
     file = NULL;
     running = mpeg = movie = paused = eof = final_block = false;
-    rate = position = drained = pcm_index = 0;
+    rate = position = drained = pcm_index = seek_floor = 0;
 }
 
 static void start(void)
@@ -437,6 +438,29 @@ unsigned audio_length(void)
     return mpeg ? (uint64_t)(end - first) * 8 / bitrate : wave.bytes / wave.stride / rate;
 }
 
+static bool seek_compressed(unsigned target)
+{
+    unsigned skip = 0;
+    uint64_t offset = (uint64_t)target * bitrate / 8;
+    if (movie && frame.header.layer == MAD_LAYER_II)
+        offset = dpg_mp2_offset(position, rate, bitrate, &skip);
+    if (offset >= end - first)
+        return false;
+    if (movie)
+        remaining = end - first - offset;
+    if (!reset_mpeg(first + offset))
+        return false;
+    while (skip && skip >= synth.pcm.length) {
+        if (!synth.pcm.length)
+            return false;
+        skip -= synth.pcm.length;
+        if (!decode())
+            return false;
+    }
+    pcm_index = skip;
+    return true;
+}
+
 void audio_seek(int seconds)
 {
     int target = (int)audio_seconds() + seconds;
@@ -451,15 +475,14 @@ void audio_seek(int seconds)
     drained = 0;
     timing.armed = false;
     position = (unsigned)target * rate;
-    if (movie)
-        remaining = end - first - (uint64_t)target * bitrate / 8;
+    seek_floor = position;
     bool ok = container_audio ? aac_seek(target)
               : tracker       ? tracker_seek(target)
               : midi          ? midi_seek(target)
               : game          ? !gme_seek(game, target * 1000L)
               : flac          ? drflac_seek_to_pcm_frame(flac, position)
               : vorbis        ? !ov_pcm_seek(&ogg, position)
-              : mpeg          ? reset_mpeg(first + (uint64_t)target * bitrate / 8)
+              : mpeg          ? seek_compressed(target)
                               : !fseek(file, wave.start + position * wave.stride, SEEK_SET);
     if (!ok) {
         audio_error = "Seek failed";
@@ -487,8 +510,7 @@ bool audio_update(void)
 
 unsigned audio_milliseconds(void)
 {
-    unsigned latency = stream.buffer_length * (rate > 32768 ? 2 : 1);
-    return position > latency ? (uint64_t)(position - latency) * 1000 / rate : 0;
+    return dpg_elapsed(position, rate, stream.buffer_length, drained, seek_floor);
 }
 
 bool game_step(int delta)

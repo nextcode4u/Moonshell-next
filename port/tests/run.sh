@@ -12,6 +12,8 @@ cc -std=c11 -g -Wall -Wextra -fsanitize=address,undefined -fno-omit-frame-pointe
   '-DROOT="data"' tests/host.c source/art.c source/wave.c source/skin.c source/settings.c -lm -o "$dir/check"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/index.c source/dpg_index.c -o "$dir/index"
 "$dir/index"
+cc -std=c11 -Wall -Wextra -fsanitize=undefined -no-pie tests/clock.c -o "$dir/clock"
+"$dir/clock"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/reader.c source/reader.c -o "$dir/reader"
 "$dir/reader"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DROOT="marks"' tests/bookmark.c source/bookmark.c source/reader.c -o "$dir/marks-test"
