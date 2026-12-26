@@ -21,6 +21,14 @@ int main(void)
     chars(UTF16BE, (unsigned char *)"\x65\xe5\x00!", 4, 0x65e5, 33);
     chars(UTF16BE, (unsigned char *)"\xd8\x00\x00!", 4, 0xfffd, 33);
     chars(LATIN1, (unsigned char *)"\xe9!", 2, 233, 33);
+    assert(reader_select(CP932));
+    chars(CP932, (unsigned char *)"\x82\xa0!", 3, 0x3042, 33);
+    chars(CP932, (unsigned char *)"\x82\n", 2, 0xfffd, 10);
+    assert(!reader_select(CP936) && encoding == CP932);
+    assert(reader_select(CP1252));
+    chars(CP1252, (unsigned char *)"\x80!", 2, 0x20ac, 33);
+    assert(reader_select(UTF8));
+    reader_close();
     const char *name = "星é🌙\xe0!";
     assert(label_char(&name) == 0x661f && label_char(&name) == 233);
     assert(label_char(&name) == '?' && label_char(&name) == '?');

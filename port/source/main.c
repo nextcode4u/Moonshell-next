@@ -944,6 +944,56 @@ static bool pen(unsigned keys)
     return true;
 }
 
+static void choose_encoding(void)
+{
+    int current = encoding;
+    bool failed = false, dirty = true;
+    while (true) {
+        if (dirty) {
+            header(&bottom, tr(UI_ENCODING));
+            for (int i = 0; i < ENCODINGS; i++) {
+                consoleSetCursor(&bottom, 2, 3 + i);
+                consoleSetColor(&bottom, i == current ? CONSOLE_YELLOW : CONSOLE_WHITE);
+                printf("%c %s", i == current ? '>' : ' ', encoding_name(i));
+            }
+            consoleSetColor(&bottom, CONSOLE_LIGHT_CYAN);
+            consoleSetCursor(&bottom, 1, 17);
+            printf("%s", tr(UI_CHANGE));
+            if (failed)
+                printf("\n /moonshell-next/unicode/\n %s", tr(UI_MAP));
+            dirty = false;
+        }
+        swiWaitForVBlank();
+        scanKeys();
+        unsigned k = keysDown() | (keysDownRepeat() & (KEY_UP | KEY_DOWN));
+        if (!k)
+            continue;
+        if (k & (KEY_B | KEY_X))
+            return;
+        if (k & KEY_UP)
+            current = (current + ENCODINGS - 1) % ENCODINGS;
+        if (k & KEY_DOWN)
+            current = (current + 1) % ENCODINGS;
+        if (k & KEY_TOUCH) {
+            touchPosition p;
+            touchRead(&p);
+            int i = p.py / 8 - 3;
+            if (i >= 0 && i < ENCODINGS) {
+                current = i;
+                k = KEY_A;
+            } else if (p.py >= 128)
+                return;
+        }
+        failed = false;
+        dirty = true;
+        if (k & KEY_A) {
+            if (current == (int)encoding || reader_select((Encoding)current))
+                return;
+            failed = true;
+        }
+    }
+}
+
 static void options(void)
 {
     static Preferences draft;
@@ -1318,7 +1368,7 @@ int main(int argc, char **argv)
                     notice = bookmark_load(items[cursor].name) ? "Bookmark loaded"
                                                                : "No matching bookmark";
                 else if (k & KEY_X)
-                    reader_cycle();
+                    choose_encoding();
                 else if ((k & KEY_RIGHT) && more)
                     page++;
             }

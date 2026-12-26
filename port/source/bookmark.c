@@ -111,7 +111,7 @@ bool bookmark_load(const char *name)
     long *offsets = NULL;
     bool ok = false;
     if (fread(data, sizeof(data), 1, f) != 1 || memcmp(meta, data, sizeof(meta)) ||
-        data[5] > LATIN1 || data[6] >= 512)
+        data[5] >= ENCODINGS || data[6] >= 512)
         goto done;
     unsigned count = data[6] + 1;
     if (size != (long)(sizeof(data) + sizeof(check) + count * sizeof(long)))
@@ -125,9 +125,10 @@ bool bookmark_load(const char *name)
         if (offsets[i] < 0 || (uint32_t)offsets[i] >= meta[2] ||
             (i && offsets[i] <= offsets[i - 1]))
             goto done;
+    if (!reader_select((Encoding)data[5]))
+        goto done;
     memcpy(pages, offsets, count * sizeof(long));
     page = data[6];
-    encoding = data[5];
     ok = true;
 done:
     free(offsets);

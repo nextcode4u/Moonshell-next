@@ -28,7 +28,17 @@ cc -std=c11 -Wall -Wextra -fsanitize=undefined -no-pie tests/clock.c -o "$dir/cl
 "$dir/clock"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/photo.c source/photo.c -o "$dir/photo"
 "$dir/photo"
-cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/reader.c source/reader.c -o "$dir/reader"
+cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie -DCODEPAGES=\"$dir\" tests/reader.c source/reader.c -o "$dir/reader"
+python3 - "$dir" <<'PYMAP'
+from pathlib import Path
+import sys
+root=Path(sys.argv[1])
+b=bytearray(131328)
+b[256+0x82a0*2:258+0x82a0*2]=b'\x42\x30'
+(root/'cp932.tbl').write_bytes(b)
+(root/'cp936.tbl').write_bytes(b'bad')
+(root/'cp1252.tbl').write_bytes(bytes(256)+b'\xac\x20'+bytes(254))
+PYMAP
 "$dir/reader"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DROOT="marks"' tests/bookmark.c source/bookmark.c source/reader.c -o "$dir/marks-test"
 cc -std=c11 -fsanitize=address,undefined -no-pie '-DBANK_PATH="bank.sf2"' tests/midi.c source/midi.c source/plugins.c -lm -o "$dir/midi-test"

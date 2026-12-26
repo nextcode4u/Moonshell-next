@@ -11,6 +11,48 @@ static unsigned char *glyphs, *widths;
 static uint32_t block[256];
 static long length, bom;
 static Encoding detected;
+static unsigned char *map;
+static unsigned map_size;
+#ifndef CODEPAGES
+#define CODEPAGES "/moonshell-next/unicode"
+#endif
+static bool load_map(Encoding enc)
+{
+    static const unsigned codes[] = {1252, 437, 850, 932, 933, 936, 949, 950};
+    if ((unsigned)enc >= ENCODINGS)
+        return false;
+    if (enc <= LATIN1) {
+        free(map);
+        map = NULL;
+        map_size = 0;
+        return true;
+    }
+    if (enc == encoding && map)
+        return true;
+    const char *roots[] = {CODEPAGES, "/moonshl2/unicode", "/fishell2/unicode"};
+    for (unsigned i = 0; i < 3; i++) {
+        char path[160];
+        snprintf(path, sizeof path, "%s/cp%u.tbl", roots[i], codes[enc - CP1252]);
+        FILE *in = fopen(path, "rb");
+        if (!in)
+            continue;
+        long length = fseek(in, 0, SEEK_END) ? -1 : ftell(in);
+        bool valid =
+            enc < CP932 ? length == 512 : (length >= 130814 && length <= 131328 && !(length & 1));
+        unsigned char *next = valid ? malloc(length) : NULL;
+        rewind(in);
+        bool ok = next && fread(next, 1, length, in) == (size_t)length;
+        fclose(in);
+        if (ok) {
+            free(map);
+            map = next;
+            map_size = length;
+            return true;
+        }
+        free(next);
+    }
+    return false;
+}
 
 static int unit(FILE *f, Encoding enc)
 {
@@ -40,6 +82,26 @@ int read_codepoint(FILE *f, Encoding enc)
         return 0xfffd;
     }
     int c = fgetc(f);
+    if (c >= 128 && enc >= CP1252) {
+        if (!map || encoding != enc)
+            return 0xfffd;
+        unsigned at = enc >= CP932 ? 256 : 0;
+        if (at && !map[c]) {
+            int next = fgetc(f);
+            if (next == EOF)
+                return 0xfffd;
+            if (next < 32) {
+                ungetc(next, f);
+                return 0xfffd;
+            }
+            c = c * 256 + next;
+        }
+        at += 2 * c;
+        if (at + 2 > map_size)
+            return 0xfffd;
+        unsigned code = map[at] | (map[at + 1] << 8);
+        return !code || code == 65535 || (code >= 0xd800 && code <= 0xdfff) ? 0xfffd : code;
+    }
     if (c < 128 || enc == LATIN1)
         return c;
     if (c < 194 || c > 244)
@@ -218,19 +280,28 @@ void reader_close(void)
     free(glyphs);
     free(widths);
     glyphs = widths = NULL;
+    free(map);
+    map = NULL;
+    map_size = 0;
 }
 
-void reader_cycle(void)
+bool reader_select(Encoding enc)
 {
-    encoding = (encoding + 1) % 4;
+    if (!load_map(enc))
+        return false;
+    encoding = enc;
     page = 0;
     pages[0] = encoding == detected ? bom : 0;
+    return true;
 }
-
-const char *reader_encoding(void)
+const char *encoding_name(Encoding enc)
 {
-    return (const char *[]){"UTF-8", "UTF-16 LE", "UTF-16 BE", "Latin-1"}[encoding];
+    static const char *names[ENCODINGS] = {"UTF-8",        "UTF-16 LE", "UTF-16 BE", "Latin-1",
+                                           "Windows 1252", "DOS 437",   "DOS 850",   "CP932",
+                                           "CP933",        "CP936",     "CP949",     "CP950"};
+    return (unsigned)enc < ENCODINGS ? names[enc] : "?";
 }
+const char *reader_encoding(void) { return encoding_name(encoding); }
 
 void reader_render(uint16_t *screen)
 {

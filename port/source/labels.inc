@@ -69,3 +69,4 @@ LABEL(UI_SEQUENCE,9,"Folder","Carpeta","Dossier","Ordner","Cartella","Pasta","Ma
 LABEL(UI_REPEAT,9,"Repeat 1","Repetir 1","Repeter 1","Eins Wdh.","Ripeti 1","Repetir 1","Herhaal 1")
 LABEL(UI_ALL,9,"Loop all","Bucle","Boucle","Alle Wdh.","Ciclo","Repetir","Herhalen")
 LABEL(UI_SHUFFLE,9,"Shuffle","Aleatorio","Aleatoire","Zufall","Casuale","Aleatorio","Willekeur")
+LABEL(UI_MAP,29,"Table missing or invalid","Tabla no valida","Table absente ou invalide","Tabelle fehlt oder ungueltig","Tabella non valida","Tabela ausente ou invalida","Tabel ontbreekt of ongeldig")
