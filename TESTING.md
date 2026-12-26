@@ -17,6 +17,19 @@ The host tests need Linux, FFmpeg, Python 3 and C/C++ compilers with AddressSani
 
 Run `bash scripts/build_test.sh` in a complete Git checkout with BlocksDS 2.1.0, GCC, Python 3, zip and unzip. The script exports HEAD, runs the host suite, rebuilds all three targets and compares the compiled ARM7 with the SDK core. It keeps link maps and the diagnostic outside the installable ZIP. Uncommitted changes are excluded.
 
+## Classic controls and long DPG checks
+
+The host suite loaded the FishShell default and six Stable type 5 packs from `moonshl2/internal`. It also tested incomplete synthetic packs. In melonDS, the Stable default showed both row sizes, the clock, queue marker, scrollbar, setup background and media controls. Full visual parity still needs review.
+
+The 30-minute fixture contains 18,000 video frames and 57,600,000 stereo sample frames. A separate FFmpeg decode confirmed matching sides at the midpoint of each second. Host tests exercised 12 rate combinations over 30 simulated minutes, including buffer drain and MP2 seek calculations.
+
+| melonDS path | Longest audio gap | Late updates | Skipped draws |
+|---|---:|---:|---:|
+| DS flashcart, Stable default | 100 ms | 0 | 0 |
+| DSi SD, FishShell default | 66 ms | 0 | 0 |
+
+These were short seek runs on the long file. Each jumped near the middle, back toward the start and then near the end before returning to the browser. The audio buffer was 127 ms. Seek decoding is excluded from draw counts. Continuous listening, real SD latency and lid behavior remain unverified. See [hardware checks](HARDWARE.md).
+
 ## Audio and hardware test pass
 
 Run `HARDWARE_SAMPLES=1 bash scripts/build_test.sh` in the full checkout to include generated diagnostic files and a Gloam shortcut. The [hardware guide](HARDWARE.md) explains the checks. No physical results have been recorded.

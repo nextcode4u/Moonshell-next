@@ -31,3 +31,14 @@ After a playback test, press **B** to stop, **SELECT** for Options, then **START
 Record the console, launcher, SD or flashcart model, file, elapsed time, what happened and whether it repeats. Do not include personal files or recordings in a public report.
 
 To remove the test materials, remove only the `Moon tests` folder and the test shortcut you copied. Restore your previous app files if needed.
+
+## Long playback and skin checks
+
+Use `HARDWARE_SAMPLES=long bash scripts/build_test.sh` to include **07 Long sync.dpg**.
+Allow 24 MiB extra on the card. Run it twice on each console.
+
+1. Play from the beginning without seeking. Check that the cyan side matches the speaker at the start, 15 minutes and 29 minutes. Note the first mismatch and whether it grows.
+2. Tap halfway along the seek bar, then near the beginning and finally near the end. Pause, seek five seconds and resume. Check that playback ends in the same folder with the file selected.
+3. After each run, open **SELECT → START**. Record the longest service gap, late gaps, skipped draws and peak lag. These counters measure scheduling and drawing. Use the left/right signal to judge sound alignment.
+
+Try the same controls with your own MoonShell skin and without it. Check both row sizes, drag the right edge to each end, open Clock, then tap to return. Test the song list with Y and return with B.

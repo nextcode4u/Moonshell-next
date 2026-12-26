@@ -9,7 +9,9 @@ To update, back up the two NDS files and replace them. To roll back, restore tho
 ## Browse
 
 - Move with Up/Down and change pages with Left/Right or L/R. A opens your selection and B goes up a folder.
-- Drag to scroll. Tap an item to select it and tap it again to open it.
+- Tap **Clock** in the header for the time. Tap again or press a button to return.
+- Drag the right edge to jump through a long folder. Tap its arrows to move one item. In the song list, tap the bar to jump.
+- Drag the list to scroll. Tap an item to select it and tap it again to open it.
 - X toggles hidden files. Y toggles system files. START exits to the environment provided by your launcher.
 - Press SELECT for **Options**. Use Up/Down to choose a setting and A or Left/Right to change it. Press SELECT again to save, or B to cancel.
 
@@ -27,7 +29,9 @@ Options include language, cover art, folder playback and file filters. **Bottom 
 | Y | Browse audio in this folder while the current track plays |
 | SELECT | Cycle the playback timer through 5, 15, 30, 60, 90 minutes and off |
 
-Tap the playback bar to seek. In the track list, `*` marks the playing file. Press A to switch tracks or B to return to the controls. The timer stops playback and returns to the browser. It never powers off the console.
+Tap the playback bar to seek. In the track list, a skin icon or `*` marks the playing file. Press A to switch tracks or B to return to the controls. The timer stops playback and returns to the browser. It never powers off the console.
+
+With a compatible skin, the music buttons run from previous, pause or resume, next, to stop. The middle button below them changes folder playback. In video, the arrows jump five seconds. Tap the vertical volume bar to set the level and the bottom strip to change the timer.
 
 Try WAV, MP2, MP3, Ogg Vorbis, FLAC, AAC-LC in M4A or MP4, and DPG with MP2 sound. MP4 plays audio only. Protected files and HE-AAC are unsupported. MPEG seeking and duration are approximate. Mono and stereo sample rates from 8 to 48 kHz are supported. Rates above 32,768 Hz are halved for output.
 
@@ -56,7 +60,7 @@ After stopping the file, press SELECT and then START. Photograph **Playback chec
 
 Open a JPEG, PNG, BMP or still GIF. Press A to switch between fit and original size. Use the D-pad to pan.
 
-Open a compatible `.skn` to try its backgrounds, row graphics and icons. Tap Single or Double in the header to change row size. Press SELECT twice to save. The fallback skin paths are `/moonshell-next/default.skn`, `/fishell2/skins/default.skn` and `/moonshl2/internal/default.skn`.
+Open a compatible `.skn` to try its backgrounds, row graphics and icons. Skins can also supply list text colors, the scrollbar, music and video buttons, setup backgrounds and the clock. Missing controls use the built-in layout. Tap Single or Double in the header to change row size. Press SELECT twice to save. The fallback skin paths are `/moonshell-next/default.skn`, `/fishell2/skins/default.skn` and `/moonshl2/internal/default.skn`.
 
 ## Text and bookmarks
 

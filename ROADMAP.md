@@ -4,12 +4,14 @@
 
 - BlocksDS player, storage probe and voice recorder build separately.
 - Tested browsing, playback, seeking and returning to the selected file in melonDS.
-- Classic skins can supply backgrounds, file icons and two row sizes.
+- Classic skins can supply backgrounds, list colors, two row sizes, scrollbars, the clock and music and movie controls.
 - The reader supports several encodings, manual bookmarks and editing ASCII copies.
 - AAC-LC playback, covers and seeking worked on the diagnostic M4A. MP4 playback is audio only.
 - MOD, XM, S3M, IT, MIDI, NSF and SPC have passed silent tests. Audible playback still needs validation.
 
 See the [player guide](PLAYER.md) and [test results](TESTING.md).
+
+The 30-minute DPG clock and seek checks pass locally. Continuous playback on a console is still pending.
 
 ## Next checks
 
@@ -33,7 +35,7 @@ See the [player guide](PLAYER.md) and [test results](TESTING.md).
 - [ ] Review [IPC6](source/ipc6.h), ARM7 timers, audio buffers, touch, lid and wake handling. Check for collisions with libnds services. Verify repeated start, stop and wake cycles without dropped input.
 - [ ] Adapt [legacy FAT calls](source/arm9/source/gba_nds_fat) to mounted filesystems. Start read-only. Exercise DLDI and native DSi SD independently. Test long Unicode paths, fragmented files and missing assets before enabling writes.
 - [x] Restore file browsing, bitmap fonts, classic row graphics, touch controls and isolated settings.
-- [ ] Compare full skin coverage, including screensavers, custom colors and dialogs.
+- [ ] Compare remaining skin coverage, including digital and extended screensavers, calendar, dialogs, pressed states and additional color keys.
 - [ ] Finish remaining music coverage including MIDI and game music. Measure buffering and underruns while browsing. Restore DPG audio/video sync, text and images before tackling feature gaps.
 
 ## 3. Match MoonShell 2.10 Stable
@@ -56,7 +58,7 @@ The [upstream README](https://github.com/ipwndev/fishshell2/blob/9173b12ff2b8295
 Run the [inventory comparison](TESTING.md) after changes. Settings and filenames establish packaging differences only.
 
 - [x] Audit 15 Stable language files and two FishShell files for missing keys and glyphs.
-- [ ] Extend the current 57 core labels in seven languages to the remaining screens and locales.
+- [ ] Extend the current 59 core labels in seven languages to the remaining screens and locales.
 - [x] Test parsing the three M4A, six MikMod and one SPC settings. See [differences](TESTING.md).
 - [ ] Compare the legacy FLAC seeking option with the current decoder. Review children mode and ARM7 logging.
 - [ ] Close remaining format gaps including WMA, TTA and DPG variants with other audio encodings.
