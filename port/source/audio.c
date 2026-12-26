@@ -14,7 +14,7 @@ static bool midi;
 #include "gme.h"
 static Music_Emu *game;
 unsigned track, tracks;
-enum { GAME_SECONDS = 180, GAME_RATE = 22050 };
+static unsigned game_seconds;
 bool game_extension(const char *ext) { return ext && gme_identify_extension(ext) != NULL; }
 static bool open_game(FILE *f)
 {
@@ -27,14 +27,16 @@ static bool open_game(FILE *f)
     void *data = malloc(size);
     if (!data)
         return false;
-    bool ok =
-        fread(data, 1, size, f) == (size_t)size && !gme_open_data(data, size, &game, GAME_RATE);
+    bool ok = fread(data, 1, size, f) == (size_t)size;
+    bool spc = ok && !memcmp(data, "SNES-SPC700", 11);
+    rate = spc ? 32000 : 22050;
+    game_seconds = spc ? plugins.spc_seconds : 180;
+    ok = ok && !gme_open_data(data, size, &game, rate);
     free(data);
     if (!ok || !game || gme_track_count(game) < 1)
         return false;
     tracks = gme_track_count(game);
     track = 0;
-    rate = GAME_RATE;
     gme_ignore_silence(game, 1);
     return !gme_start_track(game, 0);
 }
@@ -169,7 +171,7 @@ static unsigned read_pcm(int16_t *dst, unsigned count)
     if (midi)
         return midi_read(dst, count);
     if (game) {
-        unsigned limit = GAME_RATE * GAME_SECONDS;
+        unsigned limit = game_seconds ? rate * game_seconds : UINT_MAX;
         if (position >= limit || gme_track_ended(game))
             return 0;
         if (count > limit - position)
@@ -429,7 +431,7 @@ unsigned audio_length(void)
     if (midi)
         return midi_length();
     if (game)
-        return GAME_SECONDS;
+        return game_seconds;
     if (vorbis || flac)
         return decoded_frames / rate;
     return mpeg ? (uint64_t)(end - first) * 8 / bitrate : wave.bytes / wave.stride / rate;
@@ -439,6 +441,8 @@ void audio_seek(int seconds)
 {
     int target = (int)audio_seconds() + seconds;
     int length = audio_length();
+    if (!length)
+        return;
     if (target >= length)
         target = length - 1;
     if (target < 0)

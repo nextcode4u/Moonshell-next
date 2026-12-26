@@ -9,6 +9,7 @@ PluginOptions plugins = {.mp4 = true,
                          .surround = true,
                          .channels = 2,
                          .voices = 32,
+                         .spc_seconds = 180,
                          .frequency = 22050};
 
 bool plugin_extension(const char *ext)
@@ -29,7 +30,7 @@ static char *trim(char *s)
 void plugins_read(FILE *f)
 {
     PluginOptions options = plugins;
-    enum { OTHER, M4A, MODULE } section = OTHER;
+    enum { OTHER, M4A, MODULE, SPC } section = OTHER;
     char line[256];
     while (fgets(line, sizeof(line), f)) {
         if (!strchr(line, '\n') && !feof(f)) {
@@ -43,7 +44,8 @@ void plugins_read(FILE *f)
         line[strcspn(line, ";\r\n")] = 0;
         char *key = trim(line);
         if (*key == '[') {
-            section = !strcasecmp(key, "[M4APlugin]")      ? M4A
+            section = !strcasecmp(key, "[SPCPlugin]")      ? SPC
+                      : !strcasecmp(key, "[M4APlugin]")    ? M4A
                       : !strcasecmp(key, "[MikModPlugin]") ? MODULE
                                                            : OTHER;
             continue;
@@ -64,7 +66,10 @@ void plugins_read(FILE *f)
         if (strspn(v, "0123456789") != strlen(v))
             continue;
         unsigned long value = strtoul(v, NULL, 10);
-        if (section == M4A) {
+        if (section == SPC) {
+            if (!strcasecmp(key, "DefaultLengthSec") && value <= 86400)
+                options.spc_seconds = value;
+        } else if (section == M4A) {
             if (value > 1)
                 continue;
             if (!strcasecmp(key, "ExtMP4isProcessedAsM4A"))

@@ -23,6 +23,8 @@ SOURCES_C += $(wildcard $(VIDEO)/*.c)
 INCLUDEDIRS := $(MAD)
 GME := ../source/arm9/source/plugin/Sound/libgme
 GME_DIRS := $(GME) $(wildcard $(GME)/format_*)
+SOURCES_CPP += $(addprefix $(GME)/disabled/,Fir_Resampler.cpp Snes_Spc.cpp Spc_Cpu.cpp Spc_Dsp.cpp Spc_Emu.cpp)
+build/$(NAME)/$(GME)/disabled/%.o: CXXFLAGS += -std=gnu++14
 SOURCES_CPP += $(foreach dir,$(GME_DIRS),$(wildcard $(dir)/*.cpp))
 INCLUDEDIRS += $(GME_DIRS)
 CXXFLAGS := -fstack-usage -fno-exceptions -fno-rtti -marm -O2

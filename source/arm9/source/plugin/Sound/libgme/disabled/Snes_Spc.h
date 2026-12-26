@@ -81,6 +81,14 @@ private:
 	void write( spc_addr_t, int );
 	friend class Spc_Cpu;
 	
+	// RAM is passed to both constructors, so declare it first.
+	struct {
+		// padding to catch jumps before beginning or past end
+		uint8_t padding1 [0x100];
+		uint8_t ram [0x10000];
+		uint8_t padding2 [0x100];
+	} mem;
+
 	// dsp
 	sample_t* sample_buf;
 	sample_t* buf_end; // to do: remove this once possible bug resolved
@@ -100,15 +108,10 @@ private:
 	bool rom_enabled;
 	void enable_rom( bool );
 	
-	// CPU and RAM (at end because it's large)
+	// CPU
 	Spc_Cpu cpu;
 	uint8_t extra_ram [rom_size];
-	struct {
-		// padding to catch jumps before beginning or past end
-		uint8_t padding1 [0x100];
-		uint8_t ram [0x10000];
-		uint8_t padding2 [0x100];
-	} mem;
+
 	uint8_t boot_rom [rom_size];
 };
 
