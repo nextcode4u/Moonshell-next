@@ -116,6 +116,14 @@ int main(int argc, char **argv)
         assert(!skin_playing(bottom, 5, true));
         if (i > 2)
             skin_playing(bottom, 4, true);
+        skin_options(top, false);
+        skin_options(bottom, true);
+        assert((top[0] & 0x8000) && (bottom[49151] & 0x8000));
+        if (i <= 2) {
+            assert(skin_text(true, false, false) == 0x801f);
+            assert(skin_text(false, false, false) == 0xffff);
+            assert(skin_text(false, true, true) == 0x83ff);
+        }
         bool transport = skin_transport_ready();
         if (i <= 2)
             assert(!transport);

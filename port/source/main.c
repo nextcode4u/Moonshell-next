@@ -420,13 +420,18 @@ static void draw(void)
             int item = queue ? queue[i] : i;
             if (rows != PLAIN_ROWS) {
                 bool light = skin_item(sub, i % rows, items[item].kind, large, i == selection);
-                consoleSetColor(&bottom, light ? CONSOLE_BLACK : CONSOLE_WHITE);
+                uint16_t color = skin_text(light, items[item].kind == FOLDER, i == selection);
+                // Six independent palette slots keep previously drawn rows readable.
+                int slot = 1 + 3 * light + (i == selection ? 2 : items[item].kind == FOLDER);
+                BG_PALETTE_SUB[slot * 16 + 15] = color;
+                consoleSetColor(&bottom, slot);
+                bool marked = queue && item == cursor && skin_playing(sub, i % rows, large);
                 consoleSetCursor(&bottom, large ? 5 : 3,
                                  4 + (i % rows) * (large ? 4 : 2) + (large ? 1 : 0));
                 if (!label_bitmap(sub, large ? 40 : 24, 32 + (i % rows) * (large ? 32 : 16) + 2, 12,
-                                  1, light ? 0x8000 : 0xffff, items[item].name))
+                                  1, color, items[item].name))
                     label(items[item].name, large ? 24 : 26);
-                if (queue && item == cursor && !skin_playing(sub, i % rows, large)) {
+                if (queue && item == cursor && !marked) {
                     consoleSetCursor(&bottom, 29, 4 + (i % rows) * (large ? 4 : 2));
                     printf("*");
                 }
@@ -800,7 +805,8 @@ static void options(void)
     const int total = sizeof(names) / sizeof(names[0]);
     int current = 0;
     bool redraw = true, failed = false;
-    skin_draw(sub, true, -1);
+    skin_options(wall, false);
+    skin_options(sub, true);
     selected_row = -2;
     for (;;) {
         if (redraw) {
@@ -897,6 +903,7 @@ static void browser(unsigned keys)
             scan(name + 1);
     } else if (keys & KEY_SELECT) {
         options();
+        skin_draw(wall, false, -1);
     } else if (keys & KEY_Y) {
         prefs.hide_system = !prefs.hide_system;
         refresh();

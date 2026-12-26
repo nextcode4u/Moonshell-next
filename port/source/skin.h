@@ -14,3 +14,5 @@ void skin_scroll(uint16_t *dst, int count, int rows, int cursor);
 int scroll_target(int cursor, int count, int rows, int y);
 bool skin_transport_ready(void);
 void skin_transport(uint16_t *dst, unsigned seconds, unsigned total, unsigned volume, bool paused);
+uint16_t skin_text(bool light, bool folder, bool selected);
+void skin_options(uint16_t *dst, bool sub);

@@ -40,7 +40,7 @@ from pathlib import Path
 import zlib
 names = [b'FL_BG_Top.b15', b'FL_BG_Bottom.b15',
          b'FL_Single_ItemBG_Select.tgf', b'FL_Single_ItemBG_Clear.tgf',
-         b'FL_Single_Icon_Text.tgf']
+         b'FL_Single_Icon_Text.tgf',b'colortbl.ini']
 directory = bytearray(16 * len(names))
 data = bytearray()
 for name in names:
@@ -51,6 +51,8 @@ for i, name in enumerate(names):
         raw = pack('<HH',256,18) + bytes([31,128,31,128])*18
     elif i == 4:
         raw = pack('<HH',16,16) + bytes([0,0]) # invalid zero-length run
+    elif i == 5:
+        raw = b'[FileList]\r\nFileNameText=ff0000\r\nSelectText=ffff00\r\n[Other]\nSelectText=000000'
     packed = zlib.compress(raw)
     directory[16*i:16*i+16] = pack('<IIII',directory.index(name)-1,len(raw),len(packed),
                                     52+len(directory)+len(data))

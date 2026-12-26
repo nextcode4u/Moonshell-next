@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include "skin.h"
 
 extern int stbi_zlib_decode_buffer(char *, int, const char *, int);
@@ -57,6 +58,8 @@ static const struct {
     {"mp_seekbar_on.b15", 256, 48},
 };
 typedef struct {
+    uint16_t text[3];
+    Layer setup[2];
     Layer part[PARTS];
     Layer layers[2][8];
 } Art;
@@ -69,6 +72,8 @@ static void clear_art(Art *art)
             free(art->layers[i][j].data);
     for (int i = 0; i < PARTS; i++)
         free(art->part[i].data);
+    for (int i = 0; i < 2; i++)
+        free(art->setup[i].data);
     memset(art, 0, sizeof(*art));
 }
 
@@ -255,6 +260,65 @@ static uint32_t word(const unsigned char *p)
     return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24;
 }
 
+static void read_colors(Art *art, FILE *f, unsigned offset, unsigned stored, unsigned bytes)
+{
+    if (!bytes || bytes > 16384 || stored > 17408)
+        return;
+    char *raw = malloc(bytes + 1), *src = malloc(stored);
+    if (raw && src && !fseek(f, offset, SEEK_SET) && fread(src, 1, stored, f) == stored &&
+        stbi_zlib_decode_buffer(raw, bytes, src, stored) == (int)bytes) {
+        raw[bytes] = 0;
+        bool list = false;
+        const char *keys[] = {"FileNameText", "FolderNameText", "SelectText"};
+        for (char *line = strtok(raw, "\r\n"); line; line = strtok(NULL, "\r\n")) {
+            if (*line == '[')
+                list = !strcasecmp(line, "[FileList]");
+            if (!list)
+                continue;
+            char *val = strchr(line, '=');
+            if (!val)
+                continue;
+            *val++ = 0;
+            if (strlen(val) != 6 || strspn(val, "0123456789abcdefABCDEF") != 6)
+                continue;
+            unsigned rgb = strtoul(val, NULL, 16);
+            for (int i = 0; i < 3; i++)
+                if (!strcasecmp(line, keys[i]))
+                    art->text[i] =
+                        0x8000 | (rgb >> 19) | ((rgb >> 6) & 0x3e0) | ((rgb << 7) & 0x7c00);
+        }
+    }
+    free(raw);
+    free(src);
+}
+
+uint16_t skin_text(bool light, bool folder, bool selected)
+{
+    uint16_t c = active.text[selected ? 2 : folder];
+    unsigned brightness = (c & 31) + 2 * ((c >> 5) & 31) + ((c >> 10) & 31);
+    if (c && (light ? brightness <= 48 : brightness >= 76))
+        return c;
+    return light ? 0x8000 : 0xffff;
+}
+
+// Keep infrequently used setup backgrounds compressed between visits.
+void skin_options(uint16_t *dst, bool sub)
+{
+    Layer *l = &active.setup[sub];
+    if (l->data) {
+        unsigned char *raw = malloc(RAW);
+        if (raw && stbi_zlib_decode_buffer((char *)raw, RAW, (char *)l->data, l->size) == RAW &&
+            word(raw) == (256u | (192u << 16))) {
+            for (unsigned i = 0; i < PIXELS; i++)
+                dst[i] = 0x8000 | ((half(raw + 8 + 2 * i) & 0x739c) >> 2);
+            free(raw);
+            return;
+        }
+        free(raw);
+    }
+    skin_draw(dst, sub, -1);
+}
+
 static bool unpack(FILE *f, long length, uint16_t *pair, Art *art)
 {
     unsigned char head[52];
@@ -278,9 +342,26 @@ static bool unpack(FILE *f, long length, uint16_t *pair, Art *art)
                 offset < 52 + bytes || offset > length || stored > length - offset)
                 continue;
             const char *key = (const char *)dir + name + 1;
+            if (dir[name] == 12 && !strncasecmp(key, "colortbl.ini", 12)) {
+                read_colors(art, f, offset, stored, size);
+                continue;
+            }
             import_layer(art, f, key, dir[name], size, stored, offset);
             if (size != RAW)
                 continue;
+            int setup = dir[name] == 16 && !memcmp(key, "Setup_BG_Top.b15", 16)      ? 0
+                        : dir[name] == 19 && !memcmp(key, "Setup_BG_Bottom.b15", 19) ? 1
+                                                                                     : -1;
+            if (setup >= 0) {
+                if (!art->setup[setup].data && stored <= 49152) {
+                    unsigned char *data = malloc(stored);
+                    if (data && !fseek(f, offset, SEEK_SET) && fread(data, 1, stored, f) == stored)
+                        art->setup[setup] = (Layer){data, stored};
+                    else
+                        free(data);
+                }
+                continue;
+            }
             int which;
             if (dir[name] == 13 && !memcmp(key, "FL_BG_Top.b15", 13))
                 which = 0;
@@ -322,6 +403,14 @@ bool skin_load(const char *path)
         free(pair);
         return false;
     }
+    for (int id = PREV; id < PARTS; id++)
+        if (!art.part[id].data) {
+            for (int j = PREV; j < PARTS; j++) {
+                free(art.part[j].data);
+                art.part[j] = (Layer){0};
+            }
+            break;
+        }
     clear_art(&active);
     active = art;
     free(walls);
