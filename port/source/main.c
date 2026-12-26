@@ -216,6 +216,21 @@ static void control_box(int x, int y, int w, int h, uint16_t color)
 static void playback_controls(void)
 {
     unsigned sec = audio_seconds(), total = audio_length();
+    if (mode == VIDEO && skin_transport_ready()) {
+        consoleClear();
+        skin_transport(sub, sec, total, volume, paused);
+        control_box(4, 161, 248, 30, 0xaca4);
+        consoleSetCursor(&bottom, 1, 21);
+        printf("%02u:%02u / %02u:%02u   Vol %3u", sec / 60, sec % 60, total / 60, total % 60,
+               volume);
+        consoleSetCursor(&bottom, 1, 22);
+        if (stop_timer.choice)
+            printf("SELECT %-12s %02u:%02u", tr(UI_TIMER), remaining_seconds() / 60,
+                   remaining_seconds() % 60);
+        else
+            printf("SELECT %-12s %s", tr(UI_TIMER), tr(UI_OFF));
+        return;
+    }
     consoleSetCursor(&bottom, 1, 3);
     printf("%02u:%02u / %02u:%02u   Vol %3u", sec / 60, sec % 60, total / 60, total % 60, volume);
     control_box(8, 36, 240, 19, 0xaca4);
@@ -256,17 +271,32 @@ static unsigned media_key(void)
 {
     touchPosition p;
     touchRead(&p);
-    if (p.px < 8 || p.px >= 248)
+    bool classic = mode == VIDEO && skin_transport_ready();
+    if (classic && p.py >= 48) {
+        if (p.py >= 161)
+            return KEY_SELECT;
+        if (p.px >= 208 && p.px < 240 && p.py >= 56 && p.py < 152) {
+            audio_volume((151 - p.py) * 127 / 95 - (int)volume);
+            draw();
+            return 0;
+        }
+        if (p.py < 112 && p.px >= 8 && p.px < 200)
+            return p.px < 72 ? KEY_LEFT : p.px < 136 ? KEY_A : KEY_RIGHT;
+        return p.py >= 112 && p.py < 160 && p.px >= 80 && p.px < 128 ? KEY_B : 0;
+    }
+    if (!classic && (p.px < 8 || p.px >= 248))
         return 0;
     if (mode == MUSIC && p.py < 20)
         return KEY_Y;
     if (p.py >= 170)
         return KEY_SELECT;
-    if (p.py >= 36 && p.py < 55) {
+    if (classic || (p.py >= 36 && p.py < 55)) {
         unsigned len = audio_length();
         if (!len)
             return 0;
-        int delta = (int)((uint64_t)(p.px - 8) * (len - 1) / 239) - (int)audio_seconds();
+        int delta =
+            (int)((uint64_t)(classic ? p.px : p.px - 8) * (len - 1) / (classic ? 255 : 239)) -
+            (int)audio_seconds();
         if (mode == MUSIC)
             audio_seek(delta);
         else if (!movie_seek(delta)) {

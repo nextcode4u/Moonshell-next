@@ -116,7 +116,16 @@ int main(int argc, char **argv)
         assert(!skin_playing(bottom, 5, true));
         if (i > 2)
             skin_playing(bottom, 4, true);
+        bool transport = skin_transport_ready();
+        if (i <= 2)
+            assert(!transport);
+        if (strstr(argv[i], "fishell2/skins/default.skn"))
+            assert(transport);
+        skin_transport(bottom, 0, 0, 0, false);
+        skin_transport(bottom, 13, 25, 68, true);
+        skin_transport(bottom, 25, 25, 127, false);
         assert(!skin_load("/dev/null"));
+        assert(transport == skin_transport_ready());
     }
     puts("PASS skin loading and selection highlight");
     prefs.hide_readonly = prefs.hide_archive = prefs.hide_covers = true;

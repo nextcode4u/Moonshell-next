@@ -12,7 +12,27 @@ typedef struct {
     unsigned size;
 } Layer;
 // Optional layers are independent. A partial pack keeps working controls.
-enum { UP, DOWN, GRIP_TOP, GRIP_MID, GRIP_BOTTOM, PLAY_SMALL, PLAY_LARGE, PARTS };
+enum {
+    UP,
+    DOWN,
+    GRIP_TOP,
+    GRIP_MID,
+    GRIP_BOTTOM,
+    PLAY_SMALL,
+    PLAY_LARGE,
+    PREV,
+    PAUSE,
+    PLAY,
+    NEXT,
+    STOP,
+    GRIP,
+    VOL_OFF,
+    VOL_ON,
+    MP_BG,
+    SEEK_OFF,
+    SEEK_ON,
+    PARTS
+};
 static const struct {
     const char *name;
     unsigned w, h;
@@ -24,6 +44,17 @@ static const struct {
     {"SB_GripBottom_Normal.tgf", 14, 4},
     {"FL_Single_ItemBG_PlayIcon.tgf", 256, 18},
     {"FL_Double_ItemBG_PlayIcon.tgf", 256, 34},
+    {"mp_prev.tgf", 64, 64},
+    {"mp_pause.tgf", 64, 64},
+    {"mp_play.tgf", 64, 64},
+    {"mp_next.tgf", 64, 64},
+    {"mp_stop.tgf", 48, 48},
+    {"mp_seekbargrip.tgf", 14, 48},
+    {"mp_volbar_off.tgf", 32, 96},
+    {"mp_volbar_on.tgf", 32, 96},
+    {"mp_bg.b15", 256, 144},
+    {"mp_seekbar_off.b15", 256, 48},
+    {"mp_seekbar_on.b15", 256, 48},
 };
 typedef struct {
     Layer part[PARTS];
@@ -44,7 +75,8 @@ static void clear_art(Art *art)
 static unsigned short half(const unsigned char *p) { return p[0] + p[1] * 256; }
 
 // TGF is run-length encoded, with premultiplied BGR555 pixels and inverted alpha.
-static bool draw_layer(const Layer *layer, uint16_t *dst, int x, int y, unsigned w, unsigned h)
+static bool draw_layer_from(const Layer *layer, uint16_t *dst, int x, int y, unsigned w, unsigned h,
+                            unsigned first)
 {
     const unsigned char *p = layer->data;
     if (!p || layer->size < 4 || half(p) != w || half(p + 2) != h)
@@ -67,7 +99,7 @@ static bool draw_layer(const Layer *layer, uint16_t *dst, int x, int y, unsigned
             if (end - p < 2 * n)
                 return false;
             for (unsigned i = 0; i < n; i++, p += 2, col++) {
-                if (!dst || (w == 256 && (row == 0 || row == h - 1)))
+                if (!dst || row < first || (w == 256 && (row == 0 || row == h - 1)))
                     continue;
                 uint16_t *out = dst + (y + (int)row) * 256 + x + col;
                 unsigned fg = half(p), bg = *out, result = 0x8000;
@@ -82,17 +114,24 @@ static bool draw_layer(const Layer *layer, uint16_t *dst, int x, int y, unsigned
     return true;
 }
 
+static bool draw_layer(const Layer *layer, uint16_t *dst, int x, int y, unsigned w, unsigned h)
+{
+    return draw_layer_from(layer, dst, x, y, w, h, 0);
+}
+
 static void import_layer(Art *art, FILE *file, const char *key, unsigned keylen, unsigned size,
                          unsigned stored, unsigned offset)
 {
     static const char *names[] = {"Icon_Folder", "Icon_Sound", "Icon_Image",   "Icon_Text",
                                   "Icon_Video",  "Icon_Skin",  "ItemBG_Clear", "ItemBG_Select"};
-    if (size > 36000 || size < 4)
+    if (size > 73736 || size < 4)
         return;
     Layer *layer = NULL;
     unsigned w = 0, h = 0;
+    bool bitmap = false;
     for (int k = 0; k < PARTS; k++) {
         if (strlen(spec[k].name) == keylen && !memcmp(key, spec[k].name, keylen)) {
+            bitmap = k >= MP_BG;
             layer = &art->part[k];
             w = spec[k].w;
             h = spec[k].h;
@@ -113,14 +152,15 @@ static void import_layer(Art *art, FILE *file, const char *key, unsigned keylen,
                 h = j < 6 ? side : side + 2;
                 break;
             }
-    if (!layer || layer->data)
+    if (!layer || layer->data || (bitmap ? size != 8 + 2 * w * h : size > 4 + 4 * w * h))
         return;
     unsigned char *src = malloc(stored);
     Layer candidate = {malloc(size), size};
     if (src && candidate.data && !fseek(file, offset, SEEK_SET) &&
         fread(src, 1, stored, file) == stored &&
         stbi_zlib_decode_buffer((char *)candidate.data, size, (char *)src, stored) == (int)size &&
-        draw_layer(&candidate, NULL, 0, 0, w, h))
+        (bitmap ? half(candidate.data) == w && half(candidate.data + 2) == h
+                : draw_layer(&candidate, NULL, 0, 0, w, h)))
         *layer = candidate;
     else
         free(candidate.data);
@@ -305,5 +345,42 @@ void skin_draw(uint16_t *dst, bool sub, int row)
                 color = 0x8000 | 4 | (11 << 5) | (16 << 10);
             dst[256 * y + x] = color;
         }
+    }
+}
+
+bool skin_transport_ready(void)
+{
+    for (int k = PREV; k < PARTS; k++)
+        if (!active.part[k].data)
+            return false;
+    return true;
+}
+
+// Top 48 pixels are the seek bar. The panel below follows the original
+// movie player's 64-pixel controls and vertical volume scale.
+void skin_transport(uint16_t *dst, unsigned seconds, unsigned total, unsigned volume, bool paused)
+{
+    if (!skin_transport_ready())
+        return;
+    unsigned x = total ? (uint64_t)(seconds > total ? total : seconds) * 256 / total : 0;
+    for (int y = 0; y < 48; y++) {
+        memcpy(dst + y * 256, active.part[SEEK_ON].data + 8 + y * 512, x * 2);
+        memcpy(dst + y * 256 + x, active.part[SEEK_OFF].data + 8 + y * 512 + x * 2, (256 - x) * 2);
+    }
+    memcpy(dst + 48 * 256, active.part[MP_BG].data + 8, 256 * 144 * 2);
+    part(GRIP, dst, x < 7 ? 0 : x > 249 ? 242 : x - 7, 0);
+    part(PREV, dst, 8, 48);
+    part(paused ? PLAY : PAUSE, dst, 72, 48);
+    part(NEXT, dst, 136, 48);
+    part(STOP, dst, 80, 112);
+    // Blend both states against the same background before compositing.
+    unsigned filled = (volume > 127 ? 127 : volume) * 96 / 127;
+    part(VOL_OFF, dst, 208, 56);
+    for (unsigned y = 152 - filled; y < 152; y++)
+        memcpy(dst + y * 256 + 208, active.part[MP_BG].data + 8 + (y - 48) * 512 + 416, 64);
+    if (filled) {
+        uint16_t *temp = dst + 56 * 256 + 208;
+        // Only draw rows below the current level.
+        draw_layer_from(&active.part[VOL_ON], temp, 0, 0, 32, 96, 96 - filled);
     }
 }

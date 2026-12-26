@@ -12,3 +12,5 @@ enum { LIST_TOP = 32, PLAIN_ROWS = 19, SINGLE_ROWS = 10, DOUBLE_ROWS = 5 };
 bool skin_playing(uint16_t *dst, unsigned row, bool large);
 void skin_scroll(uint16_t *dst, int count, int rows, int cursor);
 int scroll_target(int cursor, int count, int rows, int y);
+bool skin_transport_ready(void);
+void skin_transport(uint16_t *dst, unsigned seconds, unsigned total, unsigned volume, bool paused);
