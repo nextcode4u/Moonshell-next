@@ -14,6 +14,7 @@ The Makefile uses the BlocksDS 2.1.0 ARM9 rules and rebuilds the [stock Maxmod A
 | MPEG video | [libmpeg2](../source/arm9/source/plugin/Video/libmpeg2) | GPL-2.0-or-later per source headers. Legacy console and allocator includes are conditional. |
 | Images and zlib | [stb_image 2.34](https://github.com/nothings/stb/blob/1da9ade1e66195252114f5da497f244704a6c58d/stb_image.h) | Unmodified, dual MIT/public domain. See [notice](stb/LICENSE). |
 | Homebrew launch | [nds-bootloader](third_party/nds-bootloader/UPSTREAM.md) with [Gloam](https://github.com/nextcode4u/gloam-shell-ndx) handoff adaptations | GPL-3.0, component notices preserved |
+| Interface tiles | [Fusion Pixel and DejaVu Sans](languages/README.md) | See [notices](languages/licenses) |
 | Windows Media Audio | [Rockbox fixed-point WMA](codecs/wma/UPSTREAM.md) and local ASF reader | LGPL and BSD-style source notices retained. |
 | True Audio | [TTA1](source/tta.c), adapted from FFmpeg n7.1 [tta.c](https://github.com/FFmpeg/FFmpeg/blob/n7.1/libavcodec/tta.c) and [ttadsp.c](https://github.com/FFmpeg/FFmpeg/blob/n7.1/libavcodec/ttadsp.c) | LGPL-2.1-or-later. See [license](tta-LICENSE.txt). |
 | FLAC | [dr_flac 0.13.4](https://github.com/mackron/dr_libs/blob/806ee9ada8ca9827b22f76827f739c290f37ba48/dr_flac.h) | Unmodified, MIT-0 or public domain as documented in the header. |

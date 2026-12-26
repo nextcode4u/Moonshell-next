@@ -58,6 +58,7 @@ static void restore_top(void)
     int id = bgInit(2, BgType_Bmp16, BgSize_B16_256x256, 2, 0);
     bgSetPriority(id, 3);
     consoleInit(&top, 0, BgType_Text4bpp, BgSize_T_256x256, 12, 0, true, true);
+    top.PrintChar = label_character;
     bgSetPriority(0, 0);
     wall = bgGetGfxPtr(id);
     skin_draw(wall, false, -1);
@@ -123,7 +124,7 @@ static void scan_folder(const char *select, bool explicit_target)
         free(items[i].name);
     count = cursor = 0;
     if (!dir) {
-        notice = "Cannot read folder";
+        notice = tr(UI_BAD_DIR);
         return;
     }
     char cwd[1024];
@@ -133,7 +134,7 @@ static void scan_folder(const char *select, bool explicit_target)
         int result = folder_next(dir, &info);
         if (result <= 0) {
             if (result < 0)
-                notice = "Folder read failed";
+                notice = tr(UI_BAD_DIR);
             break;
         }
         const char *name = info.name;
@@ -153,13 +154,13 @@ static void scan_folder(const char *select, bool explicit_target)
             continue;
         if (count == capacity) {
             if (capacity >= (isDSiMode() ? 32768 : 4096)) {
-                notice = "Folder limit reached";
+                notice = tr(UI_FULL);
                 break;
             }
             int n = capacity ? capacity * 2 : 64;
             Entry *p = realloc(items, n * sizeof(*items));
             if (!p) {
-                notice = "Folder too large";
+                notice = tr(UI_FULL);
                 break;
             }
             items = p;
@@ -167,7 +168,7 @@ static void scan_folder(const char *select, bool explicit_target)
         }
         char *copy = strdup(name);
         if (!copy) {
-            notice = "Folder too large";
+            notice = tr(UI_FULL);
             break;
         }
         items[count++] = (Entry){copy, k, info.bytes};
@@ -267,7 +268,7 @@ static void playback_controls(void)
     for (int i = strip ? 3 : 0; i < 6; i++) {
         int x = 8 + 80 * (i % 3), y = 60 + 36 * (i / 3);
         control_box(x, y, 76, 32, i == 1 ? 0xb183 : 0xb906);
-        consoleSetCursor(&bottom, (x + 38 - 4 * strlen(names[i])) / 8, (y + 12) / 8);
+        consoleSetCursor(&bottom, (x + 38 - 4 * label_cells(names[i])) / 8, (y + 12) / 8);
         printf("%s", names[i]);
     }
     consoleSetCursor(&bottom, 1, 17);
@@ -323,7 +324,7 @@ static unsigned media_key(void)
             audio_seek(delta);
         else if (!movie_seek(delta)) {
             back();
-            notice = (REG_KEYINPUT & KEY_B) ? "Video seek failed" : "Seek cancelled";
+            notice = (REG_KEYINPUT & KEY_B) ? tr(UI_BAD_SEEK) : tr(UI_CANCEL);
         }
         draw();
         return 0;
@@ -419,7 +420,7 @@ static void draw(void)
             if (notice) {
                 consoleSetCursor(&top, 1, 21);
                 consoleSetColor(&top, CONSOLE_YELLOW);
-                printf("%.30s", notice);
+                printf("%.*s", label_cells(notice) <= 30 ? (int)strlen(notice) : 30, notice);
             }
         }
     }
@@ -439,7 +440,7 @@ static void draw(void)
         if (!queue) {
             consoleSetCursor(&bottom, 0, 0);
             if (!plugins.children)
-                printf("[%-10s]  ", tr(UI_RECENT));
+                printf("[%s]          ", tr(UI_RECENT));
             consoleSetCursor(&bottom, 14, 0);
             printf("[%s]", tr(UI_CLOCK));
             consoleSetCursor(&bottom, 0, 2);
@@ -517,7 +518,7 @@ static void draw(void)
     if (mode == IMAGE && photo_preview)
         printf("\n\n %s", tr(UI_PREVIEW));
     if (mode == TEXT && notice)
-        printf("\n\n %.30s", notice);
+        printf("\n\n %.*s", label_cells(notice) <= 30 ? (int)strlen(notice) : 30, notice);
 }
 
 static void close_queue(void)
@@ -538,7 +539,7 @@ static void browse_music(void)
         return;
     queue = malloc(songs * sizeof(*queue));
     if (!queue) {
-        notice = "List too large";
+        notice = tr(UI_FULL);
         return;
     }
     queue_count = 0;
@@ -633,15 +634,16 @@ static void back(void)
 
 static void confirm_app(const char *application, const char *media)
 {
-    skin_draw(sub,true,-1); selected_row=-2;
-    header(&bottom, "Launch homebrew?");
+    skin_draw(sub, true, -1);
+    selected_row = -2;
+    header(&bottom, tr(UI_ASK_APP));
     printf("\n ");
     label(application, 89);
     if (media) {
         printf("\n\n ");
         label(media, 89);
     }
-    printf("\n\n A Launch    B %s", tr(UI_BACK));
+    printf("\n\n A %s    B %s", tr(UI_RUN), tr(UI_BACK));
     while (true) {
         swiWaitForVBlank();
         scanKeys();
@@ -673,7 +675,7 @@ static void launch_app(const char *path, const char *media)
     *strchr(cwd, '/') = 0;
     int n = snprintf(app, sizeof app, "%s%s", cwd, path);
     if (n <= 0 || n >= MEDIA_PATH) {
-        notice = "Path too long";
+        notice = tr(UI_BAD_PATH);
         return;
     }
     confirm_app(app, media);
@@ -691,7 +693,7 @@ static void accessories(void)
             label(strrchr(accessory(i), '/') + 1, 29);
         }
         consoleSetCursor(&bottom, 1, 21);
-        printf("A Launch  B %s", tr(UI_BACK));
+        printf("A %s  B %s", tr(UI_RUN), tr(UI_BACK));
         unsigned k;
         do {
             swiWaitForVBlank();
@@ -726,7 +728,7 @@ static void open_item(void)
     Entry item = items[cursor];
     if (item.kind == FOLDER) {
         if (chdir(item.name))
-            notice = "Cannot open folder";
+            notice = tr(UI_BAD_DIR);
         else
             scan(NULL);
         return;
@@ -735,7 +737,7 @@ static void open_item(void)
         char data[MEDIA_PATH];
         const char *app = handler_for(item.name);
         if (!app || !absolute_item(item.name, data))
-            notice = "Handler unavailable";
+            notice = tr(UI_MISSING);
         else
             launch_app(app, data);
         return;
@@ -743,14 +745,14 @@ static void open_item(void)
     if (item.kind == APP) {
         char path[MEDIA_PATH];
         if (!absolute_item(item.name, path))
-            notice = "Path too long";
+            notice = tr(UI_BAD_PATH);
         else
             confirm_app(path, NULL);
         return;
     }
     if (item.kind == SKIN) {
         if (!skin_load(item.name)) {
-            notice = "Incompatible skin";
+            notice = tr(UI_BAD_SKIN);
             return;
         }
         restore_top();
@@ -763,9 +765,9 @@ static void open_item(void)
                           : -1;
         if (length < 0 || (size_t)length >= sizeof(prefs.skin)) {
             prefs.skin[0] = 0;
-            notice = "Skin path too long to save";
+            notice = tr(UI_BAD_PATH);
         } else
-            notice = "Skin applied. SELECT options";
+            notice = tr(UI_APPLIED);
         return;
     }
     volume = item.kind == VIDEO ? prefs.movie : prefs.music;
@@ -797,11 +799,11 @@ static void open_item(void)
             cover = art_show(item.name, wall, &current, !prefs.hide_covers);
     }
     if (item.kind == IMAGE && !picture_open(item.name)) {
-        notice = "Bad or oversized image";
+        notice = tr(UI_BAD_PHOTO);
         return;
     }
     if (item.kind == TEXT && !reader_open(item.name)) {
-        notice = "Cannot read text";
+        notice = tr(UI_BAD_TEXT);
         return;
     }
     mode = item.kind;
@@ -1229,6 +1231,11 @@ static void choose_encoding(void)
     }
 }
 
+static int padding(unsigned lang, Label key, int cells)
+{
+    const char *s = translated(lang, key);
+    return cells + (int)strlen(s) - (int)label_cells(s);
+}
 static void options(void)
 {
     static Preferences draft;
@@ -1256,7 +1263,8 @@ static void options(void)
                 consoleSetCursor(&bottom, 1, 2 + 2 * i);
                 consoleSetColor(&bottom, current == i ? CONSOLE_YELLOW : CONSOLE_WHITE);
                 if (i == total - 1) {
-                    printf("%c %-19s ", i == current ? '>' : ' ',
+                    printf("%c %-*s ", i == current ? '>' : ' ',
+                           padding(draft.language, UI_TIMEOUT, 19),
                            translated(draft.language, UI_TIMEOUT));
                     if (draft.screen_timeout)
                         printf("%u s", draft.screen_timeout);
@@ -1265,21 +1273,24 @@ static void options(void)
                     continue;
                 }
                 if (i == 1) {
-                    printf("%c %-17s %s", i == current ? '>' : ' ',
+                    printf("%c %-*s %s", i == current ? '>' : ' ',
+                           padding(draft.language, UI_ORDER, 17),
                            translated(draft.language, UI_ORDER),
                            translated(draft.language, UI_ONCE + draft.order));
                     continue;
                 }
                 Label value =
                     (i == 0) ? UI_NAME : (*values[i - 1] != inverted[i - 1] ? UI_ON : UI_OFF);
-                printf("%c %-*s %s", i == current ? '>' : ' ', i == 0 ? 15 : 19,
+                printf("%c %-*s %s", i == current ? '>' : ' ',
+                       padding(draft.language, names[i], i == 0 ? 15 : 19),
                        translated(draft.language, names[i]), translated(draft.language, value));
             }
             consoleSetColor(&bottom, CONSOLE_LIGHT_CYAN);
             consoleSetCursor(&bottom, 1, 20);
             printf("%s\n SELECT %s", translated(draft.language, UI_CHANGE),
                    translated(draft.language, UI_SAVE));
-            printf("%s", failed ? "\n Save failed. SELECT retries." : "\n START Playback checks");
+            printf(failed ? "\n %s" : "\n START %s",
+                   translated(draft.language, failed ? UI_SAVE_ERR : UI_CHECKS));
             redraw = false;
         }
         swiWaitForVBlank();
@@ -1408,12 +1419,12 @@ static void launch_path(const char *path)
         path = resolved;
     }
     if (!split_media_path(path, folder, &name)) {
-        notice = "Invalid media path";
+        notice = tr(UI_BAD_PATH);
         scan(NULL);
         return;
     }
     if (*folder && chdir(folder)) {
-        notice = "Folder not found";
+        notice = tr(UI_BAD_DIR);
         scan(NULL);
         return;
     }
@@ -1421,7 +1432,7 @@ static void launch_path(const char *path)
     if (count && items[cursor].kind != FOLDER && !strcasecmp(items[cursor].name, name))
         open_item();
     else
-        notice = "File missing or unsupported";
+        notice = tr(UI_MISSING);
 }
 
 static void restore_bottom(void)
@@ -1431,6 +1442,7 @@ static void restore_bottom(void)
     bgSetPriority(id, 3);
     sub = bgGetGfxPtr(id);
     consoleInit(&bottom, 0, BgType_Text4bpp, BgSize_T_256x256, 12, 0, false, true);
+    bottom.PrintChar = label_character;
     bgSetPriority(4, 0);
     selected_row = -2;
 }
@@ -1515,7 +1527,7 @@ int main(int argc, char **argv)
             if (mode == VIDEO) {
                 bool playing = audio_update();
                 if (!playing || (!paused && !movie_update(audio_milliseconds()))) {
-                    notice = playing ? "Video decode failed" : audio_error;
+                    notice = playing ? tr(UI_BAD_VIDEO) : audio_error;
                     back();
                     draw();
                     continue;
@@ -1575,7 +1587,7 @@ int main(int argc, char **argv)
                     audio_volume(k & KEY_UP ? 4 : -4);
                 if ((k & (KEY_LEFT | KEY_RIGHT)) && !movie_seek(k & KEY_LEFT ? -5 : 5)) {
                     back();
-                    notice = (REG_KEYINPUT & KEY_B) ? "Video seek failed" : "Seek cancelled";
+                    notice = (REG_KEYINPUT & KEY_B) ? tr(UI_BAD_SEEK) : tr(UI_CANCEL);
                 }
             } else if (mode == MUSIC) {
                 if (k & KEY_Y) {
@@ -1612,11 +1624,9 @@ int main(int argc, char **argv)
                     notice = edit_copy(items[cursor].name, &rescan);
                     restore_bottom();
                 } else if (k & KEY_Y)
-                    notice = bookmark_save(items[cursor].name) ? "Bookmark saved"
-                                                               : "Cannot save bookmark";
+                    notice = bookmark_save(items[cursor].name) ? tr(UI_MARK_OK) : tr(UI_MARK_ERR);
                 else if (k & KEY_SELECT)
-                    notice = bookmark_load(items[cursor].name) ? "Bookmark loaded"
-                                                               : "No matching bookmark";
+                    notice = bookmark_load(items[cursor].name) ? tr(UI_MARK_LOAD) : tr(UI_NO_MARK);
                 else if (k & KEY_X)
                     choose_encoding();
                 else if ((k & KEY_RIGHT) && more)

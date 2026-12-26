@@ -13,9 +13,14 @@ int main(void)
         assert(!strcmp(translated(LANGUAGES, k), translated(0, k)));
         for (unsigned l = 0; l < LANGUAGES; l++) {
             const char *v = translated(l, k);
-            assert(*v && strlen(v) <= widths[k]);
+            assert(*v && label_cells(v) <= widths[k]);
             for (; *v; v++)
-                assert(*v >= 32 && *v <= 126);
+                if ((unsigned char)*v >= 128) {
+                    unsigned high = (unsigned char)*v++ - 128;
+                    assert((unsigned char)*v >= 128);
+                    assert(label_rows(high * 128 + (unsigned char)*v - 128));
+                } else
+                    assert(*v >= 32 && *v <= 126);
         }
     }
     printf("PASS %d localized labels across %d languages and invalid-language fallback\n",
