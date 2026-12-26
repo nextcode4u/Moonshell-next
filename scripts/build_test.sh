@@ -74,6 +74,7 @@ unzip -q "$kit/player-source.zip" -d "$tmp/src"
     zip -qr "$tmp/Moonshell-next.zip" .
     unzip -tq "$tmp/Moonshell-next.zip"
 )
+python3 scripts/verify_kit.py "$tmp/Moonshell-next.zip"
 mkdir -p "$(dirname "$dest")"
 mkdir "$dest"
 cp -r "$tmp/maps" "$tmp/Moonshell-next.zip" "$kit" "$dest/"
