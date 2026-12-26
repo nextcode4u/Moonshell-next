@@ -464,8 +464,45 @@ static void browse_music(void)
     queue_dirty = true;
 }
 
+static bool dark;
+static uint64_t idle_start;
+
+static void wake_controls(void)
+{
+    if (dark) {
+        powerOn(PM_BACKLIGHT_BOTTOM);
+        setBrightness(2, 0);
+        dark = false;
+    }
+    idle_start = 0;
+}
+
+static unsigned filter_idle(unsigned keys)
+{
+    if (!prefs.screen_timeout || (mode != MUSIC && mode != VIDEO) || queue || paused) {
+        wake_controls();
+        return keys;
+    }
+    if (keys || keysHeld()) {
+        bool was_dark = dark;
+        wake_controls();
+        // A touch wakes the controls without also seeking or stopping.
+        return was_dark ? keys & ~KEY_TOUCH : keys;
+    }
+    uint64_t now = systemCounterGetTicks();
+    if (!idle_start)
+        idle_start = now;
+    if (!dark && now - idle_start >= (uint64_t)prefs.screen_timeout * (BUS_CLOCK / 64)) {
+        setBrightness(2, -16);
+        powerOff(PM_BACKLIGHT_BOTTOM);
+        dark = true;
+    }
+    return keys;
+}
+
 static void back(void)
 {
+    wake_controls();
     if (queue)
         close_queue();
     if (mode == MUSIC) {
@@ -701,8 +738,8 @@ static void options(void)
 {
     static Preferences draft;
     draft = prefs;
-    const Label names[] = {UI_LANGUAGE, UI_FOLDER, UI_ART,      UI_HIDDEN,
-                           UI_SYSTEM,   UI_EMPTY,  UI_READONLY, UI_ARCHIVE};
+    const Label names[] = {UI_LANGUAGE, UI_FOLDER,   UI_ART,     UI_HIDDEN, UI_SYSTEM,
+                           UI_EMPTY,    UI_READONLY, UI_ARCHIVE, UI_TIMEOUT};
     bool *values[] = {&draft.autoplay,    &draft.hide_covers, &draft.show_hidden,
                       &draft.hide_system, &draft.hide_empty,  &draft.hide_readonly,
                       &draft.hide_archive};
@@ -716,20 +753,27 @@ static void options(void)
         if (redraw) {
             header(&bottom, translated(draft.language, UI_OPTIONS));
             for (int i = 0; i < total; i++) {
-                consoleSetCursor(&bottom, 1, 3 + 2 * i);
+                consoleSetCursor(&bottom, 1, 2 + 2 * i);
                 consoleSetColor(&bottom, current == i ? CONSOLE_YELLOW : CONSOLE_WHITE);
+                if (i == total - 1) {
+                    printf("%c %-19s ", i == current ? '>' : ' ',
+                           translated(draft.language, UI_TIMEOUT));
+                    if (draft.screen_timeout)
+                        printf("%u s", draft.screen_timeout);
+                    else
+                        printf("%s", translated(draft.language, UI_OFF));
+                    continue;
+                }
                 Label value =
                     (i == 0) ? UI_NAME : (*values[i - 1] != inverted[i - 1] ? UI_ON : UI_OFF);
                 printf("%c %-*s %s", i == current ? '>' : ' ', i == 0 ? 15 : 19,
                        translated(draft.language, names[i]), translated(draft.language, value));
             }
             consoleSetColor(&bottom, CONSOLE_LIGHT_CYAN);
-            consoleSetCursor(&bottom, 1, 19);
+            consoleSetCursor(&bottom, 1, 20);
             printf("%s\n SELECT %s", translated(draft.language, UI_CHANGE),
                    translated(draft.language, UI_SAVE));
-            printf("\n START Playback checks");
-            if (failed)
-                printf("\n Save failed. SELECT retries.");
+            printf("%s", failed ? "\n Save failed. SELECT retries." : "\n START Playback checks");
             redraw = false;
         }
         swiWaitForVBlank();
@@ -747,14 +791,14 @@ static void options(void)
         if (k & KEY_TOUCH) {
             touchPosition p;
             touchRead(&p);
-            if (p.py >= 168) {
+            if (p.py >= 173) {
                 performance_view();
                 continue;
             }
-            if (p.py >= 156 && p.py < 168)
+            if (p.py >= 164 && p.py < 173)
                 k = KEY_SELECT;
-            else if (p.py >= 20 && p.py < 20 + 16 * total) {
-                current = (p.py - 20) / 16;
+            else if (p.py >= 12 && p.py < 12 + 16 * total) {
+                current = (p.py - 12) / 16;
                 k = KEY_A;
             }
         }
@@ -778,7 +822,9 @@ static void options(void)
         if (k & KEY_DOWN)
             current = (current + 1) % total;
         if (k & (KEY_A | KEY_LEFT | KEY_RIGHT)) {
-            if (current == 0)
+            if (current == total - 1)
+                draft.screen_timeout = (draft.screen_timeout + ((k & KEY_LEFT) ? 15 : 5)) % 20;
+            else if (current == 0)
                 draft.language =
                     (draft.language + ((k & KEY_LEFT) ? LANGUAGES - 1 : 1)) % LANGUAGES;
             else
@@ -920,6 +966,7 @@ int main(int argc, char **argv)
             if (queue || (mode != MUSIC && mode != VIDEO))
                 repeat |= KEY_LEFT | KEY_RIGHT;
             unsigned k = keysDown() | (keysDownRepeat() & repeat);
+            k = filter_idle(k);
             if (k & KEY_START) {
                 back();
                 return 0;
