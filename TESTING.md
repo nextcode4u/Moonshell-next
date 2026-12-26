@@ -18,7 +18,15 @@ The host tests need Linux, FFmpeg, Python 3 and C/C++ compilers with AddressSani
 
 Run `bash scripts/build_test.sh` in a complete Git checkout with BlocksDS 2.1.0, GCC, Python 3, zip and unzip. The script exports HEAD, runs the host suite, rebuilds all four targets and compares the compiled ARM7 with the SDK core. It keeps link maps and the diagnostic outside the installable ZIP. Uncommitted changes are excluded.
 
-## New compatibility checks
+## External launch, skins and codecs
+
+- An authored NDS probe launched from both a DLDI image and DSi SD in melonDS. A separate TXT handler received two arguments, read the file with a space in its name and found the short alias in the generated EXT0 record. A second player launched by full path opened the storage probe and returned to the player on START in both modes.
+- Tested accessory paging with six entries, including touch selection. The Japanese menu launched the alarm in Japanese. The reader saved page five in the second slot, moved away and restored it. The host skin tests include the original FishShell default, six Stable skins and synthetic partial packs. The original zlib startup file decoded in the host suite.
+- The host label checks cover 129 entries in 15 profiles. The controls use eight-pixel tiles. Screenshot checks included both Chinese variants, Japanese, Korean, Russian and Arabic. These checks do not establish native translation quality.
+- Four WMAv1/2 fixtures cover mono at 22,050 Hz and 32 kbps and stereo at 44,100 Hz and 128 kbps. Tests check output length, channel duplication, tone frequency, seeking and truncated input. DS emulation ran mono WMAv1 and stereo WMAv2 without late service intervals in the short samples. These tests do not verify audible quality.
+- TTA tests now cover 24 combinations of bit depth, sample rate and channel count. They compare the 16-bit output with FFmpeg including ten seeks per input.
+
+## Earlier compatibility checks
 
 - The host suite compares 16-bit True Audio against FFmpeg PCM at 8, 32, 44.1 and 48 kHz, mono and stereo. It checks ten seek positions per file and rejects a corrupt seek table. In DSi emulation the 32 kHz stereo channel sample played and sought with zero late updates and a 50 ms peak service gap against a 127 ms buffer.
 - In DS emulation a synthetic DPG with embedded Vorbis played, sought forward and backward, and returned to the browser. The longest service interval was 100 ms. Check other encoders separately.
@@ -55,7 +63,7 @@ All four runs had zero late updates. The DPG result on DS leaves little margin. 
 - **Tracker and game audio**. Silent MOD, XM, IT and S3M test files opened in both modes. Host tests cover end of loop, restart and seeking. A silent SPC ran at 32 kHz with a 30-second duration override.
 - **Backlight**. The five-second timeout blanked the lower display in DS emulation. Touch woke the controls without stopping audio. Physical backlight operation remains unchecked.
 - **Settings**. The player reads the two M4A extension switches, artwork background color, module voice limit, interpolation, surround, high-quality mixing, channel count, frequency and SPC duration. Host tests cover parsing and bounds. In DSi emulation the reference INI enabled MP4, hid 3GP and selected 32,768 Hz for modules. The DS mixer caps voices at 16. High-quality mixing uses spline interpolation. FLAC uses native sample seeking and ignores the reference setting `AcculacySeeking`.
-- **Reference companions**. Stable includes the disk checker, image viewer, language selector, morning alarm and recorder. Its handlers include the editor, IPK, NES and two large-file loaders. Next handles pictures, language selection and editing inside the player, and recording in a separate app. The probe only lists files. Use the launcher for homebrew and NES emulation. No disk repair, IPK handler or morning alarm is included.
+- **Reference companions**. Stable includes the disk checker, image viewer, language selector, morning alarm and recorder. Its handlers include the editor, IPK, NES and two large-file loaders. Next handles pictures, language selection and editing inside the player, and recording in a separate app. That earlier build only listed files. Current builds include a read-only check, an alarm and external homebrew handlers. Disk repair and a built-in IPK viewer remain absent.
 
 ## December 25, 2026
 

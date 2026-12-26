@@ -14,6 +14,8 @@ Physical results are still pending. These checks use a separate folder and leave
 |---|---|
 | 08 Lossless | Compare stereo playback with file 01. Seek both directions, pause and resume. |
 | 09 Vorbis sync | Repeat the channel and seek checks from file 04. |
+| 10 Mono | Check low-bitrate WMAv1. Both speakers should sound alike. |
+| 11 Stereo | Listen for WMAv2 side changes and test seeking. |
 | 01 Left and right | Sound should start on the left and switch sides every two seconds. Pause with A, press Right once, resume with A and stop with B. The same file should stay selected. |
 | 02 Test pattern | Press A twice. Check that the original view returns without leftover pixels. |
 | 03 Stereo | Check the cover and title. Listen for skips. Press Y, move through the list and press B. The track should keep playing. |
@@ -49,3 +51,8 @@ Try the same controls with your own MoonShell skin and without it. Check both ro
 ## Companion checks
 
 Use a disposable card to run X in the storage probe. Cancel one scan with B and finish another. Compare the totals with the card contents. In the morning timer, set a time two minutes ahead. Keep the lid open, listen at low volume and check snooze and cancel.
+
+
+## Accessories
+
+Launch the player by full path, then hold R and press SELECT. Open the storage probe and press START. Note whether it returns to MoonShell, the launcher or another screen. Repeat on DSi SD and on a flashcart. For a classic handler test, use a separate card with a backup of extlink.dat. Check one filename with spaces and another with non-Latin characters.

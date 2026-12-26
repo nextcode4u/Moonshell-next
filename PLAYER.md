@@ -16,7 +16,19 @@ To update, back up the app files you use and replace them. To roll back, restore
 - X toggles hidden files. Y toggles system files. START exits to the environment provided by your launcher.
 - Press SELECT for **Options**. Use Up/Down to choose a setting and A or Left/Right to change it. Press SELECT again to save, or B to cancel.
 
-Options include language, cover art, folder playback and file filters. **Bottom light** turns off the lower screen during playback after 5, 10 or 15 seconds. The default is off. Tap once to wake the controls. The language picker covers common controls in English, Spanish, French, German, Italian, Portuguese, Dutch and Finnish. Some notices and companion screens remain in English.
+Options include language, cover art, folder playback and file filters. **Bottom light** turns off the lower screen during playback after 5, 10 or 15 seconds. The default is off. Tap once to wake the controls. The language picker has 15 choices. Arabic, Russian, both Japanese profiles, Simplified Chinese, Traditional Chinese and Korean have built-in control fonts. The two Japanese entries share the same fixed-width menu glyphs. Save the selection with SELECT before opening the separate tools. Some startup errors and technical details remain English.
+
+## Accessories and homebrew
+
+Tap the folder path or hold R and press SELECT. Use the arrows or L/R to change pages. Select an application and press A, then confirm its path. B goes back. You can also open a homebrew `.nds` directly in the browser. Keep retail games in your game launcher.
+
+The menu discovers up to 16 tools at startup in `/moonshell-next/launch/`, `/moonshl2/launch/` and `/apps/Moonshell-next/`. Exit support depends on the application. MoonShell can offer a return path when the launcher supplies its full `sd:/` or `fat:/` executable path. Flashcart return also requires a DLDI driver no larger than 8 KiB.
+
+### Open files with another app
+
+Put a compatible application in `/moonshell-next/extlink/`. Name it for the file extension, for example `txt.nds` or `txt.viewer.nds`. Restart MoonShell. Opening a TXT now asks before handing its full path to the app as the first argument. Move the handler out and restart to restore the built-in reader.
+
+Next checks that folder before `/moonshl2/extlink/`. A plain extension name takes precedence over a named variant in the same folder. Up to 64 extension mappings are supported. Classic handlers also receive `/moonshl2/extlink.dat` with Unicode and short FAT paths. The first existing non-EXT0 file is retained as `msnext.orig`. Long or unrepresentable classic paths can fail. Back up existing configurations before testing older applications.
 
 ## Music and video
 
@@ -36,7 +48,7 @@ With a compatible skin, the music buttons run from previous, pause or resume, ne
 
 **Once** stops at the end of the track. **Folder** continues to the last song. **Repeat 1** repeats the current track. **Loop all** wraps around the folder. **Shuffle** chooses another song when possible. Save your choice in Options.
 
-Try WAV, MP2, MP3, Ogg Vorbis, FLAC, 16-bit mono or stereo TTA1, AAC-LC in M4A or MP4, and DPG with MP2 or embedded Ogg Vorbis sound. MP4 plays audio only. Protected files and HE-AAC are unsupported. MPEG seeking and duration are approximate. Mono and stereo sample rates from 8 to 48 kHz are supported. Rates above 32,768 Hz are halved for output.
+Try WAV, MP2, MP3, Ogg Vorbis, FLAC, 8-, 16- or 24-bit mono or stereo TTA1, AAC-LC in M4A or MP4, and DPG with MP2 or embedded Ogg Vorbis sound. MP4 plays audio only. Classic WMAv1 and WMAv2 work with a single audio stream in fixed-packet ASF files. Seeking is approximate. WMA Pro, Lossless, Voice, protected audio and grouped compressed ASF payloads are unsupported. Protected files and HE-AAC are unsupported. MPEG seeking and duration are approximate. Mono and stereo sample rates from 8 to 48 kHz are supported. Rates above 32,768 Hz are halved for output.
 
 MP3 and M4A can display the title, artist and an embedded JPEG or PNG. MP3 uses ID3v2.3 or v2.4 tags. Folder pictures can use `jacket.bmp`, `cover.jpg` or `cover.png`.
 
@@ -57,7 +69,7 @@ Ext3GPisProcessedAsM4A=1
 
 The player also reads key repeat, game music track limits and MIDI voice and volume settings. MIDI voices are capped at six on DS and twelve on DSi.
 
-For a simpler interface, add `ChildrenMode=1` under `[System]`. This hides Options, recent files, hidden and system file toggles, skin files, row switching and copy editing. Bookmarks, playback and launcher shortcuts remain available. It provides no access control.
+For a simpler interface, add `ChildrenMode=1` under `[System]`. This hides Options, recent files, hidden and system file toggles, skin files, row switching copy editing, external handlers and NDS launching. Bookmarks, playback and launcher shortcuts remain available. It provides no access control.
 
 ### Checking a playback problem
 
@@ -69,6 +81,8 @@ Open a JPEG, PNG, BMP or still GIF. Press A to switch between fit and original s
 
 Open a compatible `.skn` to try its backgrounds, row graphics and icons. Skins can also supply list text colors, the scrollbar, music and video buttons, setup backgrounds and the clock. Missing controls use the built-in layout. Tap Single or Double in the header to change row size. Press SELECT twice to save. The fallback skin paths are `/moonshell-next/default.skn`, `/fishell2/skins/default.skn` and `/moonshl2/internal/default.skn`.
 
+For an optional startup animation, put your own zlib-based MoonShell `splash.ani` in `/moonshell-next/`. Next also checks the two original internal folders. Hold a button to skip it. Direct file launches skip the splash.
+
 ## Text and bookmarks
 
 Open a TXT, MD or LOG file. Swipe or tap either half of the bottom screen to turn pages. Left/Right also works. Press X to choose the encoding. A applies a change and returns to page one. B cancels.
@@ -77,7 +91,7 @@ UTF-8, UTF-16 LE, UTF-16 BE and Latin-1 work without tables. For older files, us
 
 For multilingual filenames and text, supply matching MoonShell `font12.glf` and `font12.glw` files in `/moonshell-next/`. The reader also checks existing Japanese font folders in MoonShell and FishShell. Unsupported characters appear as question marks.
 
-Press Y to bookmark a page. Reopen the same file and press SELECT to load the bookmark. Use the same font layout. The limit is 512 pages per document.
+Press L to save to one of four slots. R opens the load screen. Use Up/Down and A, or tap a row to select and again to confirm. B cancels. Y saves directly to slot one and SELECT reloads it. Existing Next bookmarks occupy slot one. Use the same font layout. The limit is 512 pages per document.
 
 Press A to edit a copy of an ASCII file up to 128 KiB. Type on the touch keyboard and move with the D-pad. L/R jumps to the beginning or end. START writes a numbered copy in the same folder with LF line endings. B cancels.
 
