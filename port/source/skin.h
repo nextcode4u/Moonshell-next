@@ -10,6 +10,7 @@ bool skin_item(uint16_t *dst, unsigned row, unsigned kind, bool large, bool sele
 enum { LIST_TOP = 32, PLAIN_ROWS = 19, SINGLE_ROWS = 10, DOUBLE_ROWS = 5 };
 
 bool skin_playing(uint16_t *dst, unsigned row, bool large);
+void skin_press(int y);
 void skin_scroll(uint16_t *dst, int count, int rows, int cursor);
 int scroll_target(int cursor, int count, int rows, int y);
 bool skin_transport_ready(void);
@@ -19,3 +20,7 @@ void skin_options(uint16_t *dst, bool sub);
 bool skin_clock(uint16_t *dst, unsigned hour, unsigned minute, unsigned style);
 bool skin_music_ready(void);
 void skin_music(uint16_t *dst, bool paused);
+
+enum { PAGE_WALL = 5, SAVE_WALL, LOAD_WALL, APP_WALL, WALL_COUNT };
+void skin_panel(uint16_t *dst, unsigned panel);
+bool skin_slot(uint16_t *dst, unsigned slot, bool selected);

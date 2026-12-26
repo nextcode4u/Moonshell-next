@@ -20,14 +20,19 @@ static uint32_t mix(uint32_t hash, const void *bytes, size_t size)
     return hash;
 }
 
-static bool identity(const char *name, char *path, uint32_t meta[5])
+static bool identity(unsigned slot, const char *name, char *path, uint32_t meta[5])
 {
     char cwd[1024];
     if (!getcwd(cwd, sizeof(cwd)))
         return false;
     uint32_t hash = mix(2166136261u, cwd, strlen(cwd) + 1);
     hash = mix(hash, name, strlen(name));
-    snprintf(path, 128, MARKS "/%08lx.mark", (unsigned long)hash);
+    if (slot >= 4)
+        return false;
+    if (slot)
+        snprintf(path, 128, MARKS "/%08lx-%u.mark", (unsigned long)hash, slot + 1);
+    else
+        snprintf(path, 128, MARKS "/%08lx.mark", (unsigned long)hash);
     FILE *f = fopen(name, "rb");
     if (!f)
         return false;
@@ -51,12 +56,12 @@ static bool identity(const char *name, char *path, uint32_t meta[5])
     return ok;
 }
 
-bool bookmark_save(const char *name)
+bool bookmark_store(const char *name, unsigned slot)
 {
     char path[128], tmp[136], old[136];
     uint32_t data[7];
-    if (!identity(name, path, data) || page >= 512 || (mkdir(ROOT, 0777) && errno != EEXIST) ||
-        (mkdir(MARKS, 0777) && errno != EEXIST))
+    if (!identity(slot, name, path, data) || page >= 512 ||
+        (mkdir(ROOT, 0777) && errno != EEXIST) || (mkdir(MARKS, 0777) && errno != EEXIST))
         return false;
     data[5] = encoding;
     data[6] = page;
@@ -89,11 +94,11 @@ bool bookmark_save(const char *name)
     return true;
 }
 
-bool bookmark_load(const char *name)
+bool bookmark_fetch(const char *name, unsigned slot, unsigned *preview)
 {
     char path[128], old[136];
     uint32_t meta[5], data[7], check;
-    if (!identity(name, path, meta))
+    if (!identity(slot, name, path, meta))
         return false;
     FILE *f = fopen(path, "rb");
     if (!f && errno == ENOENT) {
@@ -125,6 +130,11 @@ bool bookmark_load(const char *name)
         if (offsets[i] < 0 || (uint32_t)offsets[i] >= meta[2] ||
             (i && offsets[i] <= offsets[i - 1]))
             goto done;
+    if (preview) {
+        *preview = data[6] + 1;
+        ok = true;
+        goto done;
+    }
     if (!reader_select((Encoding)data[5]))
         goto done;
     memcpy(pages, offsets, count * sizeof(long));
@@ -135,3 +145,6 @@ done:
     fclose(f);
     return ok;
 }
+
+bool bookmark_save(const char *name) { return bookmark_store(name, 0); }
+bool bookmark_load(const char *name) { return bookmark_fetch(name, 0, NULL); }

@@ -112,6 +112,16 @@ int main(int argc, char **argv)
         assert(scroll_target(2, 3, 5, 177) == 2);
         for (int y = 46; y < 177; y++)
             assert(scroll_target(0, 1000, 10, y) <= scroll_target(0, 1000, 10, y + 1));
+        for (int y = 32; y < 192; y += 5) {
+            skin_press(y);
+            skin_scroll(bottom, 1000, 10, y);
+        }
+        skin_press(-1);
+        for (int i = PAGE_WALL; i < WALL_COUNT; i++)
+            skin_panel(bottom, i);
+        for (int i = 0; i < 4; i++)
+            skin_slot(bottom, i, i == 3);
+        assert(!skin_slot(bottom, 4, true));
         skin_scroll(bottom, 1000, 10, 999);
         skin_scroll(bottom, 6, 5, 0);
         assert(!skin_playing(bottom, 5, true));

@@ -19,6 +19,17 @@ enum {
     GRIP_TOP,
     GRIP_MID,
     GRIP_BOTTOM,
+    UP_ACTIVE,
+    DOWN_ACTIVE,
+    TOP_ACTIVE,
+    MID_ACTIVE,
+    BOTTOM_ACTIVE,
+    SLOT0,
+    SLOT1,
+    SLOT2,
+    SLOT3,
+    SLOT_LINE,
+    SLOT_SELECTED,
     PLAY_SMALL,
     PLAY_LARGE,
     SONG_PREV,
@@ -48,6 +59,17 @@ static const struct {
     {"SB_GripTop_Normal.tgf", 14, 4},
     {"SB_GripBG_Normal.tgf", 14, 1},
     {"SB_GripBottom_Normal.tgf", 14, 4},
+    {"SB_UpBtn_Press.tgf", 14, 14},
+    {"SB_DownBtn_Press.tgf", 14, 14},
+    {"SB_GripTop_Press.tgf", 14, 4},
+    {"SB_GripBG_Press.tgf", 14, 1},
+    {"SB_GripBottom_Press.tgf", 14, 4},
+    {"TV_Bookmark_Slot0Icon.tgf", 256, 44},
+    {"TV_Bookmark_Slot1Icon.tgf", 256, 44},
+    {"TV_Bookmark_Slot2Icon.tgf", 256, 44},
+    {"TV_Bookmark_Slot3Icon.tgf", 256, 44},
+    {"TV_Bookmark_Clear.tgf", 256, 44},
+    {"TV_Bookmark_Cursor.tgf", 256, 44},
     {"FL_Single_ItemBG_PlayIcon.tgf", 256, 18},
     {"FL_Double_ItemBG_PlayIcon.tgf", 256, 34},
     {"MP3Cnt_p1_prev.tgf", 64, 40},
@@ -69,7 +91,7 @@ static const struct {
 };
 typedef struct {
     uint16_t text[3];
-    Layer setup[5];
+    Layer setup[WALL_COUNT];
     Layer digits[3];
     Layer part[PARTS];
     Layer layers[2][8];
@@ -85,7 +107,7 @@ static void clear_art(Art *art)
         free(art->part[i].data);
     for (int i = 0; i < 3; i++)
         free(art->digits[i].data);
-    for (int i = 0; i < 5; i++)
+    for (int i = 0; i < WALL_COUNT; i++)
         free(art->setup[i].data);
     memset(art, 0, sizeof(*art));
 }
@@ -204,6 +226,8 @@ static int grip_height(int count, int rows)
     return h < 10 ? 10 : h;
 }
 
+static int pressed = -1;
+void skin_press(int y) { pressed = y; }
 void skin_scroll(uint16_t *dst, int count, int rows, int cursor)
 {
     if (rows <= 0 || count <= rows || cursor < 0 || cursor >= count)
@@ -215,12 +239,21 @@ void skin_scroll(uint16_t *dst, int count, int rows, int cursor)
             dst[y * 256 + x] = 0xaca4;
     for (int i = 0; i < 2; i++) {
         int y = i ? 178 : LIST_TOP;
-        if (!part(i ? DOWN : UP, dst, 242, y))
+        bool down = pressed >= y && pressed < y + 14;
+        if (!(down && part(i ? DOWN_ACTIVE : UP_ACTIVE, dst, 242, y)) &&
+            !part(i ? DOWN : UP, dst, 242, y))
             for (int j = 0; j < 5; j++)
                 for (int x = 249 - j; x <= 249 + j; x++)
                     dst[(y + (i ? 9 - j : 4 + j)) * 256 + x] = 0xffff;
     }
-    if (active.part[GRIP_TOP].data && active.part[GRIP_MID].data && active.part[GRIP_BOTTOM].data) {
+    if (pressed >= TRACK_TOP && pressed < 178 && active.part[TOP_ACTIVE].data &&
+        active.part[MID_ACTIVE].data && active.part[BOTTOM_ACTIVE].data) {
+        part(TOP_ACTIVE, dst, 242, top);
+        for (int j = 4; j < h - 4; j++)
+            part(MID_ACTIVE, dst, 242, top + j);
+        part(BOTTOM_ACTIVE, dst, 242, top + h - 4);
+    } else if (active.part[GRIP_TOP].data && active.part[GRIP_MID].data &&
+               active.part[GRIP_BOTTOM].data) {
         part(GRIP_TOP, dst, 242, top);
         for (int j = 4; j < h - 4; j++)
             part(GRIP_MID, dst, 242, top + j);
@@ -315,9 +348,12 @@ uint16_t skin_text(bool light, bool folder, bool selected)
 }
 
 // Keep infrequently used setup backgrounds compressed between visits.
-void skin_options(uint16_t *dst, bool sub)
+void skin_options(uint16_t *dst, bool sub) { skin_panel(dst, sub); }
+void skin_panel(uint16_t *dst, unsigned panel)
 {
-    Layer *l = &active.setup[sub];
+    if (panel >= WALL_COUNT)
+        return;
+    Layer *l = &active.setup[panel];
     if (l->data) {
         unsigned char *raw = malloc(RAW);
         if (raw && stbi_zlib_decode_buffer((char *)raw, RAW, (char *)l->data, l->size) == RAW &&
@@ -329,7 +365,7 @@ void skin_options(uint16_t *dst, bool sub)
         }
         free(raw);
     }
-    skin_draw(dst, sub, -1);
+    skin_draw(dst, panel != PAGE_WALL && panel != 0, -1);
 }
 
 static bool unpack(FILE *f, long length, uint16_t *pair, Art *art)
@@ -388,6 +424,11 @@ static bool unpack(FILE *f, long length, uint16_t *pair, Art *art)
                                                                                      : -1;
             if (style >= 0 && dir[name] == 10 && !memcmp(key + 3, "_BG.b15", 7))
                 setup = 2 + style;
+            static const char *walls[] = {"TV_PageBG.b15", "TV_Bookmark_SaveBG.b15",
+                                          "TV_Bookmark_LoadBG.b15", "Launch_BGBottom.b15"};
+            for (unsigned j = 0; j < 4; j++)
+                if (dir[name] == strlen(walls[j]) && !memcmp(key, walls[j], dir[name]))
+                    setup = PAGE_WALL + j;
             if (setup >= 0) {
                 if (!art->setup[setup].data && stored <= 49152) {
                     unsigned char *data = malloc(stored);
@@ -554,4 +595,24 @@ void skin_music(uint16_t *dst, bool paused)
     part(paused ? SONG_PLAY : SONG_PAUSE, dst, 64, 56);
     part(SONG_NEXT, dst, 128, 56);
     part(SONG_STOP, dst, 192, 56);
+}
+
+bool skin_slot(uint16_t *dst, unsigned slot, bool selected)
+{
+    if (slot >= 4)
+        return false;
+    int y = 16 + slot * 44;
+    if (!part(selected ? SLOT_SELECTED : SLOT_LINE, dst, 0, y)) {
+        if (selected)
+            for (int j = y + 1; j < y + 43; j++)
+                for (int x = 0; x < 256; x++)
+                    dst[j * 256 + x] = 0xaca4;
+    }
+    part(SLOT0 + slot, dst, 0, y);
+    unsigned light = 0;
+    for (int x = 48; x < 224; x += 16) {
+        unsigned c = dst[(y + 22) * 256 + x];
+        light += (c & 31) + 2 * ((c >> 5) & 31) + ((c >> 10) & 31);
+    }
+    return light > 11 * 62;
 }

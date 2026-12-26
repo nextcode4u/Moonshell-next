@@ -354,6 +354,7 @@ static void draw(void)
 {
     if (mode == TEXT) {
         header(&top, tr(UI_READER));
+        skin_panel(wall, PAGE_WALL);
         reader_render(wall);
     }
     preview_idle = 0;
@@ -517,6 +518,8 @@ static void draw(void)
                tr(UI_GOTO), tr(UI_BACK));
     if (mode == IMAGE && photo_preview)
         printf("\n\n %s", tr(UI_PREVIEW));
+    if (mode == TEXT)
+        printf("\n L / R   %s", tr(UI_MARK));
     if (mode == TEXT && notice)
         printf("\n\n %.*s", label_cells(notice) <= 30 ? (int)strlen(notice) : 30, notice);
 }
@@ -682,6 +685,8 @@ static void launch_app(const char *path, const char *media)
 }
 static void accessories(void)
 {
+    skin_panel(sub, APP_WALL);
+    selected_row = -2;
     int current = 0;
     for (;;) {
         header(&bottom, tr(UI_APPS));
@@ -1095,6 +1100,7 @@ static bool pen(unsigned keys)
     static bool active, drag, scrolling;
     static int x, y, last;
     if (mode != FOLDER || (keys & ~KEY_TOUCH)) {
+        skin_press(-1);
         active = false;
         return false;
     }
@@ -1110,6 +1116,7 @@ static bool pen(unsigned keys)
             scrolling = x >= 242 && y >= LIST_TOP && count > rows;
             drag = scrolling;
             if (scrolling) {
+                skin_press(y);
                 cursor = scroll_target(cursor, count, rows, y);
                 return true;
             }
@@ -1147,6 +1154,10 @@ static bool pen(unsigned keys)
     if (!active)
         return false;
     active = false;
+    if (scrolling) {
+        skin_press(-1);
+        return true;
+    }
     if (drag)
         return false;
     if (y < 16 && x < 112 && !plugins.children) {
@@ -1181,6 +1192,63 @@ static bool pen(unsigned keys)
     return true;
 }
 
+static void bookmark_slots(bool save)
+{
+    unsigned pages_at[4] = {0};
+    const char *name = items[cursor].name;
+    for (int i = 0; i < 4; i++)
+        bookmark_fetch(name, i, &pages_at[i]);
+    int current = 0;
+    selected_row = -2;
+    for (;;) {
+        skin_panel(sub, save ? SAVE_WALL : LOAD_WALL);
+        consoleSelect(&bottom);
+        consoleClear();
+        consoleSetColor(&bottom, CONSOLE_WHITE);
+        printf(" %s", tr(save ? UI_MARK : UI_GOTO));
+        for (int i = 0; i < 4; i++) {
+            consoleSetColor(&bottom,
+                            skin_slot(sub, i, i == current) ? CONSOLE_BLACK : CONSOLE_WHITE);
+            consoleSetCursor(&bottom, 6, 4 + (44 * i + 4) / 8);
+            printf("%c %d   ", i == current ? '>' : ' ', i + 1);
+            if (pages_at[i])
+                printf("%s %u", tr(UI_PAGE), pages_at[i]);
+            else
+                printf("---");
+        }
+        unsigned k;
+        do {
+            swiWaitForVBlank();
+            scanKeys();
+            k = keysDown();
+        } while (!k);
+        if (k & KEY_B)
+            return;
+        if (k & KEY_TOUCH) {
+            touchPosition p;
+            touchRead(&p);
+            if (p.py < 16)
+                return;
+            int i = (p.py - 16) / 44;
+            if (i >= 4)
+                continue;
+            if (i == current)
+                k = KEY_A;
+            current = i;
+        }
+        if (k & KEY_UP)
+            current = (current + 3) % 4;
+        if (k & KEY_DOWN)
+            current = (current + 1) % 4;
+        if (k & KEY_A) {
+            if (save)
+                notice = tr(bookmark_store(name, current) ? UI_MARK_OK : UI_MARK_ERR);
+            else
+                notice = tr(bookmark_fetch(name, current, NULL) ? UI_MARK_LOAD : UI_NO_MARK);
+            return;
+        }
+    }
+}
 static void choose_encoding(void)
 {
     int current = encoding;
@@ -1618,7 +1686,9 @@ int main(int argc, char **argv)
             } else if (mode == TEXT) {
                 if ((k & KEY_LEFT) && page)
                     page--;
-                if (k & KEY_A && !plugins.children) {
+                if (k & (KEY_L | KEY_R))
+                    bookmark_slots((k & KEY_L) != 0);
+                else if (k & KEY_A && !plugins.children) {
                     consoleSelect(&top);
                     skin_draw(wall, false, -1);
                     notice = edit_copy(items[cursor].name, &rescan);

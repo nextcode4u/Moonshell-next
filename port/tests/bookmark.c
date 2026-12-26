@@ -15,6 +15,16 @@ int main(void)
     assert(bookmark_save(name));
     page = 0;
     assert(bookmark_load(name) && page == 1 && pages[1] == 150);
+    unsigned preview = 0;
+    for (unsigned i = 1; i < 4; i++) {
+        assert(!bookmark_fetch(name, i, NULL));
+        page = 0;
+        assert(bookmark_store(name, i));
+        assert(bookmark_load(name) && page == 1);
+        assert(bookmark_fetch(name, i, &preview) && preview == 1 && page == 1);
+        assert(bookmark_fetch(name, i, NULL) && page == 0);
+    }
+    assert(!bookmark_store(name, 4) && !bookmark_fetch(name, 4, NULL));
     page = 512;
     assert(!bookmark_save(name));
     f = fopen(name, "wb");

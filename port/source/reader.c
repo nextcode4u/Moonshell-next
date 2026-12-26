@@ -311,9 +311,6 @@ void reader_render(uint16_t *screen)
         return;
     }
     int x = 0, y = 0;
-    if (glyphs)
-        for (unsigned i = 16 * 256; i < 256 * 192; i++)
-            screen[i] = 0x9ca2;
     while (y < (glyphs ? 13 : 20)) {
         int ch = read_codepoint(file, encoding);
         if (ch == EOF)
