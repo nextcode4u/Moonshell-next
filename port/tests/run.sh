@@ -11,6 +11,8 @@ mkdir -p "$dir/sd/A folder"
 truncate -s 131073 "$dir/sd/A folder/large file"
 touch "$dir/sd/empty"
 "$dir/verify" "$dir/sd"
+cc -std=c11 -Wall -Wextra -fsanitize=undefined tests/segment.c -o "$dir/segment"
+"$dir/segment"
 sh tests/tta.sh "$dir"
 sh tests/tracker.sh
 sh tests/aac.sh

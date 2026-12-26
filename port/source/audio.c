@@ -3,6 +3,7 @@
 #include <string.h>
 #include <strings.h>
 #include "audio.h"
+#include "segment.h"
 #include "dpg_clock.h"
 #include "performance.h"
 #include <nds/system_counter.h>
@@ -73,21 +74,34 @@ static drflac_bool32 flac_tell(void *f, drflac_int64 *cursor)
 static OggVorbis_File ogg;
 static bool vorbis;
 static unsigned decoded_frames, channels;
-static size_t ogg_read(void *dst, size_t size, size_t n, void *src)
+static Segment segment;
+static int ogg_seek(void *ctx, ogg_int64_t delta, int origin)
 {
-    return fread(dst, size, n, src);
+    return segment_seek(ctx, delta, origin);
 }
-static int ogg_seek(void *src, ogg_int64_t pos, int whence)
-{
-    if (pos < LONG_MIN || pos > LONG_MAX)
-        return -1;
-    return fseek(src, pos, whence);
-}
-static long ogg_tell(void *src) { return ftell(src); }
 static int ogg_close(void *src)
 {
     (void)src;
     return 0;
+}
+static bool open_ogg(long offset, long bytes)
+{
+    if (offset < 0 || bytes <= 0 || bytes > LONG_MAX - offset || fseek(file, offset, SEEK_SET))
+        return false;
+    segment = (Segment){file, offset, bytes};
+    ov_callbacks cb = {segment_read, ogg_seek, ogg_close, segment_tell};
+    if (ov_open_callbacks(&segment, &ogg, NULL, 0, cb) < 0)
+        return false;
+    vorbis = true;
+    vorbis_info *info = ov_info(&ogg, 0);
+    ogg_int64_t total = ov_pcm_total(&ogg, -1);
+    if (!info || total <= 0 || total > UINT_MAX || ogg.links != 1 || info->channels < 1 ||
+        info->channels > 2 || info->rate < 8000 || info->rate > 48000)
+        return false;
+    rate = info->rate;
+    channels = info->channels;
+    decoded_frames = total;
+    return true;
 }
 static Wave wave;
 static struct mad_stream input;
@@ -374,18 +388,8 @@ bool audio_open(const char *path)
         channels = flac->channels;
         decoded_frames = flac->totalPCMFrameCount;
     } else if (ext && !strcasecmp(ext, ".ogg")) {
-        ov_callbacks cb = {ogg_read, ogg_seek, ogg_close, ogg_tell};
-        if (ov_open_callbacks(file, &ogg, NULL, 0, cb) < 0)
+        if (fseek(file, 0, SEEK_END) || !open_ogg(0, ftell(file)))
             goto fail;
-        vorbis = true;
-        vorbis_info *info = ov_info(&ogg, 0);
-        ogg_int64_t total = ov_pcm_total(&ogg, -1);
-        if (!info || total <= 0 || total > UINT_MAX || ogg.links != 1 || info->channels < 1 ||
-            info->channels > 2 || info->rate < 8000 || info->rate > 48000)
-            goto fail;
-        rate = info->rate;
-        channels = info->channels;
-        decoded_frames = total;
     } else if (ext && !strcasecmp(ext, ".wav")) {
         if (!wave_open(file, &wave))
             goto fail;
@@ -411,6 +415,15 @@ bool audio_open(const char *path)
             remaining = h[6];
             end = first + remaining;
             movie = true;
+            unsigned char magic[4];
+            if (remaining < 4 || fseek(file, first, SEEK_SET) || fread(magic, 1, 4, file) != 4)
+                goto fail;
+            if (!memcmp(magic, "OggS", 4)) {
+                if (!open_ogg(first, remaining))
+                    goto fail;
+                start();
+                return true;
+            }
         } else if (!memcmp(tag, "ID3", 3)) {
             for (int i = 6; i < 10; i++) {
                 if (tag[i] & 128)
