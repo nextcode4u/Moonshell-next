@@ -128,6 +128,10 @@ int main(int argc, char **argv)
             assert(skin_text(false, false, false) == 0xffff);
             assert(skin_text(false, true, true) == 0x83ff);
         }
+        if (strstr(argv[i], "fishell2/skins/default.skn"))
+            assert(skin_music_ready());
+        skin_music(bottom, true);
+        skin_music(bottom, false);
         bool transport = skin_transport_ready();
         if (i <= 2)
             assert(!transport);

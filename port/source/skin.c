@@ -21,6 +21,11 @@ enum {
     GRIP_BOTTOM,
     PLAY_SMALL,
     PLAY_LARGE,
+    SONG_PREV,
+    SONG_PLAY,
+    SONG_PAUSE,
+    SONG_NEXT,
+    SONG_STOP,
     PREV,
     PAUSE,
     PLAY,
@@ -45,6 +50,11 @@ static const struct {
     {"SB_GripBottom_Normal.tgf", 14, 4},
     {"FL_Single_ItemBG_PlayIcon.tgf", 256, 18},
     {"FL_Double_ItemBG_PlayIcon.tgf", 256, 34},
+    {"MP3Cnt_p1_prev.tgf", 64, 40},
+    {"MP3Cnt_p2_play.tgf", 64, 40},
+    {"MP3Cnt_p2_pause.tgf", 64, 40},
+    {"MP3Cnt_p3_next.tgf", 64, 40},
+    {"MP3Cnt_p2_stop.tgf", 64, 40},
     {"mp_prev.tgf", 64, 64},
     {"mp_pause.tgf", 64, 64},
     {"mp_play.tgf", 64, 64},
@@ -515,4 +525,25 @@ bool skin_clock(uint16_t *dst, unsigned hour, unsigned minute)
         draw_layer_from(digits, dst, x + j * w, 84 - offset, w, 360, offset, offset + 24);
     }
     return true;
+}
+
+bool skin_music_ready(void)
+{
+    for (int i = SONG_PREV; i <= SONG_STOP; i++)
+        if (!active.part[i].data)
+            return false;
+    return true;
+}
+
+void skin_music(uint16_t *dst, bool paused)
+{
+    if (!skin_music_ready())
+        return;
+    // Restore the strip before blending translucent controls on a timer redraw.
+    for (int i = 56 * 256; i < 96 * 256; i++)
+        dst[i] = 0x8000 | ((walls[PIXELS + i] & 0x739c) >> 2);
+    part(SONG_PREV, dst, 0, 56);
+    part(paused ? SONG_PLAY : SONG_PAUSE, dst, 64, 56);
+    part(SONG_NEXT, dst, 128, 56);
+    part(SONG_STOP, dst, 192, 56);
 }

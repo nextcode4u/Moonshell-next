@@ -248,7 +248,14 @@ static void playback_controls(void)
                            "Vol -",
                            tr(UI_STOP),
                            "Vol +"};
-    for (int i = 0; i < 6; i++) {
+    bool strip = mode == MUSIC && skin_music_ready();
+    char autoplay[10];
+    if (strip) {
+        skin_music(sub, paused);
+        snprintf(autoplay, sizeof autoplay, "X %s", tr(prefs.autoplay ? UI_ON : UI_OFF));
+        names[4] = autoplay;
+    }
+    for (int i = strip ? 3 : 0; i < 6; i++) {
         int x = 8 + 80 * (i % 3), y = 60 + 36 * (i / 3);
         control_box(x, y, 76, 32, i == 1 ? 0xb183 : 0xb906);
         consoleSetCursor(&bottom, (x + 38 - 4 * strlen(names[i])) / 8, (y + 12) / 8);
@@ -285,6 +292,11 @@ static unsigned media_key(void)
             return p.px < 72 ? KEY_LEFT : p.px < 136 ? KEY_A : KEY_RIGHT;
         return p.py >= 112 && p.py < 160 && p.px >= 80 && p.px < 128 ? KEY_B : 0;
     }
+    bool strip = mode == MUSIC && skin_music_ready();
+    if (strip && p.py >= 56 && p.py < 96) {
+        const unsigned key[] = {KEY_L, KEY_A, KEY_R, KEY_B};
+        return key[p.px / 64];
+    }
     if (!classic && (p.px < 8 || p.px >= 248))
         return 0;
     if (mode == MUSIC && p.py < 20)
@@ -313,7 +325,7 @@ static unsigned media_key(void)
                                 KEY_A,
                                 mode == MUSIC ? KEY_R : KEY_RIGHT,
                                 KEY_DOWN,
-                                KEY_B,
+                                strip ? KEY_X : KEY_B,
                                 KEY_UP};
     return actions[(p.py - 60) / 36 * 3 + (p.px - 8) / 80];
 }
