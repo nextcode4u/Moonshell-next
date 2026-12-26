@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Create a local test kit from a committed tree without legacy binaries or media.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+sdk=${BLOCKSDS:-/opt/blocksds/core}
+if [[ $(cat "$sdk/version.txt") != v2.1.0 ]]; then
+    echo "Set BLOCKSDS to the BlocksDS 2.1.0 core directory." >&2
+    exit 1
+fi
+export BLOCKSDS="$sdk"
+toolchain=${WONDERFUL_TOOLCHAIN:-/opt/wonderful}
+export PATH="$toolchain/toolchain/gcc-arm-none-eabi/bin:$toolchain/bin:$PATH"
+revision=$(git rev-parse HEAD)
+dest=${1:-"$PWD/port/build/test-${revision:0:8}"}
+if [[ -e $dest ]]; then
+    echo "Output already exists. Choose a new directory." >&2
+    exit 1
+fi
+tmp=$(mktemp -d)
+trap 'rm -r "$tmp"' EXIT
+kit=$tmp/kit
+mkdir -p "$kit/apps/Moonshell-next" "$kit/licenses" "$tmp/src" "$tmp/maps"
+git archive --format=zip --prefix=Moonshell-next/ -o "$kit/player-source.zip" "$revision" \
+    README.md PLAYER.md ROADMAP.md TESTING.md port source/license.txt \
+    scripts/check_languages.py scripts/compare_reference.py \
+    source/arm9/source/{extlink_filestruct.h,plugin/{Sound/libmp3,Sound/libgme,Sound/libogg,Video/libmpeg2}}
+unzip -q "$kit/player-source.zip" -d "$tmp/src"
+(
+    cd "$tmp/src/Moonshell-next"
+    sh port/tests/run.sh
+    make -C port -j"${JOBS:-4}"
+    make -C port RECORDER=1
+    make -C port PROBE=1
+    arm-none-eabi-size port/build/*.elf | tee "$tmp/maps/memory.txt"
+    cp port/build/*.map port/build/arm7/maxmod.map "$tmp/maps/"
+    arm-none-eabi-objcopy -O binary port/build/arm7_maxmod.elf "$tmp/source.bin"
+    arm-none-eabi-objcopy -O binary "$sdk/sys/arm7/main_core/arm7_maxmod.elf" "$tmp/sdk.bin"
+    cmp "$tmp/source.bin" "$tmp/sdk.bin"
+    cp port/moonshell-{next,recorder}.nds "$kit/apps/Moonshell-next/"
+    cp port/moonshell-probe.nds "$tmp/maps/"
+    cp PLAYER.md TESTING.md ROADMAP.md "$kit/"
+    cp source/license.txt "$kit/licenses/GPL-3.txt"
+    cp source/arm9/source/plugin/Sound/libmp3/COPYING "$kit/licenses/GPL-2.txt"
+    cp source/arm9/source/plugin/Sound/libogg/COPYING "$kit/licenses/Tremor.txt"
+    cp source/arm9/source/plugin/Sound/libgme/documents/license.txt "$kit/licenses/LGPL-2.1.txt"
+    cp port/arm7/COPYING "$kit/licenses/ARM7.txt"
+    cp port/stb/LICENSE "$kit/licenses/stb.txt"
+    cp "$sdk/libs/maxmod/COPYING" "$kit/licenses/Maxmod.txt"
+    cp "$sdk/libs/libnds/licenses/"* "$kit/licenses/"
+    head -43 port/tsf/tsf.h > "$kit/licenses/TinySoundFont.txt"
+    head -38 port/tsf/tml.h > "$kit/licenses/TinyMidiLoader.txt"
+    tail -55 port/dr_libs/dr_flac.h > "$kit/licenses/dr_flac.txt"
+    echo "$revision" > "$kit/commit.txt"
+    cd "$kit"
+    sha256sum apps/Moonshell-next/*.nds player-source.zip > SHA256SUMS
+    sha256sum -c SHA256SUMS
+    zip -qr "$tmp/Moonshell-next.zip" .
+    unzip -tq "$tmp/Moonshell-next.zip"
+)
+mkdir -p "$(dirname "$dest")"
+mkdir "$dest"
+cp -r "$tmp/maps" "$tmp/Moonshell-next.zip" "$kit" "$dest/"
+echo "Built $dest/Moonshell-next.zip from $revision"
