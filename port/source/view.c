@@ -1,5 +1,6 @@
 #include <nds.h>
 #include "view.h"
+#include "gallery.h"
 #include "photo.h"
 #include "art.h"
 #include "plugins.h"
@@ -19,8 +20,11 @@ static unsigned char *pixels;
 static int width, height, bg, left, top;
 static unsigned orientation, original_width, original_height;
 bool photo_preview;
+static FILE *archive;
+unsigned picture_count, picture_index;
+static int last_w, last_h;
 
-void picture_draw(bool zoom, int dx, int dy)
+void picture_draw(unsigned zoom, int dx, int dy)
 {
     int w = width, h = height;
     if (!zoom && (w > 256 || h > 192)) {
@@ -32,10 +36,18 @@ void picture_draw(bool zoom, int dx, int dy)
             h = 192;
         }
     }
+    if (zoom) {
+        w = width * zoom / 100;
+        h = height * zoom / 100;
+    }
     if (!w)
         w = 1;
     if (!h)
         h = 1;
+    if (last_w && last_h && (last_w != w || last_h != h)) {
+        left = last_w <= 256 ? (w - 256) / 2 : (left + 128) * w / last_w - 128;
+        top = last_h <= 192 ? (h - 192) / 2 : (top + 96) * h / last_h - 96;
+    }
     left += dx;
     top += dy;
     if (left > w - 256)
@@ -50,8 +62,10 @@ void picture_draw(bool zoom, int dx, int dy)
     int x0 = w < 256 ? (256 - w) / 2 : 0, y0 = h < 192 ? (192 - h) / 2 : 0;
     // A smaller fitted image leaves part of the zoomed frame visible unless
     // the letterbox is cleared. Panning at the same size needs no extra fill.
-    if (!zoom && (w < 256 || h < 192))
+    if (w != last_w || h != last_h)
         dmaFillHalfWords(0, screen, 256 * 192 * 2);
+    last_w = w;
+    last_h = h;
     int step = orientation >= 5 ? original_width : 1;
     if (orientation == 2 || orientation == 3 || orientation == 6 || orientation == 7)
         step = -step;
@@ -119,15 +133,28 @@ bool picture_open(const char *path)
     Photo info = photo_info(f);
     rewind(f);
     pixels = NULL;
-    if (stbi_info_from_file(f, &width, &height, &channels) && width > 0 && height > 0 &&
-        width <= 2048 && height <= 2048 && width * height <= (isDSiMode() ? 1500000 : 262144)) {
+    picture_index = 0;
+    picture_count = 0;
+    const char *ext = strrchr(path, '.');
+    if (ext && !strcasecmp(ext, ".ipk")) {
+        picture_count = gallery_count(f);
+        if (picture_count)
+            pixels = gallery_page(f, 0, &width, &height);
+    } else if (stbi_info_from_file(f, &width, &height, &channels) && width > 0 && height > 0 &&
+               width <= 2048 && height <= 2048 &&
+               width * height <= (isDSiMode() ? 1500000 : 262144)) {
         rewind(f);
         pixels = stbi_load_from_file(f, &width, &height, &channels, 3);
     }
-    photo_preview = !pixels;
+    photo_preview = !pixels || picture_count;
     if (!pixels)
         pixels = embedded(f, info, &width, &height);
-    fclose(f);
+    if (!pixels && ext && !strcasecmp(ext, ".bmp"))
+        pixels = bmp_preview(f, &width, &height);
+    if (pixels && picture_count)
+        archive = f;
+    else
+        fclose(f);
     if (!pixels)
         return false;
     original_width = width;
@@ -141,13 +168,36 @@ bool picture_open(const char *path)
     bgHide(0);
     bg = bgInit(2, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
 
-    left = top = 0;
+    last_w = last_h = left = top = 0;
     picture_draw(false, 0, 0);
+    return true;
+}
+
+bool picture_move(int step)
+{
+    if (!archive || (step < 0 && !picture_index) ||
+        (step > 0 && picture_index + 1 >= picture_count))
+        return false;
+    int w, h;
+    unsigned next = (int)picture_index + step;
+    unsigned char *rgb = gallery_page(archive, next, &w, &h);
+    if (!rgb)
+        return false;
+    stbi_image_free(pixels);
+    pixels = rgb;
+    width = original_width = w;
+    height = original_height = h;
+    picture_index = next;
+    last_w = last_h = left = top = 0;
     return true;
 }
 
 void picture_close(void)
 {
+    if (archive)
+        fclose(archive);
+    archive = NULL;
+    picture_count = 0;
     stbi_image_free(pixels);
     pixels = NULL;
     videoSetMode(MODE_0_2D);

@@ -1,0 +1,157 @@
+// PackedImages01 layout from FishShell2 proc_FileList/cipk_simple.cpp.
+// Read one preview at a time. The compressed image body stays on the card.
+#include "gallery.h"
+#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
+
+extern int stbi_zlib_decode_buffer(char *, int, const char *, int);
+static unsigned half(const unsigned char *p) { return p[0] + 256 * p[1]; }
+static uint32_t word(const unsigned char *p) { return half(p) | ((uint32_t)half(p + 2) << 16); }
+static long file_size(FILE *f)
+{
+    if (fseek(f, 0, SEEK_END))
+        return -1;
+    return ftell(f);
+}
+unsigned gallery_count(FILE *f)
+{
+    uint8_t h[16];
+    long bytes = file_size(f);
+    if (bytes < 520 || bytes > INT_MAX || fseek(f, 0, SEEK_SET) || fread(h, 1, 16, f) != 16 ||
+        memcmp(h, "PackedImages01", 15) || fseek(f, 512, SEEK_SET) || fread(h, 1, 4, f) != 4)
+        return 0;
+    unsigned n = word(h);
+    return n <= 65535 && n <= (bytes - 516) / 4 ? n : 0;
+}
+
+static uint8_t *unpack(FILE *f, unsigned count, unsigned bytes, unsigned packed)
+{
+    if (!count || !packed || packed > 131072 || bytes < 2 || bytes > 2 * count + 514)
+        return NULL;
+    uint8_t *input = malloc(packed), *raw = malloc(bytes), *rgb = NULL;
+    if (!input || !raw || fread(input, 1, packed, f) != packed ||
+        stbi_zlib_decode_buffer((char *)raw, bytes, (char *)input, packed) != (int)bytes)
+        goto done;
+    unsigned palette = half(raw);
+    bool direct = palette >= 32768;
+    if (direct ? bytes != 2 * count : !palette || palette > 256 || bytes < 2 + 2 * palette + count)
+        goto done;
+    rgb = malloc(3 * count);
+    if (!rgb)
+        goto done;
+    for (unsigned i = 0; i < count; i++) {
+        unsigned index = direct ? i : raw[2 + 2 * palette + i];
+        if (!direct && index >= palette) {
+            free(rgb);
+            rgb = NULL;
+            break;
+        }
+        unsigned c = half(raw + 2 * index + (direct ? 0 : 2));
+        for (unsigned j = 0; j < 3; j++)
+            rgb[3 * i + j] = ((c >> (5 * j)) & 31) * 8;
+    }
+done:
+    free(raw);
+    free(input);
+    return rgb;
+}
+
+uint8_t *gallery_page(FILE *f, unsigned page, int *width, int *height)
+{
+    unsigned n = gallery_count(f);
+    long length = file_size(f);
+    if (page >= n || length < 0 || fseek(f, 516 + 4 * page, SEEK_SET))
+        return NULL;
+    uint8_t h[20];
+    if (fread(h, 1, 4, f) != 4)
+        return NULL;
+    unsigned at = word(h), limit = length;
+    if (page + 1 < n) {
+        if (fread(h, 1, 4, f) != 4 || word(h) > limit)
+            return NULL;
+        limit = word(h);
+    }
+    if (at < 516 + 4 * n || at > limit || limit - at < 4 || fseek(f, at, SEEK_SET) ||
+        fread(h, 1, 4, f) != 4 || word(h) > limit - at - 4)
+        return NULL;
+    at += 4 + word(h);
+    struct {
+        unsigned offset, w, h, raw, size;
+    } preview[4] = {0};
+    for (unsigned j = 0; j < 4; j++) {
+        if (limit - at < 20 || fseek(f, at, SEEK_SET) || fread(h, 1, 20, f) != 20)
+            return NULL;
+        at += 20;
+        unsigned bytes = word(h + 16);
+        if (bytes > limit - at)
+            return NULL;
+        preview[j].offset = at;
+        preview[j].w = word(h);
+        preview[j].h = word(h + 4);
+        preview[j].raw = word(h + 12);
+        preview[j].size = bytes;
+        at += bytes;
+    }
+    for (int i = 3; i >= 0; i--) {
+        unsigned w = preview[i].w, hgt = preview[i].h;
+        if (!w || !hgt || w > 256 || hgt > 256 || w * hgt > 49152 || !preview[i].size ||
+            fseek(f, preview[i].offset, SEEK_SET))
+            continue;
+        uint8_t *pixels = unpack(f, w * hgt, preview[i].raw, preview[i].size);
+        if (pixels) {
+            *width = w;
+            *height = hgt;
+            return pixels;
+        }
+    }
+    return NULL;
+}
+
+// Bounded scanline path for uncompressed 24/32 bit bitmaps above the normal
+// memory limit. Sample in physical file order, including bottom-up images.
+uint8_t *bmp_preview(FILE *f, int *width, int *height)
+{
+    uint8_t h[54];
+    long bytes = file_size(f);
+    if (bytes < 54 || bytes > INT_MAX || fseek(f, 0, SEEK_SET) || fread(h, 1, 54, f) != 54 ||
+        memcmp(h, "BM", 2) || word(h + 14) < 40 || half(h + 26) != 1 || word(h + 30) ||
+        (half(h + 28) != 24 && half(h + 28) != 32))
+        return NULL;
+    unsigned x = word(h + 18), signed_y = word(h + 22), start = word(h + 10),
+             step = half(h + 28) / 8;
+    bool down = (signed_y >> 31) != 0;
+    unsigned y = down ? 0u - signed_y : signed_y;
+    if (!x || !y || x > 16384 || y > 16384 || start < 54 || start > bytes ||
+        word(h + 14) > start - 14)
+        return NULL;
+    unsigned stride = (x * step + 3) & ~3u;
+    if (y > (bytes - start) / stride)
+        return NULL;
+    unsigned d = (x > y ? x : y);
+    if (d < 512)
+        d = 512;
+    unsigned w = (x * 512 + d - 1) / d, ht = (y * 512 + d - 1) / d;
+    uint8_t *row = malloc(stride), *rgb = malloc(w * ht * 3);
+    if (!row || !rgb)
+        goto fail;
+    for (unsigned j = 0; j < ht; j++) {
+        if (fseek(f, start + (j * y / ht) * stride, SEEK_SET) || fread(row, 1, stride, f) != stride)
+            goto fail;
+        uint8_t *p = rgb + 3 * w * (down ? j : ht - 1 - j);
+        for (unsigned i = 0; i < w; i++) {
+            const uint8_t *q = row + step * (i * x / w);
+            *p++ = q[2];
+            *p++ = q[1];
+            *p++ = q[0];
+        }
+    }
+    free(row);
+    *width = w;
+    *height = ht;
+    return rgb;
+fail:
+    free(row);
+    free(rgb);
+    return NULL;
+}

@@ -68,7 +68,8 @@ static void restore_top(void)
     skin_draw(wall, false, -1);
 }
 static const char *notice;
-static bool zoom, preview_visible;
+static unsigned zoom;
+static bool preview_visible;
 static unsigned preview_idle;
 static SleepTimer stop_timer;
 static unsigned remaining_seconds(void)
@@ -105,8 +106,8 @@ static enum Kind kind(const char *path)
         !strcasecmp(e, ".tta") || !strcasecmp(e, ".flac") || !strcasecmp(e, ".ogg") ||
         !strcasecmp(e, ".wav") || !strcasecmp(e, ".mp3") || !strcasecmp(e, ".mp2"))
         return MUSIC;
-    if (!strcasecmp(e, ".jpg") || !strcasecmp(e, ".jpeg") || !strcasecmp(e, ".png") ||
-        !strcasecmp(e, ".bmp") || !strcasecmp(e, ".gif"))
+    if (!strcasecmp(e, ".ipk") || !strcasecmp(e, ".jpg") || !strcasecmp(e, ".jpeg") ||
+        !strcasecmp(e, ".png") || !strcasecmp(e, ".bmp") || !strcasecmp(e, ".gif"))
         return IMAGE;
     if (!strcasecmp(e, ".txt") || !strcasecmp(e, ".md") || !strcasecmp(e, ".log"))
         return TEXT;
@@ -594,11 +595,18 @@ static void draw(void)
         printf("\n %s %u\n %s\n X %s: %s\n A %s\n Y %s\n SELECT %s\n B %s", tr(UI_PAGE), page + 1,
                tr(UI_TURN), tr(UI_ENCODING), reader_encoding(), tr(UI_EDIT), tr(UI_MARK),
                tr(UI_GOTO), tr(UI_BACK));
+    if (mode == IMAGE) {
+        printf("\n X 200%%  Y 50%%");
+        if (zoom)
+            printf("\n %u%%", zoom);
+        if (picture_count)
+            printf("\n L/R IPK %u/%u", picture_index + 1, picture_count);
+    }
     if (mode == IMAGE && photo_preview)
         printf("\n\n %s", tr(UI_PREVIEW));
     if (mode == TEXT)
         printf("\n L %s\n R %s", tr(UI_MARK), tr(UI_GOTO));
-    if (mode == TEXT && notice) {
+    if ((mode == TEXT || mode == IMAGE) && notice) {
         printf("\n\n ");
         print_notice();
     }
@@ -1091,7 +1099,7 @@ static unsigned swipe(unsigned keys)
         if (active && (abs(pos.px - x) > 6 || abs(pos.py - y) > 6))
             moved = true;
         if (active && moved && zoom && mode == IMAGE && (last_x != pos.px || last_y != pos.py))
-            picture_draw(true, last_x - pos.px, last_y - pos.py);
+            picture_draw(zoom, last_x - pos.px, last_y - pos.py);
         last_x = pos.px;
         last_y = pos.py;
         return 0;
@@ -1827,8 +1835,32 @@ int main(int argc, char **argv)
                 else if (k & (KEY_L | KEY_R))
                     skip(k & KEY_L ? -1 : 1, true);
             } else if (mode == IMAGE) {
+                if (k & (KEY_L | KEY_R)) {
+                    int delta = (k & KEY_L) ? -1 : 1;
+                    if (picture_count) {
+                        if (picture_move(delta))
+                            zoom = 0;
+                        else if ((delta < 0 && picture_index) ||
+                                 (delta > 0 && picture_index + 1 < picture_count))
+                            notice = tr(UI_BAD_PHOTO);
+                    } else {
+                        for (int i = cursor + delta; i >= 0 && i < count; i += delta)
+                            if (items[i].kind == IMAGE) {
+                                back();
+                                cursor = i;
+                                open_item();
+                                break;
+                            }
+                        draw();
+                        continue;
+                    }
+                }
                 if (k & KEY_A)
-                    zoom = !zoom;
+                    zoom = zoom == 100 ? 0 : 100;
+                if (k & KEY_X)
+                    zoom = 200;
+                if (k & KEY_Y)
+                    zoom = 50;
                 picture_draw(zoom,
                              k & KEY_LEFT    ? -24
                              : k & KEY_RIGHT ? 24

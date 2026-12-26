@@ -1,0 +1,29 @@
+#include "../source/gallery.h"
+#include <assert.h>
+#include <stdlib.h>
+#define STBI_ONLY_PNG
+#define STB_IMAGE_IMPLEMENTATION
+#include "../stb/stb_image.h"
+int main(void)
+{
+    int w, h;
+    FILE *f = fopen("sample.ipk", "rb");
+    assert(f && gallery_count(f) == 2);
+    for (int i = 0; i < 2; i++) {
+        uint8_t *p = gallery_page(f, i, &w, &h);
+        assert(p && w == 2 && h == 1 && p[0] == 248 && p[4] == 248);
+        free(p);
+    }
+    assert(!gallery_page(f, 2, &w, &h));
+    fclose(f);
+    f = fopen("bad.ipk", "rb");
+    assert(f && !gallery_page(f, 0, &w, &h));
+    fclose(f);
+    f = fopen("huge.bmp", "rb");
+    assert(f);
+    uint8_t *p = bmp_preview(f, &w, &h);
+    assert(p && w == 512 && h == 256 && p[0] == 255 && p[(h - 1) * w * 3 + 2] == 255);
+    free(p);
+    fclose(f);
+    puts("PASS IPK direct and indexed color previews, bad offsets and large BMP sampling");
+}
