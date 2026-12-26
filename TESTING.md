@@ -8,6 +8,7 @@ In a BlocksDS 2.1.0 shell, run the following from the repository root.
 make -C port -j4
 make -C port RECORDER=1
 make -C port PROBE=1
+make -C port ALARM=1
 sh port/tests/run.sh
 ```
 
@@ -15,7 +16,15 @@ The host tests need Linux, FFmpeg, Python 3 and C/C++ compilers with AddressSani
 
 ## Local test kit
 
-Run `bash scripts/build_test.sh` in a complete Git checkout with BlocksDS 2.1.0, GCC, Python 3, zip and unzip. The script exports HEAD, runs the host suite, rebuilds all three targets and compares the compiled ARM7 with the SDK core. It keeps link maps and the diagnostic outside the installable ZIP. Uncommitted changes are excluded.
+Run `bash scripts/build_test.sh` in a complete Git checkout with BlocksDS 2.1.0, GCC, Python 3, zip and unzip. The script exports HEAD, runs the host suite, rebuilds all four targets and compares the compiled ARM7 with the SDK core. It keeps link maps and the diagnostic outside the installable ZIP. Uncommitted changes are excluded.
+
+## New compatibility checks
+
+- The host suite compares 16-bit True Audio against FFmpeg PCM at 8, 32, 44.1 and 48 kHz, mono and stereo. It checks ten seek positions per file and rejects a corrupt seek table. In DSi emulation the 32 kHz stereo channel sample played and sought with zero late updates and a 50 ms peak service gap against a 127 ms buffer.
+- In DS emulation a synthetic DPG with embedded Vorbis played, sought forward and backward, and returned to the browser. The longest service interval was 100 ms. Check other encoders separately.
+- DS emulation showed a rotated EXIF thumbnail and an explicit preview label for a 1600 by 1200 JPEG. The reader opened CP932 Japanese text using original local tables and restored a bookmark on page two. The built-in fonts and tables are not distributed in the kit.
+- The calendar crossed December into January and returned to today in all three clock panels. Recent history could be enabled, reopened and cleared. ChildrenMode blocked the options, history and editor controls. The storage probe reported 33 files in two folders on the test image. The alarm could be armed and cancelled. Ringing, sleep and real cards remain unverified.
+- The host suite checks every month of a Gregorian 400-year cycle, eight orientation mappings, all 72 core labels in eight languages, history recovery, playback order and scan cancellation. Image and audio fixtures use generated patterns and signals.
 
 ## Classic controls and long DPG checks
 

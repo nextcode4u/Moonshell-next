@@ -13,6 +13,26 @@ See the [player guide](PLAYER.md) and [test results](TESTING.md).
 
 The 30-minute DPG clock and seek checks pass locally. Continuous playback on a console is still pending.
 
+## 2.10 acceptance checklist
+
+The target is 95% of agreed behaviors. There is no verified 2.10 percentage yet.
+These groups have different scopes. Count individual reference comparisons
+once the full behavior inventory is available. Keep hardware results separate.
+
+| Area | Checked locally | Still open |
+|---|---|---|
+| Browser | Touch scroll, row sizes, optional recent files and filtered browsing | Flick inertia, 1,000 entries and fragmented cards |
+| Theme | List colors, clocks, calendar, setup and media buttons | Dialogs, pressed states, splash and full skin comparison |
+| Playback | Common audio, TTA1 16-bit PCM and play order | WMA, other TTA depths and listening tests |
+| Movies | DPG with MP2 and a synthetic Ogg Vorbis stream | Remaining encodings and real-time sync on hardware |
+| Images | EXIF orientation, embedded JPEG previews and touch zoom | Large image behavior and IPK |
+| Reader | Encoding picker, CP932, touch paging and bookmarks | More real documents, missing glyphs and editor coverage |
+| Languages | 72 core labels in eight languages | Remaining Stable packs, dialogs and native review |
+| Preferences | Key repeat, game audio, MIDI and simplified ChildrenMode | Password, cache, logging and expansion accessories |
+| Utilities | Recorder, alarm controls and read-only file scan | Alarm sound, recorder input, original disk checks and external tools |
+| Launcher | Explicit paths and EXT0 | Automatic handoff, external NDS launching and return behavior |
+| Devices | DS and DSi emulation | Physical DLDI and DSi SD, lid, memory and sustained playback |
+
 ## Next checks
 
 - [ ] Test physical DS flashcart and DSi SD playback, sleep and wake.
@@ -35,7 +55,7 @@ The 30-minute DPG clock and seek checks pass locally. Continuous playback on a c
 - [ ] Review [IPC6](source/ipc6.h), ARM7 timers, audio buffers, touch, lid and wake handling. Check for collisions with libnds services. Verify repeated start, stop and wake cycles without dropped input.
 - [ ] Adapt [legacy FAT calls](source/arm9/source/gba_nds_fat) to mounted filesystems. Start read-only. Exercise DLDI and native DSi SD independently. Test long Unicode paths, fragmented files and missing assets before enabling writes.
 - [x] Restore file browsing, bitmap fonts, classic row graphics, touch controls and isolated settings.
-- [ ] Compare remaining skin coverage, including digital and extended screensavers, calendar, dialogs, pressed states and additional color keys.
+- [ ] Compare remaining skin coverage, including dialogs, pressed states and additional color keys.
 - [ ] Finish remaining music coverage including MIDI and game music. Measure buffering and underruns while browsing. Restore DPG audio/video sync, text and images before tackling feature gaps.
 
 ## 3. Match MoonShell 2.10 Stable
@@ -58,12 +78,12 @@ The [upstream README](https://github.com/ipwndev/fishshell2/blob/9173b12ff2b8295
 Run the [inventory comparison](TESTING.md) after changes. Settings and filenames establish packaging differences only.
 
 - [x] Audit 15 Stable language files and two FishShell files for missing keys and glyphs.
-- [ ] Extend the current 59 core labels in seven languages to the remaining screens and locales.
+- [ ] Extend the current 72 core labels in eight languages to the remaining screens and locales.
 - [x] Test parsing the three M4A, six MikMod and one SPC settings. See [differences](TESTING.md).
 - [ ] Compare the legacy FLAC seeking option with the current decoder. Review children mode and ARM7 logging.
-- [ ] Close remaining format gaps including WMA, TTA and DPG variants with other audio encodings.
+- [ ] Close remaining format gaps including WMA, additional TTA depths and remaining DPG variants.
 - [x] Inventory the companion tools and file handlers in the reference package.
-- [ ] Assess the missing morning alarm, standalone disk check and external launch tools on hardware.
+- [ ] Compare the new timer and file scan with the original companions on hardware. Verify external launch tools.
 - [ ] Exercise existing [cover and filter settings](source/arm9/source/libs/procstate.h), [audio screen code](source/arm9/source/procbody/proc_AudioPlay) and [encoding UI](source/arm9/source/procbody/proc_FileList/proc_FileList_SelEnc_ui.h) before rewriting them.
 
 ## 4. Integration and release checks
