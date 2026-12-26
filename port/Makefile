@@ -16,6 +16,8 @@ NAME := moonshell-recorder
 GAME_SUBTITLE := Voice recorder
 SOURCEDIRS := recorder
 else
+SOURCES_C += $(wildcard codecs/wma/*.c)
+build/$(NAME)/codecs/wma/%.c.o: CFLAGS += -Icodecs/wma -include codecs/wma/platform.h -fwrapv -fno-strict-aliasing
 MAD := ../source/arm9/source/plugin/Sound/libmp3
 VIDEO := ../source/arm9/source/plugin/Video/libmpeg2
 OGG := ../source/arm9/source/plugin/Sound/libogg

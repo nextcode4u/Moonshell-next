@@ -9,7 +9,8 @@
 #include <nds/system_counter.h>
 #include "tracker.h"
 #include "tta.h"
-static bool tta;
+#include "../codecs/wma/stream.h"
+static bool tta, wma;
 #include "aac.h"
 static bool container_audio;
 static bool tracker;
@@ -199,6 +200,12 @@ static unsigned read_pcm(int16_t *dst, unsigned count)
         }
         return count;
     }
+    if (wma) {
+        unsigned got = wma_read(dst, count);
+        if (wma_error())
+            audio_error = "WMA decode failed";
+        return got;
+    }
     if (tta)
         return tta_read(dst, count);
     if (vorbis || flac) {
@@ -260,7 +267,7 @@ static mm_word fill(mm_word count, mm_addr buffer, mm_stream_formats format)
         if (got < count) {
             eof = true;
             if (ferror(file) ||
-                (!container_audio && !tracker && !midi && !game && !mpeg &&
+                (!wma && !container_audio && !tracker && !midi && !game && !mpeg &&
                  position < ((vorbis || flac || tta) ? decoded_frames : wave.bytes / wave.stride)))
                 audio_error = "Audio read failed";
         }
@@ -294,6 +301,9 @@ void audio_close(void)
         game = NULL;
     }
     track = tracks = 0;
+    if (wma)
+        wma_close();
+    wma = false;
     if (tta)
         tta_close();
     tta = false;
@@ -372,6 +382,12 @@ bool audio_open(const char *path)
     } else if (game_extension(ext)) {
         if (!open_game(file, ext))
             goto fail;
+    } else if (ext && !strcasecmp(ext, ".wma")) {
+        if (!wma_open(file, &rate, &decoded_frames)) {
+            audio_error = "Unsupported WMA stream";
+            goto fail;
+        }
+        wma = true;
     } else if (ext && !strcasecmp(ext, ".tta")) {
         if (!tta_open(file, &rate, &decoded_frames)) {
             audio_error = "Requires 16-bit TTA1";
@@ -459,7 +475,7 @@ unsigned audio_length(void)
         return midi_length();
     if (game)
         return game_seconds;
-    if (vorbis || flac || tta)
+    if (vorbis || flac || tta || wma)
         return decoded_frames / rate;
     return mpeg ? (uint64_t)(end - first) * 8 / bitrate : wave.bytes / wave.stride / rate;
 }
@@ -506,6 +522,7 @@ void audio_seek(int seconds)
               : tracker       ? tracker_seek(target)
               : midi          ? midi_seek(target)
               : game          ? !gme_seek(game, target * 1000L)
+              : wma           ? wma_seek(position)
               : tta           ? tta_seek(position)
               : flac          ? drflac_seek_to_pcm_frame(flac, position)
               : vorbis        ? !ov_pcm_seek(&ogg, position)
