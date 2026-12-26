@@ -17,7 +17,7 @@ static Music_Emu *game;
 unsigned track, tracks;
 static unsigned game_seconds;
 bool game_extension(const char *ext) { return ext && gme_identify_extension(ext) != NULL; }
-static bool open_game(FILE *f)
+static bool open_game(FILE *f, const char *ext)
 {
     if (fseek(f, 0, SEEK_END))
         return false;
@@ -31,12 +31,12 @@ static bool open_game(FILE *f)
     bool ok = fread(data, 1, size, f) == (size_t)size;
     bool spc = ok && !memcmp(data, "SNES-SPC700", 11);
     rate = spc ? 32000 : 22050;
-    game_seconds = spc ? plugins.spc_seconds : 180;
+    game_seconds = spc ? plugins.spc_seconds : plugins.game_seconds;
     ok = ok && !gme_open_data(data, size, &game, rate);
     free(data);
     if (!ok || !game || gme_track_count(game) < 1)
         return false;
-    tracks = gme_track_count(game);
+    tracks = plugin_tracks(ext, gme_track_count(game));
     track = 0;
     gme_ignore_silence(game, 1);
     return !gme_start_track(game, 0);
@@ -349,7 +349,7 @@ bool audio_open(const char *path)
         midi = true;
         rate = MIDI_RATE;
     } else if (game_extension(ext)) {
-        if (!open_game(file))
+        if (!open_game(file, ext))
             goto fail;
     } else if (ext && !strcasecmp(ext, ".flac")) {
         flac = drflac_open(flac_read, flac_seek, flac_tell, file, NULL);

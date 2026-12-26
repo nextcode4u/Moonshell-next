@@ -17,7 +17,7 @@ cc -std=c11 -Wall -Wextra -fsanitize=undefined -no-pie tests/clock.c -o "$dir/cl
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/reader.c source/reader.c -o "$dir/reader"
 "$dir/reader"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DROOT="marks"' tests/bookmark.c source/bookmark.c source/reader.c -o "$dir/marks-test"
-cc -std=c11 -fsanitize=address,undefined -no-pie '-DBANK_PATH="bank.sf2"' tests/midi.c source/midi.c -lm -o "$dir/midi-test"
+cc -std=c11 -fsanitize=address,undefined -no-pie '-DBANK_PATH="bank.sf2"' tests/midi.c source/midi.c source/plugins.c -lm -o "$dir/midi-test"
 gme=../source/arm9/source/plugin/Sound/libgme
 c++ -std=c++11 -I"$gme" -I"$gme/format_Gb" -fsanitize=address -no-pie tests/gb.cpp "$gme/format_Gb/Gb_Apu.cpp" "$gme/format_Gb/Gb_Oscs.cpp" "$gme/Blip_Buffer.cpp" -o "$dir/gb"
 "$dir/gb"

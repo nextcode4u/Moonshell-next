@@ -12,13 +12,25 @@ int main(void)
           "Channels=3\nMaxVoiceCount=9999999999999\n[Other]\nFrequency=32000\n",
           f);
     fputs("[SPCPlugin]\nDefaultLengthSec=75\nDefaultLengthSec=999999\n", f);
+    fputs("[KeyRepeat]\nDelayCount=40\nRateCount=10\nRateCount=0\n[MIDPlugin]\nMaxVoiceCount="
+          "4\nGenVolume=85\nGenVolume=500\n[GMEPlugin]\nDefaultLengthSec=90\nNSF_EnabledMultiTrack="
+          "0\nGBS_EnabledMultiTrack=0\nAY_EnabledMultiTrack=0\nKSS_EnabledMultiTrack=0\nHES_"
+          "MaxTrackNumber=32\n",
+          f);
     rewind(f);
     plugins_read(f);
     fclose(f);
     assert(!plugin_extension(".MP4") && plugin_extension(".3GP") && plugin_extension(".m4a"));
+    assert(plugins.repeat_delay == 40 && plugins.repeat_rate == 10);
+    assert(plugins.midi_volume == 85 && plugins.midi_voices == 4 && plugins.game_seconds == 90);
+    assert(plugin_tracks(".NsF", 10) == 1 && plugin_tracks(".gbs", 5) == 1);
+    assert(plugin_tracks(".ay", 2) == 1 && plugin_tracks(".KSS", 3) == 1);
+    assert(plugin_tracks(".hes", 48) == 32 && plugin_tracks(".hes", 3) == 3);
+    assert(plugin_tracks(".vgm", 7) == 7 && !plugin_tracks(".nsf", 0));
     assert(plugins.spc_seconds == 75);
     assert(plugins.background == 0x2abc09 && plugins.frequency == 16000);
     assert(plugins.channels == 1 && plugins.voices == 18 && !plugins.surround);
     assert(!plugins.interpolate && plugins.hq);
-    puts("PASS ten legacy SPC, M4A and MikMod settings, invalid values and section isolation");
+    puts("PASS legacy key repeat, MIDI, GME, SPC, M4A and MikMod settings, invalid values and "
+         "section isolation");
 }

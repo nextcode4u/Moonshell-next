@@ -1065,7 +1065,7 @@ int main(int argc, char **argv)
             chdir("/");
             scan(NULL);
         }
-        keysSetRepeat(18, 4);
+        keysSetRepeat(plugins.repeat_delay, plugins.repeat_rate);
         draw();
         unsigned second = 0, last_remaining = 0;
         unsigned sample_tick = 0;

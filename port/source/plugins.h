@@ -5,7 +5,10 @@
 typedef struct {
     bool mp4, three_gp, interpolate, surround, hq;
     unsigned background, voices, channels, frequency, spc_seconds;
+    unsigned repeat_delay, repeat_rate, game_seconds, hes_tracks, midi_voices, midi_volume;
+    bool nsf_multi, gbs_multi, ay_multi, kss_multi;
 } PluginOptions;
+unsigned plugin_tracks(const char *extension, unsigned count);
 extern PluginOptions plugins;
 void plugins_read(FILE *f);
 void plugins_load(void);

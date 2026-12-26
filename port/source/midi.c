@@ -1,3 +1,4 @@
+#include "plugins.h"
 #include "midi.h"
 #include <sys/stat.h>
 #define TSF_IMPLEMENTATION
@@ -78,11 +79,14 @@ const char *midi_open(const char *path, bool dsi)
         end = m->time * (MIDI_RATE / 1000) + MIDI_RATE;
     }
     bank = tsf_load_filename(BANK_PATH);
-    if (!bank || !tsf_set_max_voices(bank, dsi ? 12 : 6)) {
+    unsigned cap = dsi ? 12 : 6;
+    if (!bank || !tsf_set_max_voices(bank, plugins.midi_voices < cap ? plugins.midi_voices : cap)) {
         midi_close();
         return "Cannot load SoundFont";
     }
     tsf_set_output(bank, TSF_MONO, MIDI_RATE, -6);
+    if (plugins.midi_volume && plugins.midi_volume != 100)
+        tsf_set_volume(bank, plugins.midi_volume * 0.005011872f); // Preserve -6 dB headroom.
     if (!midi_seek(0)) {
         midi_close();
         return "No MIDI preset";
@@ -117,6 +121,6 @@ unsigned midi_read(int16_t *dst, unsigned frames)
         elapsed += n;
     }
     for (unsigned i = frames; i; i--)
-        dst[2 * i - 1] = dst[2 * i - 2] = dst[i - 1];
+        dst[2 * i - 1] = dst[2 * i - 2] = plugins.midi_volume ? dst[i - 1] : 0;
     return frames;
 }

@@ -10,7 +10,30 @@ PluginOptions plugins = {.mp4 = true,
                          .channels = 2,
                          .voices = 32,
                          .spc_seconds = 180,
-                         .frequency = 22050};
+                         .frequency = 22050,
+                         .repeat_delay = 18,
+                         .repeat_rate = 4,
+                         .game_seconds = 180,
+                         .nsf_multi = true,
+                         .gbs_multi = true,
+                         .ay_multi = true,
+                         .kss_multi = true,
+                         .midi_voices = 32,
+                         .midi_volume = 100};
+
+unsigned plugin_tracks(const char *ext, unsigned count)
+{
+    if (!ext || !count)
+        return count;
+    if ((!strcasecmp(ext, ".nsf") && !plugins.nsf_multi) ||
+        (!strcasecmp(ext, ".gbs") && !plugins.gbs_multi) ||
+        (!strcasecmp(ext, ".ay") && !plugins.ay_multi) ||
+        (!strcasecmp(ext, ".kss") && !plugins.kss_multi))
+        return 1;
+    if (!strcasecmp(ext, ".hes") && plugins.hes_tracks && plugins.hes_tracks < count)
+        return plugins.hes_tracks;
+    return count;
+}
 
 bool plugin_extension(const char *ext)
 {
@@ -30,7 +53,7 @@ static char *trim(char *s)
 void plugins_read(FILE *f)
 {
     PluginOptions options = plugins;
-    enum { OTHER, M4A, MODULE, SPC } section = OTHER;
+    enum { OTHER, M4A, MODULE, SPC, GME, MIDI, REPEAT } section = OTHER;
     char line[256];
     while (fgets(line, sizeof(line), f)) {
         if (!strchr(line, '\n') && !feof(f)) {
@@ -44,7 +67,10 @@ void plugins_read(FILE *f)
         line[strcspn(line, ";\r\n")] = 0;
         char *key = trim(line);
         if (*key == '[') {
-            section = !strcasecmp(key, "[SPCPlugin]")      ? SPC
+            section = !strcasecmp(key, "[KeyRepeat]")      ? REPEAT
+                      : !strcasecmp(key, "[GMEPlugin]")    ? GME
+                      : !strcasecmp(key, "[MIDPlugin]")    ? MIDI
+                      : !strcasecmp(key, "[SPCPlugin]")    ? SPC
                       : !strcasecmp(key, "[M4APlugin]")    ? M4A
                       : !strcasecmp(key, "[MikModPlugin]") ? MODULE
                                                            : OTHER;
@@ -66,7 +92,34 @@ void plugins_read(FILE *f)
         if (strspn(v, "0123456789") != strlen(v))
             continue;
         unsigned long value = strtoul(v, NULL, 10);
-        if (section == SPC) {
+        if (section == REPEAT) {
+            if (value >= 1 && value <= 120) {
+                if (!strcasecmp(key, "DelayCount"))
+                    options.repeat_delay = value;
+                if (!strcasecmp(key, "RateCount"))
+                    options.repeat_rate = value;
+            }
+        } else if (section == MIDI) {
+            if (!strcasecmp(key, "MaxVoiceCount") && value >= 1 && value <= 64)
+                options.midi_voices = value;
+            if (!strcasecmp(key, "GenVolume") && value <= 200)
+                options.midi_volume = value;
+        } else if (section == GME) {
+            if (!strcasecmp(key, "DefaultLengthSec") && value <= 86400)
+                options.game_seconds = value;
+            if (!strcasecmp(key, "HES_MaxTrackNumber") && value >= 1 && value <= 256)
+                options.hes_tracks = value;
+            if (value > 1)
+                continue;
+            if (!strcasecmp(key, "NSF_EnabledMultiTrack"))
+                options.nsf_multi = value;
+            if (!strcasecmp(key, "GBS_EnabledMultiTrack"))
+                options.gbs_multi = value;
+            if (!strcasecmp(key, "AY_EnabledMultiTrack"))
+                options.ay_multi = value;
+            if (!strcasecmp(key, "KSS_EnabledMultiTrack"))
+                options.kss_multi = value;
+        } else if (section == SPC) {
             if (!strcasecmp(key, "DefaultLengthSec") && value <= 86400)
                 options.spc_seconds = value;
         } else if (section == M4A) {
