@@ -9,7 +9,7 @@ typedef struct {
     asf_waveformatex_t format;
     WMADecodeContext codec;
     unsigned stamp, packet, start, count, next, stream, left, pos, limit, props, width;
-    unsigned ready, index, frames, used;
+    unsigned ready, index, frames, used, group_end;
     bool error;
     uint8_t block[MAX_CODED_SUPERFRAME_SIZE + 16];
     uint8_t data[];
@@ -27,7 +27,7 @@ static bool reset(unsigned packet)
 {
     memset(&s->codec, 0, sizeof s->codec);
     s->next = packet;
-    s->ready = s->left = s->frames = s->index = s->used = 0;
+    s->group_end = s->ready = s->left = s->frames = s->index = s->used = 0;
     s->error = false;
     if (wma_decode_init(&s->codec, &s->format) < 0)
         return false;
@@ -159,30 +159,49 @@ static bool block(void)
 {
     // A WMA block may span packet boundaries.
     for (unsigned attempt = 0; attempt < 256; attempt++) {
-        if (!s->left) {
-            if (s->next == s->count && !s->used)
-                return false;
-            if (!packet())
+        if (s->group_end) {
+            // ASF replicated-data length one marks a run of complete objects.
+            // Each length prefix is local to this payload, not the packet.
+            unsigned n = field(1);
+            if (s->error || !n || n != s->format.blockalign || n > s->group_end - s->pos)
                 break;
+            memcpy(s->block, s->data + s->pos, n);
+            s->pos += n;
+            if (s->pos == s->group_end)
+                s->group_end = 0;
+            s->used = n;
+        } else {
+            if (!s->left) {
+                if (s->next == s->count && !s->used)
+                    return false;
+                if (!packet())
+                    break;
+            }
+            s->left--;
+            unsigned stream = field(s->props >> 6) & 127;
+            field(s->props >> 4);
+            unsigned offset = field(s->props >> 2), extra = field(s->props);
+            if (s->error || stream != s->stream || extra > s->limit - s->pos)
+                break;
+            s->pos += extra;
+            unsigned n = s->width ? field(s->width) : s->limit - s->pos;
+            if (s->error || !n || n > s->limit - s->pos)
+                break;
+            if (extra == 1) {
+                if (s->used)
+                    break;
+                s->group_end = s->pos + n;
+                continue;
+            }
+            unsigned start = s->pos;
+            s->pos += n;
+            if (offset && !s->used)
+                continue;
+            if (offset != s->used || n > s->format.blockalign - s->used)
+                break;
+            memcpy(s->block + s->used, s->data + start, n);
+            s->used += n;
         }
-        s->left--;
-        unsigned stream = field(s->props >> 6) & 127;
-        field(s->props >> 4);
-        unsigned offset = field(s->props >> 2), extra = field(s->props);
-        if (s->error || stream != s->stream || extra == 1 || extra > s->limit - s->pos)
-            break;
-        s->pos += extra;
-        unsigned n = s->width ? field(s->width) : s->limit - s->pos;
-        if (s->error || !n || n > s->limit - s->pos)
-            break;
-        unsigned start = s->pos;
-        s->pos += n;
-        if (offset && !s->used)
-            continue;
-        if (offset != s->used || n > s->format.blockalign - s->used)
-            break;
-        memcpy(s->block + s->used, s->data + start, n);
-        s->used += n;
         if (s->used == s->format.blockalign) {
             s->used = 0;
             if (!wma_decode_superframe_init(&s->codec, s->block, s->format.blockalign))
