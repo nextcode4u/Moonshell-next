@@ -1,6 +1,7 @@
 #include "../source/dpg_index.h"
 #include <assert.h>
 #include <string.h>
+static bool cancel(void) { return false; }
 int main(void)
 {
     unsigned char data[2080] = {0};
@@ -13,6 +14,12 @@ int main(void)
     assert(f && fwrite(data, 1, sizeof(data), f) == sizeof(data));
     DpgPoint p;
     DpgIndex idx = {.start = 40, .size = 1800};
+    dpg_observe(&idx, data + 40, 1024, 0, 0);
+    dpg_observe(&idx, data + 1064, 776, 1024, 0);
+    assert(idx.slot == 2 && idx.recent[1].frame == 2 && idx.recent[1].offset == 1022);
+    idx.poll = cancel;
+    assert(!dpg_find(f, &idx, 3, &p));
+    idx.poll = NULL;
     assert(dpg_find(f, &idx, 3, &p) && p.frame == 2 && p.offset == 1022);
     assert(dpg_find(f, &idx, 0, &p) && !p.frame && !p.offset);
     assert(!dpg_find(f, &idx, 4, &p));

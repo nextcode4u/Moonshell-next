@@ -255,7 +255,7 @@ static unsigned media_key(void)
             audio_seek(delta);
         else if (!movie_seek(delta)) {
             back();
-            notice = "Video seek failed";
+            notice = (REG_KEYINPUT & KEY_B) ? "Video seek failed" : "Seek cancelled";
         }
         draw();
         return 0;
@@ -828,7 +828,7 @@ int main(int argc, char **argv)
                     audio_volume(k & KEY_UP ? 4 : -4);
                 if ((k & (KEY_LEFT | KEY_RIGHT)) && !movie_seek(k & KEY_LEFT ? -5 : 5)) {
                     back();
-                    notice = "Video seek failed";
+                    notice = (REG_KEYINPUT & KEY_B) ? "Video seek failed" : "Seek cancelled";
                 }
             } else if (mode == MUSIC) {
                 if (k & KEY_A)

@@ -150,6 +150,7 @@ bool movie_update(unsigned milliseconds)
             unsigned n = left > sizeof(buffer) ? sizeof(buffer) : left;
             if (fread(buffer, 1, n, file) != n)
                 return false;
+            dpg_observe(&seek_index, buffer, n, seek_index.size - left, index_frame);
             left -= n;
             mpeg2_buffer(codec, buffer, buffer + n);
             break;
@@ -181,6 +182,12 @@ bool movie_update(unsigned milliseconds)
     return true;
 }
 
+static bool seek_poll(void)
+{
+    // Feed silence instead of repeating a stale audio buffer while searching.
+    return (REG_KEYINPUT & KEY_B) && audio_update();
+}
+
 bool movie_seek(int seconds)
 {
     int target = (int)audio_seconds() + seconds;
@@ -192,6 +199,10 @@ bool movie_seek(int seconds)
     uint32_t frame = (uint64_t)target * fps / 256;
     if (frame >= frames)
         frame = frames - 1;
+    bool resume = !paused;
+    if (resume)
+        audio_pause();
+    seek_index.poll = seek_poll;
     DpgPoint point;
     if (!dpg_find(file, &seek_index, frame, &point) ||
         fseek(file, seek_index.start + point.offset, SEEK_SET))
@@ -205,13 +216,16 @@ bool movie_seek(int seconds)
         return false;
     left = seek_index.size - point.offset;
     index_frame = point.frame;
+    seek_index.observed_offset = ~0u;
     // A keyframe can precede the requested time. Decode the intervening pictures
     // without displaying them or waiting for the audio clock to catch up.
     unsigned ms = (uint64_t)frame * 256000 / fps + 1;
     while (index_frame <= frame) {
-        if (!movie_update(ms))
+        if (!seek_poll() || !movie_update(ms))
             return false;
     }
     audio_seek(target - (int)audio_seconds());
+    if (resume)
+        audio_pause();
     return !audio_error;
 }

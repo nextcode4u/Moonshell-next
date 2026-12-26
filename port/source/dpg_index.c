@@ -26,6 +26,36 @@ static bool indexed(FILE *f, DpgIndex *idx, uint32_t target, DpgPoint *out)
     return true;
 }
 
+static void remember(DpgIndex *idx, DpgPoint point)
+{
+    if (idx->slot && idx->recent[(idx->slot - 1) % 64].offset == point.offset)
+        return;
+    idx->recent[idx->slot++ % 64] = point;
+}
+
+// Track sequence starts while video data is already resident. No extra reads
+// and no on-card index. Preserve the rolling prefix across buffer boundaries.
+void dpg_observe(DpgIndex *idx, const unsigned char *data, unsigned bytes, uint32_t offset,
+                 uint32_t frame)
+{
+    if (idx->entries)
+        return;
+    if (!offset || idx->observed_offset != offset) {
+        idx->observed_frame = frame;
+        idx->rolling_code = ~0u;
+    }
+    unsigned code = idx->rolling_code;
+    for (unsigned i = 0; i < bytes; i++) {
+        code = (code << 8) | data[i];
+        if (code == 0x1b3)
+            remember(idx, (DpgPoint){idx->observed_frame, offset + i - 3});
+        if (code == 0x100)
+            idx->observed_frame++;
+    }
+    idx->rolling_code = code;
+    idx->observed_offset = offset + bytes;
+}
+
 bool dpg_find(FILE *f, DpgIndex *idx, uint32_t target, DpgPoint *out)
 {
     if (idx->entries && indexed(f, idx, target, out))
@@ -37,8 +67,10 @@ bool dpg_find(FILE *f, DpgIndex *idx, uint32_t target, DpgPoint *out)
     if (fseek(f, idx->start + best.offset, SEEK_SET))
         return false;
     uint32_t pos = best.offset, frame = best.frame, code = ~0u;
-    unsigned char data[1024];
+    static unsigned char data[8192];
     while (pos < idx->size && frame <= target) {
+        if (idx->poll && !idx->poll())
+            return false;
         unsigned n = idx->size - pos;
         if (n > sizeof(data))
             n = sizeof(data);
@@ -48,7 +80,7 @@ bool dpg_find(FILE *f, DpgIndex *idx, uint32_t target, DpgPoint *out)
             code = (code << 8) | data[i];
             if (code == 0x1b3) {
                 best = (DpgPoint){frame, pos + i - 3};
-                idx->recent[idx->slot++ % 64] = best;
+                remember(idx, best);
             }
             if (code == 0x100)
                 frame++;
