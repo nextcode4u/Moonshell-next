@@ -30,4 +30,17 @@ LIBS := -lmm9 -lnds9 -lm
 LIBDIRS := $(BLOCKSDS)/libs/maxmod $(BLOCKSDS)/libs/version
 CFLAGS := -marm -O3
 endif
+# Rebuild the matching Maxmod ARM7 on the supported toolchain. Other SDKs
+# use their packaged ARM7 and the portable directory reader.
+SDK_VERSION := $(strip $(shell cat "$(BLOCKSDS)/version.txt" 2>/dev/null))
+ifeq ($(SDK_VERSION),v2.1.0)
+ARM7ELF := build/arm7_maxmod.elf
+endif
 include $(BLOCKSDS)/sys/default_makefiles/rom_arm9/Makefile
+
+$(ROM): $(ARM7ELF)
+ifeq ($(ARM7ELF),build/arm7_maxmod.elf)
+$(ARM7ELF): arm7/source/main.c arm7/Makefile.generic
+	$(MAKE) -C arm7 -f Makefile.generic NAME=maxmod USE_MAXMOD=1 \
+		BUILDDIR=../build/arm7 ELF=../$@ BLOCKSDS="$(BLOCKSDS)"
+endif

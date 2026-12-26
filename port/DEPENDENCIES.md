@@ -1,6 +1,6 @@
 # Player build inputs
 
-The Makefile uses the BlocksDS 2.1.0 ARM9 rules and stock Maxmod ARM7. Keep certificates, NAND, BIOS, game data, legacy executables, commercial skins, music and generated media outside distributable builds. This target uses no original runtime asset bundle.
+The Makefile uses the BlocksDS 2.1.0 ARM9 rules and rebuilds the [stock Maxmod ARM7](https://github.com/blocksds/sdk/tree/v2.1.0/sys/arm7/main_core) from its original source and generic makefile. See [the ARM7 license](arm7/COPYING). Keep certificates, NAND, BIOS, game data, legacy executables, commercial skins, music and generated media outside distributable builds. This target uses no original runtime asset bundle.
 
 | Component | Source | Terms and changes |
 |---|---|---|
