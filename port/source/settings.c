@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <sys/stat.h>
 #include "settings.h"
+#include "labels.h"
 
 Preferences prefs = {.music = 96, .movie = 96, .hide_system = true, .hide_empty = true};
 #ifndef ROOT
@@ -55,6 +56,8 @@ static bool load(const char *path, bool apply)
         unsigned long value = strtoul(s, NULL, 10);
         if (!strcmp(line, "music_volume") && value <= 127)
             tmp.music = value;
+        else if (!strcmp(line, "language") && value < LANGUAGES)
+            tmp.language = value;
         else if (!strcmp(line, "movie_volume") && value <= 127)
             tmp.movie = value;
         else if (!strcmp(line, "autoplay") && value <= 1)
@@ -127,10 +130,10 @@ bool settings_save(void)
                      "; Moonshell-next "
                      "1\nmusic_volume=%u\nmovie_volume=%u\nautoplay=%d\nshow_hidden=%d\nhide_"
                      "system=%d\ndouble_rows=%d\nhide_empty=%d\nhide_readonly=%d\nhide_archive=%"
-                     "d\nhide_covers=%d\nskin=%s\n; end\n",
+                     "d\nhide_covers=%d\nlanguage=%u\nskin=%s\n; end\n",
                      prefs.music, prefs.movie, prefs.autoplay, prefs.show_hidden, prefs.hide_system,
                      prefs.double_rows, prefs.hide_empty, prefs.hide_readonly, prefs.hide_archive,
-                     prefs.hide_covers, prefs.skin);
+                     prefs.hide_covers, prefs.language, prefs.skin);
     if (n < 0 || (size_t)n >= sizeof(text) || strpbrk(prefs.skin, "\r\n"))
         return false;
     FILE *f = fopen(CFG, "rb");

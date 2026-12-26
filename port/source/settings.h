@@ -1,7 +1,7 @@
 #pragma once
 #include <stdbool.h>
 typedef struct {
-    unsigned music, movie;
+    unsigned music, movie, language;
     bool autoplay, show_hidden, hide_system;
     bool double_rows, hide_empty, hide_archive, hide_readonly, hide_covers;
     char skin[1024];

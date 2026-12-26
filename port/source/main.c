@@ -15,6 +15,8 @@
 #include "movie.h"
 #include "skin.h"
 #include "settings.h"
+#include "labels.h"
+static const char *tr(Label key) { return translated(prefs.language, key); }
 #include "sleep_timer.h"
 #include <nds/system_counter.h>
 #include "reader.h"
@@ -210,11 +212,11 @@ static void playback_controls(void)
     unsigned fill = total ? (uint64_t)sec * 240 / total : 0;
     if (fill)
         control_box(8, 36, fill > 240 ? 240 : fill, 19, 0xeb24);
-    const char *names[] = {mode == MUSIC ? "Prev" : "-5 sec",
-                           paused ? "Play" : "Pause",
-                           mode == MUSIC ? "Next" : "+5 sec",
+    const char *names[] = {mode == MUSIC ? tr(UI_PREV) : "-5 sec",
+                           paused ? tr(UI_PLAY) : tr(UI_PAUSE),
+                           mode == MUSIC ? tr(UI_NEXT) : "+5 sec",
                            "Vol -",
-                           "Stop",
+                           tr(UI_STOP),
                            "Vol +"};
     for (int i = 0; i < 6; i++) {
         int x = 8 + 80 * (i % 3), y = 60 + 36 * (i / 3);
@@ -272,11 +274,11 @@ static unsigned media_key(void)
 static void draw(void)
 {
     if (mode == TEXT) {
-        header(&top, "Text reader");
+        header(&top, tr(UI_READER));
         reader_render(wall);
     }
     if (mode == MUSIC || mode == FOLDER) {
-        header(&top, mode == MUSIC ? "Now playing" : "Moonshell-next");
+        header(&top, mode == MUSIC ? tr(UI_NOW) : "Moonshell-next");
         static bool painted;
         if (painted && mode == FOLDER)
             skin_draw(wall, false, -1);
@@ -303,7 +305,7 @@ static void draw(void)
             unsigned sec = audio_seconds(), len = audio_length();
             printf("%s  %02u:%02u / %02u:%02u\n\n %u Hz   Volume %u\n\n %s",
                    paused ? "Paused" : "Playing", sec / 60, sec % 60, len / 60, len % 60, rate,
-                   volume, prefs.autoplay ? "Play folder" : "Single track");
+                   volume, prefs.autoplay ? tr(UI_FOLDER) : tr(UI_TRACK));
         } else {
             consoleSetCursor(&top, 1, 10);
             printf("%s   %d / %d\n\n WAV MP3 MP2 OGG FLAC DPG\n JPG  PNG  GIF  BMP\n TXT  MD   LOG",
@@ -315,18 +317,18 @@ static void draw(void)
         skin_draw(sub, true, row);
         selected_row = mode == FOLDER && rows != 14 ? -3 : row;
     }
-    header(&bottom, mode == FOLDER ? "File browser" : "Controls");
+    header(&bottom, mode == FOLDER ? tr(UI_BROWSER) : tr(UI_CONTROLS));
     if (mode == FOLDER) {
         if (skin_rows(false) && skin_rows(true)) {
             consoleSetCursor(&bottom, 21, 0);
-            printf("[%s]", large ? "Double" : "Single");
+            printf("[%s]", large ? tr(UI_DOUBLE) : tr(UI_SINGLE));
             consoleSetCursor(&bottom, 0, 2);
         }
         char path[1024];
         if (getcwd(path, sizeof(path)))
             label(path + (strlen(path) > 30 ? strlen(path) - 30 : 0), 30);
         if (!count)
-            printf("\n\n No supported files");
+            printf("\n\n %s", tr(UI_NONE));
         for (int i = cursor / rows * rows; i < count && i < cursor / rows * rows + rows; i++) {
             if (rows != 14) {
                 bool light = skin_item(sub, i % rows, items[i].kind, large, i == cursor);
@@ -353,9 +355,9 @@ static void draw(void)
         }
         consoleSetCursor(&bottom, 0, 19);
         consoleSetColor(&bottom, CONSOLE_LIGHT_CYAN);
-        printf(" A Open   B Up   L/R Page\n X Hidden: %s   START Exit\n SELECT Options  Y System: "
-               "%s\n",
-               prefs.show_hidden ? "on" : "off", prefs.hide_system ? "off" : "on");
+        printf(" %s\n X %s: %s  START %s\n SELECT %s  Y %s:%s\n", tr(UI_OPEN), tr(UI_HID),
+               tr(prefs.show_hidden ? UI_ON : UI_OFF), tr(UI_EXIT), tr(UI_OPTIONS), tr(UI_SYS),
+               tr(prefs.hide_system ? UI_OFF : UI_ON));
         if (notice)
             printf(" %.30s", notice);
     } else if (mode == MUSIC || mode == VIDEO)
@@ -556,8 +558,8 @@ static void options(void)
 {
     static Preferences draft;
     draft = prefs;
-    const char *names[] = {"Play folder",      "Show cover art", "Show hidden", "Show system",
-                           "Show empty files", "Show read-only", "Show archive"};
+    const Label names[] = {UI_LANGUAGE, UI_FOLDER, UI_ART,      UI_HIDDEN,
+                           UI_SYSTEM,   UI_EMPTY,  UI_READONLY, UI_ARCHIVE};
     bool *values[] = {&draft.autoplay,    &draft.hide_covers, &draft.show_hidden,
                       &draft.hide_system, &draft.hide_empty,  &draft.hide_readonly,
                       &draft.hide_archive};
@@ -569,16 +571,19 @@ static void options(void)
     selected_row = -2;
     for (;;) {
         if (redraw) {
-            header(&bottom, "Options");
+            header(&bottom, translated(draft.language, UI_OPTIONS));
             for (int i = 0; i < total; i++) {
                 consoleSetCursor(&bottom, 1, 3 + 2 * i);
                 consoleSetColor(&bottom, current == i ? CONSOLE_YELLOW : CONSOLE_WHITE);
-                printf("%c %-19s %s", i == current ? '>' : ' ', names[i],
-                       *values[i] != inverted[i] ? "On" : "Off");
+                Label value =
+                    (i == 0) ? UI_NAME : (*values[i - 1] != inverted[i - 1] ? UI_ON : UI_OFF);
+                printf("%c %-*s %s", i == current ? '>' : ' ', i == 0 ? 15 : 19,
+                       translated(draft.language, names[i]), translated(draft.language, value));
             }
             consoleSetColor(&bottom, CONSOLE_LIGHT_CYAN);
-            consoleSetCursor(&bottom, 1, 18);
-            printf("A Change   B Cancel\n SELECT Save settings");
+            consoleSetCursor(&bottom, 1, 19);
+            printf("%s\n SELECT %s", translated(draft.language, UI_CHANGE),
+                   translated(draft.language, UI_SAVE));
             if (failed)
                 printf("\n Save failed. SELECT retries.");
             redraw = false;
@@ -594,7 +599,7 @@ static void options(void)
         if (k & KEY_TOUCH) {
             touchPosition p;
             touchRead(&p);
-            if (p.py >= 148 && p.py < 170)
+            if (p.py >= 156 && p.py < 177)
                 k = KEY_SELECT;
             else if (p.py >= 20 && p.py < 20 + 16 * total) {
                 current = (p.py - 20) / 16;
@@ -609,7 +614,7 @@ static void options(void)
                 failed = true;
                 continue;
             }
-            notice = "Settings saved";
+            notice = tr(UI_SAVED);
             if (saved.show_hidden != prefs.show_hidden || saved.hide_system != prefs.hide_system ||
                 saved.hide_empty != prefs.hide_empty || saved.hide_archive != prefs.hide_archive ||
                 saved.hide_readonly != prefs.hide_readonly)
@@ -620,8 +625,13 @@ static void options(void)
             current = (current + total - 1) % total;
         if (k & KEY_DOWN)
             current = (current + 1) % total;
-        if (k & (KEY_A | KEY_LEFT | KEY_RIGHT))
-            *values[current] = !*values[current];
+        if (k & (KEY_A | KEY_LEFT | KEY_RIGHT)) {
+            if (current == 0)
+                draft.language =
+                    (draft.language + ((k & KEY_LEFT) ? LANGUAGES - 1 : 1)) % LANGUAGES;
+            else
+                *values[current - 1] = !*values[current - 1];
+        }
     }
 }
 
