@@ -4,6 +4,8 @@ cd "$(dirname "$0")/.."
 base=$PWD
 dir=$(mktemp -d)
 trap 'rm -r "$dir"' EXIT
+cc -std=c11 -Wall -Wextra -fsanitize=undefined tests/schedule.c -o "$dir/schedule"
+TZ=UTC "$dir/schedule"
 sh tests/tta.sh "$dir"
 sh tests/tracker.sh
 sh tests/aac.sh

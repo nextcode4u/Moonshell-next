@@ -31,13 +31,14 @@ unzip -q "$kit/player-source.zip" -d "$tmp/src"
     make -C port -j"${JOBS:-4}"
     make -C port RECORDER=1
     make -C port PROBE=1
+    make -C port ALARM=1
     arm-none-eabi-size port/build/*.elf | tee "$tmp/maps/memory.txt"
     cp port/build/*.map port/build/arm7/maxmod.map "$tmp/maps/"
     find port/build -name "*.su" -exec cat {} + | LC_ALL=C sort -k2,2nr > "$tmp/maps/stack-frames.tsv"
     arm-none-eabi-objcopy -O binary port/build/arm7_maxmod.elf "$tmp/source.bin"
     arm-none-eabi-objcopy -O binary "$sdk/sys/arm7/main_core/arm7_maxmod.elf" "$tmp/sdk.bin"
     cmp "$tmp/source.bin" "$tmp/sdk.bin"
-    cp port/moonshell-{next,recorder}.nds "$kit/apps/Moonshell-next/"
+    cp port/moonshell-{next,recorder,alarm}.nds "$kit/apps/Moonshell-next/"
     cp port/moonshell-probe.nds "$tmp/maps/"
     cp PLAYER.md TESTING.md ROADMAP.md HARDWARE.md "$kit/"
     cp source/license.txt "$kit/licenses/GPL-3.txt"

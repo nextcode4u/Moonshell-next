@@ -3,7 +3,11 @@ NAME := moonshell-next
 GAME_TITLE := Moonshell-next
 GAME_SUBTITLE := Media player
 GAME_AUTHOR := nextcode4u
-ifeq ($(PROBE),1)
+ifeq ($(ALARM),1)
+NAME := moonshell-alarm
+GAME_SUBTITLE := Morning timer
+SOURCEDIRS := alarm
+else ifeq ($(PROBE),1)
 NAME := moonshell-probe
 GAME_SUBTITLE := Storage probe
 SOURCEDIRS := probe
