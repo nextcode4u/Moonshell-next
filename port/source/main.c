@@ -225,16 +225,16 @@ static void playback_controls(void)
         printf("%s", names[i]);
     }
     consoleSetCursor(&bottom, 1, 17);
-    printf("A Play / Pause   B Stop\n Left / Right     Seek 5s\n Up / Down        Volume");
+    printf("%s\n %s\n %s", tr(UI_TRANSPORT), tr(UI_SEEK), tr(UI_LEVEL));
     if (mode == MUSIC)
-        printf("\n L / R            Prev / Next\n X Play folder    %s",
-               prefs.autoplay ? "On" : "Off");
+        printf("\n L / R  %s / %s\n X %s  %s", tr(UI_PREV), tr(UI_NEXT), tr(UI_FOLDER),
+               tr(prefs.autoplay ? UI_ON : UI_OFF));
     consoleSetCursor(&bottom, 1, 22);
     if (stop_timer.choice) {
         unsigned left = remaining_seconds();
-        printf("SELECT Stop in   %02u:%02u", left / 60, left % 60);
+        printf("SELECT %-12s %02u:%02u", tr(UI_TIMER), left / 60, left % 60);
     } else
-        printf("SELECT Timer     Off");
+        printf("SELECT %-12s %s", tr(UI_TIMER), tr(UI_OFF));
 }
 
 // Touch coordinates share the same card and progress bounds as the renderer.
@@ -303,8 +303,8 @@ static void draw(void)
             }
             consoleSetCursor(&top, 1, 9);
             unsigned sec = audio_seconds(), len = audio_length();
-            printf("%s  %02u:%02u / %02u:%02u\n\n %u Hz   Volume %u\n\n %s",
-                   paused ? "Paused" : "Playing", sec / 60, sec % 60, len / 60, len % 60, rate,
+            printf("%s  %02u:%02u / %02u:%02u\n\n %u Hz   Vol %u\n\n %s",
+                   tr(paused ? UI_PAUSED : UI_ONE), sec / 60, sec % 60, len / 60, len % 60, rate,
                    volume, prefs.autoplay ? tr(UI_FOLDER) : tr(UI_TRACK));
         } else {
             consoleSetCursor(&top, 1, 10);
@@ -340,8 +340,7 @@ static void draw(void)
                     label(items[i].name, large ? 26 : 28);
                 if (large) {
                     consoleSetCursor(&bottom, 5, 6 + (i % rows) * 4);
-                    printf("%s", (const char *[]){"Folder", "Audio", "Image", "Text", "Video",
-                                                  "Skin"}[items[i].kind]);
+                    printf("%s", tr(UI_FILE_FOLDER + items[i].kind));
                 }
                 continue;
             }
@@ -363,12 +362,11 @@ static void draw(void)
     } else if (mode == MUSIC || mode == VIDEO)
         playback_controls();
     else if (mode == IMAGE)
-        printf("\n A Fit / original size\n D-pad Pan\n B Back");
+        printf("\n A %s\n D-pad %s\n B %s", tr(UI_ZOOM), tr(UI_PAN), tr(UI_BACK));
     else
-        printf("\n Page %u\n Left / Right Turn page\n X Encoding: %s\n A Edit a copy\n Y Save "
-               "bookmark\n SELECT "
-               "Load bookmark\n B Back",
-               page + 1, reader_encoding());
+        printf("\n %s %u\n %s\n X %s: %s\n A %s\n Y %s\n SELECT %s\n B %s", tr(UI_PAGE), page + 1,
+               tr(UI_TURN), tr(UI_ENCODING), reader_encoding(), tr(UI_EDIT), tr(UI_MARK),
+               tr(UI_GOTO), tr(UI_BACK));
     if (mode == TEXT && notice)
         printf("\n\n %.30s", notice);
 }
@@ -765,7 +763,7 @@ int main(int argc, char **argv)
                 unsigned left = remaining_seconds();
                 if (!left) {
                     back();
-                    notice = "Playback timer finished";
+                    notice = tr(UI_TIMER_END);
                     draw();
                     continue;
                 }
@@ -773,7 +771,7 @@ int main(int argc, char **argv)
                     last_remaining = left;
                     consoleSelect(&bottom);
                     consoleSetCursor(&bottom, 1, 22);
-                    printf("SELECT Stop in   %02u:%02u", left / 60, left % 60);
+                    printf("SELECT %-12s %02u:%02u", tr(UI_TIMER), left / 60, left % 60);
                 }
             }
             if (mode == VIDEO) {
