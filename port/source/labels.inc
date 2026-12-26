@@ -54,3 +54,6 @@ LABEL(UI_FILE_IMAGE,16,"Image","Imagen","Image","Bild","Immagine","Imagem","Afbe
 LABEL(UI_FILE_TEXT,16,"Text","Texto","Texte","Text","Testo","Texto","Tekst")
 LABEL(UI_FILE_VIDEO,16,"Video","Video","Video","Video","Video","Video","Video")
 LABEL(UI_FILE_SKIN,16,"Skin","Tema","Theme","Design","Tema","Tema","Thema")
+LABEL(UI_QUEUE,29,"Y Browse tracks","Y Ver pistas","Y Voir les pistes","Y Titelliste","Y Elenco brani","Y Ver faixas","Y Nummers")
+LABEL(UI_SONGS,24,"Folder tracks","Pistas de carpeta","Pistes du dossier","Titel im Ordner","Brani cartella","Faixas da pasta","Nummers in map")
+LABEL(UI_CHOOSE,29,"A Play   B Back  * Playing","A Tocar  B Volver  * Actual","A Lire  B Retour  * En cours","A Start  B Zurueck  * Aktiv","A Avvia  B Indietro  * Attivo","A Tocar  B Voltar  * Atual","A Start  B Terug  * Actief")

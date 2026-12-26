@@ -32,6 +32,10 @@ typedef struct {
 } Entry;
 static Entry *items;
 static int count, cursor, capacity;
+// A queue stores indices into the current listing. It never duplicates paths.
+static uint16_t *queue;
+static int queue_count, queue_cursor;
+static bool queue_dirty;
 static PrintConsole top, bottom;
 static u16 *sub, *wall;
 static bool cover, rescan;
@@ -213,6 +217,10 @@ static void playback_controls(void)
     unsigned fill = total ? (uint64_t)sec * 240 / total : 0;
     if (fill)
         control_box(8, 36, fill > 240 ? 240 : fill, 19, 0xeb24);
+    if (mode == MUSIC) {
+        consoleSetCursor(&bottom, 1, 0);
+        printf("%s", tr(UI_QUEUE));
+    }
     const char *names[] = {mode == MUSIC ? tr(UI_PREV) : "-5 sec",
                            paused ? tr(UI_PLAY) : tr(UI_PAUSE),
                            mode == MUSIC ? tr(UI_NEXT) : "+5 sec",
@@ -245,6 +253,8 @@ static unsigned media_key(void)
     touchRead(&p);
     if (p.px < 8 || p.px >= 248)
         return 0;
+    if (mode == MUSIC && p.py < 20)
+        return KEY_Y;
     if (p.py >= 170)
         return KEY_SELECT;
     if (p.py >= 36 && p.py < 55) {
@@ -344,49 +354,67 @@ static void draw(void)
             }
         }
     }
-    int row = (rows == PLAIN_ROWS && mode == FOLDER && count) ? 4 + cursor % rows : -1;
-    if (row != selected_row || mode == FOLDER) {
+    if (queue && !queue_dirty)
+        return;
+    queue_dirty = false;
+    bool listing = mode == FOLDER || queue;
+    int selection = queue ? queue_cursor : cursor;
+    int length = queue ? queue_count : count;
+    int row = (rows == PLAIN_ROWS && listing && length) ? 4 + selection % rows : -1;
+    if (row != selected_row || listing) {
         skin_draw(sub, true, row);
-        selected_row = mode == FOLDER && rows != PLAIN_ROWS ? -3 : row;
+        selected_row = listing && rows != PLAIN_ROWS ? -3 : row;
     }
-    header(&bottom, mode == FOLDER ? tr(UI_BROWSER) : tr(UI_CONTROLS));
-    if (mode == FOLDER) {
-        if (skin_rows(false) && skin_rows(true)) {
+    header(&bottom, queue ? tr(UI_SONGS) : listing ? tr(UI_BROWSER) : tr(UI_CONTROLS));
+    if (listing) {
+        if (!queue && skin_rows(false) && skin_rows(true)) {
             consoleSetCursor(&bottom, 21, 0);
             printf("[%s]", large ? tr(UI_DOUBLE) : tr(UI_SINGLE));
             consoleSetCursor(&bottom, 0, 2);
         }
         char path[1024];
-        if (getcwd(path, sizeof(path)))
+        if (queue) {
+            consoleSetCursor(&bottom, 1, 2);
+            printf("%s", tr(UI_CHOOSE));
+        } else if (getcwd(path, sizeof(path)))
             label(path + (strlen(path) > 30 ? strlen(path) - 30 : 0), 30);
-        if (!count)
+        if (!length)
             printf("\n\n %s", tr(UI_NONE));
-        for (int i = cursor / rows * rows; i < count && i < cursor / rows * rows + rows; i++) {
+        for (int i = selection / rows * rows; i < length && i < selection / rows * rows + rows;
+             i++) {
+            int item = queue ? queue[i] : i;
             if (rows != PLAIN_ROWS) {
-                bool light = skin_item(sub, i % rows, items[i].kind, large, i == cursor);
+                bool light = skin_item(sub, i % rows, items[item].kind, large, i == selection);
                 consoleSetColor(&bottom, light ? CONSOLE_BLACK : CONSOLE_WHITE);
                 consoleSetCursor(&bottom, large ? 5 : 3,
                                  4 + (i % rows) * (large ? 4 : 2) + (large ? 1 : 0));
                 if (!label_bitmap(sub, large ? 40 : 24, 32 + (i % rows) * (large ? 32 : 16) + 2, 12,
-                                  1, light ? 0x8000 : 0xffff, items[i].name))
-                    label(items[i].name, large ? 26 : 28);
+                                  1, light ? 0x8000 : 0xffff, items[item].name))
+                    label(items[item].name, large ? 26 : 28);
+                if (queue && item == cursor) {
+                    consoleSetCursor(&bottom, 30, 4 + (i % rows) * (large ? 4 : 2));
+                    printf("*");
+                }
                 if (large) {
                     consoleSetCursor(&bottom, 5, 6 + (i % rows) * 4);
-                    printf("%s", tr(UI_FILE_FOLDER + items[i].kind));
-                    if (items[i].kind != FOLDER) {
+                    printf("%s", tr(UI_FILE_FOLDER + items[item].kind));
+                    if (items[item].kind != FOLDER) {
                         consoleSetCursor(&bottom, 19, 6 + (i % rows) * 4);
-                        file_size(items[i].bytes);
+                        file_size(items[item].bytes);
                     }
                 }
                 continue;
             }
             consoleSetCursor(&bottom, 0, 4 + i % rows);
-            consoleSetColor(&bottom, i == cursor ? CONSOLE_YELLOW : CONSOLE_WHITE);
-            printf("%c %s ", i == cursor ? '>' : ' ',
-                   (const char *[]){"DIR", "MUS", "IMG", "TXT", "DPG", "SKN"}[items[i].kind]);
-            if (!label_bitmap(sub, 48, 32 + (i % rows) * 8, 8, 1, i == cursor ? 0x83ff : 0xffff,
-                              items[i].name))
-                label(items[i].name, 24);
+            consoleSetColor(&bottom, i == selection ? CONSOLE_YELLOW : CONSOLE_WHITE);
+            printf("%c %s ",
+                   queue && item == cursor ? '*'
+                   : i == selection        ? '>'
+                                           : ' ',
+                   (const char *[]){"DIR", "MUS", "IMG", "TXT", "DPG", "SKN"}[items[item].kind]);
+            if (!label_bitmap(sub, 48, 32 + (i % rows) * 8, 8, 1, i == selection ? 0x83ff : 0xffff,
+                              items[item].name))
+                label(items[item].name, 24);
         }
     } else if (mode == MUSIC || mode == VIDEO)
         playback_controls();
@@ -400,8 +428,41 @@ static void draw(void)
         printf("\n\n %.30s", notice);
 }
 
+static void close_queue(void)
+{
+    free(queue);
+    queue = NULL;
+    queue_count = queue_cursor = 0;
+    selected_row = -2;
+}
+
+static void browse_music(void)
+{
+    int songs = 0;
+    for (int i = 0; i < count; i++)
+        if (items[i].kind == MUSIC)
+            songs++;
+    if (!songs)
+        return;
+    queue = malloc(songs * sizeof(*queue));
+    if (!queue) {
+        notice = "List too large";
+        return;
+    }
+    queue_count = 0;
+    for (int i = 0; i < count; i++)
+        if (items[i].kind == MUSIC) {
+            if (i == cursor)
+                queue_cursor = queue_count;
+            queue[queue_count++] = i;
+        }
+    queue_dirty = true;
+}
+
 static void back(void)
 {
+    if (queue)
+        close_queue();
     if (mode == MUSIC) {
         prefs.music = volume;
         skin_draw(wall, false, -1);
@@ -499,6 +560,53 @@ static void open_item(void)
     mode = item.kind;
     zoom = false;
     page = 0;
+}
+
+static void queue_input(unsigned k)
+{
+    if (k & (KEY_B | KEY_Y)) {
+        close_queue();
+        return;
+    }
+    if (k & KEY_TOUCH) {
+        touchPosition touch;
+        touchRead(&touch);
+        if (touch.py < LIST_TOP) {
+            close_queue();
+            return;
+        }
+        int row = (touch.py - LIST_TOP) / (rows == PLAIN_ROWS ? 8 : large ? 32 : 16);
+        int index = queue_cursor / rows * rows + row;
+        if (row >= rows || index >= queue_count)
+            return;
+        if (index == queue_cursor)
+            k = KEY_A;
+        else
+            queue_cursor = index;
+    }
+    if (k & KEY_A) {
+        int index = queue[queue_cursor];
+        close_queue();
+        if (index != cursor) {
+            back();
+            cursor = index;
+            open_item();
+        }
+        return;
+    }
+    if (k & KEY_DOWN)
+        queue_cursor++;
+    if (k & KEY_UP)
+        queue_cursor--;
+    if (k & (KEY_L | KEY_LEFT))
+        queue_cursor -= rows;
+    if (k & (KEY_R | KEY_RIGHT))
+        queue_cursor += rows;
+    if (queue_cursor < 0)
+        queue_cursor = 0;
+    if (queue_cursor >= queue_count)
+        queue_cursor = queue_count - 1;
+    queue_dirty = true;
 }
 
 static void skip(int step, bool manual)
@@ -796,7 +904,7 @@ int main(int argc, char **argv)
                     draw();
                     continue;
                 }
-                if (left != last_remaining) {
+                if (!queue && left != last_remaining) {
                     last_remaining = left;
                     consoleSelect(&bottom);
                     consoleSetCursor(&bottom, 1, 22);
@@ -832,6 +940,13 @@ int main(int argc, char **argv)
                 second = audio_seconds();
                 draw();
             }
+            if (queue) {
+                if (k) {
+                    queue_input(k);
+                    draw();
+                }
+                continue;
+            }
             if (mode == MUSIC || mode == VIDEO) {
                 if (k & KEY_TOUCH)
                     k = media_key();
@@ -858,6 +973,11 @@ int main(int argc, char **argv)
                     notice = (REG_KEYINPUT & KEY_B) ? "Video seek failed" : "Seek cancelled";
                 }
             } else if (mode == MUSIC) {
+                if (k & KEY_Y) {
+                    browse_music();
+                    draw();
+                    continue;
+                }
                 if (k & KEY_A)
                     audio_pause();
                 if (k & KEY_X)
