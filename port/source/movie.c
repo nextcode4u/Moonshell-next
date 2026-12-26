@@ -45,6 +45,7 @@ static int movie_free(void *p)
 static FILE *file;
 static mpeg2dec_t *codec;
 static unsigned left, fps, frames, index_frame;
+static bool flushed;
 static unsigned char buffer[8192];
 static u16 *screen;
 
@@ -114,6 +115,7 @@ bool movie_open(const char *path)
     }
     frames = h[1];
     fps = h[2];
+    flushed = false;
     left = h[8];
     index_frame = 0;
     mpeg2_malloc_hooks(movie_alloc, movie_free);
@@ -145,8 +147,14 @@ static bool advance(unsigned target, bool seeking)
         switch (mpeg2_parse(codec)) {
         case STATE_BUFFER: {
             if (!left) {
-                index_frame = frames;
-                return true;
+                // Raw MPEG-1 may end in the final slice. Supply the delimiter
+                // once so libmpeg2 releases that slice and its delayed picture.
+                if (flushed)
+                    return false;
+                static uint8_t sequence_end[] = {0, 0, 1, 0xb7};
+                mpeg2_buffer(codec, sequence_end, sequence_end + sizeof sequence_end);
+                flushed = true;
+                break;
             }
             unsigned n = left > sizeof(buffer) ? sizeof(buffer) : left;
             if (fread(buffer, 1, n, file) != n)
@@ -234,6 +242,7 @@ bool movie_seek(int seconds)
     codec = mpeg2_init();
     if (!codec)
         return false;
+    flushed = false;
     left = seek_index.size - point.offset;
     index_frame = point.frame;
     seek_index.observed_offset = ~0u;
