@@ -26,6 +26,8 @@ cc -std=c11 -Wall -Wextra -fsanitize=undefined -no-pie tests/sleep_timer.c -o "$
 "$dir/timer"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/labels.c source/labels.c -o "$dir/labels"
 "$dir/labels"
+cc -std=c11 -Wall -Wextra -fsanitize=undefined -no-pie tests/performance.c -o "$dir/timing"
+"$dir/timing"
 cd "$dir"
 python3 "$base/tests/silent.py"
 "$dir/midi-test"

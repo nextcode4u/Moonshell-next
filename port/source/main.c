@@ -10,6 +10,7 @@
 #include <errno.h>
 #include <sys/stat.h>
 #include "audio.h"
+#include "performance.h"
 #include "tracker.h"
 #include "aac.h"
 #include "plugins.h"
@@ -726,6 +727,7 @@ static void options(void)
             consoleSetCursor(&bottom, 1, 19);
             printf("%s\n SELECT %s", translated(draft.language, UI_CHANGE),
                    translated(draft.language, UI_SAVE));
+            printf("\n START Playback checks");
             if (failed)
                 printf("\n Save failed. SELECT retries.");
             redraw = false;
@@ -736,12 +738,20 @@ static void options(void)
         if (!k)
             continue;
         redraw = true;
+        if (k & KEY_START) {
+            performance_view();
+            continue;
+        }
         if (k & KEY_B)
             return;
         if (k & KEY_TOUCH) {
             touchPosition p;
             touchRead(&p);
-            if (p.py >= 156 && p.py < 177)
+            if (p.py >= 168) {
+                performance_view();
+                continue;
+            }
+            if (p.py >= 156 && p.py < 168)
                 k = KEY_SELECT;
             else if (p.py >= 20 && p.py < 20 + 16 * total) {
                 current = (p.py - 20) / 16;
@@ -898,9 +908,12 @@ int main(int argc, char **argv)
         keysSetRepeat(18, 4);
         draw();
         unsigned second = 0, last_remaining = 0;
+        unsigned sample_tick = 0;
         for (;;) {
             swiWaitForVBlank();
             scanKeys();
+            if (++sample_tick % 30 == 0)
+                heap_sample();
             // Seeking can involve many SD reads. A held direction must not queue
             // another seek when the previous one completes. Keep volume repeat.
             unsigned repeat = KEY_UP | KEY_DOWN;

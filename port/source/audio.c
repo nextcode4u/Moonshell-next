@@ -3,6 +3,8 @@
 #include <string.h>
 #include <strings.h>
 #include "audio.h"
+#include "performance.h"
+#include <nds/system_counter.h>
 #include "tracker.h"
 #include "aac.h"
 static bool container_audio;
@@ -293,6 +295,8 @@ static void start(void)
                          .format = MM_STREAM_16BIT_STEREO,
                          .timer = MM_TIMER0,
                          .manual = true};
+    timing = (StreamStats){.budget = (uint64_t)stream.buffer_length * (BUS_CLOCK / 64) /
+                                     stream.sampling_rate};
     mmStreamOpen(&stream);
     mmStreamVolume(volume);
     running = true;
@@ -441,6 +445,7 @@ void audio_seek(int seconds)
         target = 0;
     eof = false;
     drained = 0;
+    timing.armed = false;
     position = (unsigned)target * rate;
     if (movie)
         remaining = end - first - (uint64_t)target * bitrate / 8;
@@ -471,6 +476,7 @@ bool audio_update(void)
 {
     if (!running)
         return false;
+    sample_stream(&timing, systemCounterGetTicks(), paused || eof);
     mmStreamUpdate();
     return drained < stream.buffer_length;
 }
