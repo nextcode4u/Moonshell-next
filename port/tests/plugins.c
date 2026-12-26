@@ -17,10 +17,12 @@ int main(void)
           "0\nGBS_EnabledMultiTrack=0\nAY_EnabledMultiTrack=0\nKSS_EnabledMultiTrack=0\nHES_"
           "MaxTrackNumber=32\n",
           f);
+    fputs("[System]\nChildrenMode=1\nChildrenMode=2\n[Other]\nChildrenMode=0\n", f);
     rewind(f);
     plugins_read(f);
     fclose(f);
     assert(!plugin_extension(".MP4") && plugin_extension(".3GP") && plugin_extension(".m4a"));
+    assert(plugins.children);
     assert(plugins.repeat_delay == 40 && plugins.repeat_rate == 10);
     assert(plugins.midi_volume == 85 && plugins.midi_voices == 4 && plugins.game_seconds == 90);
     assert(plugin_tracks(".NsF", 10) == 1 && plugin_tracks(".gbs", 5) == 1);

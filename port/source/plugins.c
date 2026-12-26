@@ -53,7 +53,7 @@ static char *trim(char *s)
 void plugins_read(FILE *f)
 {
     PluginOptions options = plugins;
-    enum { OTHER, M4A, MODULE, SPC, GME, MIDI, REPEAT } section = OTHER;
+    enum { OTHER, M4A, MODULE, SPC, GME, MIDI, REPEAT, SYSTEM } section = OTHER;
     char line[256];
     while (fgets(line, sizeof(line), f)) {
         if (!strchr(line, '\n') && !feof(f)) {
@@ -67,7 +67,8 @@ void plugins_read(FILE *f)
         line[strcspn(line, ";\r\n")] = 0;
         char *key = trim(line);
         if (*key == '[') {
-            section = !strcasecmp(key, "[KeyRepeat]")      ? REPEAT
+            section = !strcasecmp(key, "[System]")         ? SYSTEM
+                      : !strcasecmp(key, "[KeyRepeat]")    ? REPEAT
                       : !strcasecmp(key, "[GMEPlugin]")    ? GME
                       : !strcasecmp(key, "[MIDPlugin]")    ? MIDI
                       : !strcasecmp(key, "[SPCPlugin]")    ? SPC
@@ -92,7 +93,10 @@ void plugins_read(FILE *f)
         if (strspn(v, "0123456789") != strlen(v))
             continue;
         unsigned long value = strtoul(v, NULL, 10);
-        if (section == REPEAT) {
+        if (section == SYSTEM) {
+            if (!strcasecmp(key, "ChildrenMode") && value <= 1)
+                options.children = value;
+        } else if (section == REPEAT) {
             if (value >= 1 && value <= 120) {
                 if (!strcasecmp(key, "DelayCount"))
                     options.repeat_delay = value;

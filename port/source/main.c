@@ -138,7 +138,7 @@ static void scan_folder(const char *select, bool explicit_target)
             (*name == '.' || (root && !strcasecmp(name, "moonshell-next"))))
             continue;
         enum Kind k = info.folder ? FOLDER : kind(name);
-        if (k == OTHER)
+        if (k == OTHER || (plugins.children && k == SKIN))
             continue;
         if (!direct && ((!prefs.show_hidden && info.hidden) || (prefs.hide_system && info.system) ||
                         (!info.folder && ((prefs.hide_readonly && info.readonly) ||
@@ -400,9 +400,12 @@ static void draw(void)
                    (count + rows - 1) / rows);
             consoleSetCursor(&top, 1, 16);
             consoleSetColor(&top, CONSOLE_LIGHT_CYAN);
-            printf("%s\n X %s: %s  START %s\n SELECT %s  Y %s:%s\n", tr(UI_OPEN), tr(UI_HID),
-                   tr(prefs.show_hidden ? UI_ON : UI_OFF), tr(UI_EXIT), tr(UI_OPTIONS), tr(UI_SYS),
-                   tr(prefs.hide_system ? UI_OFF : UI_ON));
+            if (plugins.children)
+                printf("%s\n START %s", tr(UI_OPEN), tr(UI_EXIT));
+            else
+                printf("%s\n X %s: %s  START %s\n SELECT %s  Y %s:%s\n", tr(UI_OPEN), tr(UI_HID),
+                       tr(prefs.show_hidden ? UI_ON : UI_OFF), tr(UI_EXIT), tr(UI_OPTIONS),
+                       tr(UI_SYS), tr(prefs.hide_system ? UI_OFF : UI_ON));
             if (notice) {
                 consoleSetCursor(&top, 1, 21);
                 consoleSetColor(&top, CONSOLE_YELLOW);
@@ -425,12 +428,13 @@ static void draw(void)
     if (listing) {
         if (!queue) {
             consoleSetCursor(&bottom, 0, 0);
-            printf("[%-10s]  ", tr(UI_RECENT));
+            if (!plugins.children)
+                printf("[%-10s]  ", tr(UI_RECENT));
             consoleSetCursor(&bottom, 14, 0);
             printf("[%s]", tr(UI_CLOCK));
             consoleSetCursor(&bottom, 0, 2);
         }
-        if (!queue && skin_rows(false) && skin_rows(true)) {
+        if (!queue && !plugins.children && skin_rows(false) && skin_rows(true)) {
             consoleSetCursor(&bottom, 21, 0);
             printf("[%s]", large ? tr(UI_DOUBLE) : tr(UI_SINGLE));
             consoleSetCursor(&bottom, 0, 2);
@@ -489,6 +493,10 @@ static void draw(void)
         playback_controls();
     else if (mode == IMAGE)
         printf("\n A %s\n D-pad %s\n B %s", tr(UI_ZOOM), tr(UI_PAN), tr(UI_BACK));
+    else if (plugins.children)
+        printf("\n %s %u\n %s\n X %s: %s\n Y %s\n SELECT %s\n B %s", tr(UI_PAGE), page + 1,
+               tr(UI_TURN), tr(UI_ENCODING), reader_encoding(), tr(UI_MARK), tr(UI_GOTO),
+               tr(UI_BACK));
     else
         printf("\n %s %u\n %s\n X %s: %s\n A %s\n Y %s\n SELECT %s\n B %s", tr(UI_PAGE), page + 1,
                tr(UI_TURN), tr(UI_ENCODING), reader_encoding(), tr(UI_EDIT), tr(UI_MARK),
@@ -1021,7 +1029,7 @@ static bool pen(unsigned keys)
     active = false;
     if (drag)
         return false;
-    if (y < 16 && x < 112) {
+    if (y < 16 && x < 112 && !plugins.children) {
         recents();
         return true;
     }
@@ -1029,7 +1037,7 @@ static bool pen(unsigned keys)
         standby_clock();
         return true;
     }
-    if (y < 16 && x >= 168 && skin_rows(false) && skin_rows(true)) {
+    if (y < 16 && !plugins.children && x >= 168 && skin_rows(false) && skin_rows(true)) {
         large = !large;
         prefs.double_rows = large;
         update_rows();
@@ -1213,6 +1221,8 @@ static void options(void)
 
 static void browser(unsigned keys)
 {
+    if (plugins.children)
+        keys &= ~(KEY_X | KEY_Y | KEY_SELECT);
     if (keys & KEY_B) {
         char path[1024];
         if (!getcwd(path, sizeof(path)))
@@ -1322,6 +1332,11 @@ int main(int argc, char **argv)
     else {
         settings_load();
         plugins_load();
+        if (plugins.children) {
+            prefs.show_hidden = false;
+            prefs.hide_system = true;
+            prefs.history = false;
+        }
         large = prefs.double_rows;
         if ((!prefs.skin[0] || !skin_load(prefs.skin)) &&
             !skin_load("/moonshell-next/default.skn") && !skin_load("/fishell2/skins/default.skn"))
@@ -1465,7 +1480,7 @@ int main(int argc, char **argv)
             } else if (mode == TEXT) {
                 if ((k & KEY_LEFT) && page)
                     page--;
-                if (k & KEY_A) {
+                if (k & KEY_A && !plugins.children) {
                     consoleSelect(&top);
                     skin_draw(wall, false, -1);
                     notice = edit_copy(items[cursor].name, &rescan);
