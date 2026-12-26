@@ -12,6 +12,7 @@
 #include "audio.h"
 #include "tracker.h"
 #include "aac.h"
+#include "plugins.h"
 #include "art.h"
 #include "view.h"
 #include "movie.h"
@@ -82,9 +83,10 @@ static enum Kind kind(const char *path)
         return SKIN;
     if (!strcasecmp(e, ".dpg"))
         return VIDEO;
-    if (aac_file(e) || tracker_file(e) || !strcasecmp(e, ".mid") || !strcasecmp(e, ".midi") ||
-        game_extension(e) || !strcasecmp(e, ".flac") || !strcasecmp(e, ".ogg") ||
-        !strcasecmp(e, ".wav") || !strcasecmp(e, ".mp3") || !strcasecmp(e, ".mp2"))
+    if (plugin_extension(e) || tracker_file(e) || !strcasecmp(e, ".mid") ||
+        !strcasecmp(e, ".midi") || game_extension(e) || !strcasecmp(e, ".flac") ||
+        !strcasecmp(e, ".ogg") || !strcasecmp(e, ".wav") || !strcasecmp(e, ".mp3") ||
+        !strcasecmp(e, ".mp2"))
         return MUSIC;
     if (!strcasecmp(e, ".jpg") || !strcasecmp(e, ".jpeg") || !strcasecmp(e, ".png") ||
         !strcasecmp(e, ".bmp") || !strcasecmp(e, ".gif"))
@@ -875,6 +877,7 @@ int main(int argc, char **argv)
         printf(" Audio startup failed");
     else {
         settings_load();
+        plugins_load();
         large = prefs.double_rows;
         if ((!prefs.skin[0] || !skin_load(prefs.skin)) &&
             !skin_load("/moonshell-next/default.skn") && !skin_load("/fishell2/skins/default.skn"))

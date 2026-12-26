@@ -334,7 +334,7 @@ bool audio_open(const char *path)
             goto fail;
         }
         tracker = true;
-        rate = TRACKER_RATE;
+        rate = plugins.frequency;
     } else if (ext && (!strcasecmp(ext, ".mid") || !strcasecmp(ext, ".midi"))) {
         audio_error = midi_open(path, isDSiMode());
         if (audio_error)

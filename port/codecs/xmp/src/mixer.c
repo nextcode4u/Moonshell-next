@@ -562,7 +562,13 @@ void libxmp_mixer_softmixer(struct context_data *ctx)
 
 		if (vi->pan == PAN_SURROUND) {
 			vol_l = vol * 0x80;
+			/* Moonshell-next: center surround voices if the user opts out. */
+#ifdef MOONSHELL_NEXT
+			extern int moonshell_surround(void);
+			vol_r = moonshell_surround() ? -vol_l : vol_l;
+#else
 			vol_r = -vol * 0x80;
+#endif
 		} else {
 			vol_l = vol * (0x80 - vi->pan);
 			vol_r = vol * (0x80 + vi->pan);

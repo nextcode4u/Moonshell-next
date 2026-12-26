@@ -7,6 +7,10 @@ int main(void)
 {
     const char *files[] = {"blank.mod", "blank.xm", "blank.s3m", "blank.it"};
     for (unsigned i = 0; i < 4; i++) {
+        plugins.frequency = i % 2 ? 32768 : 16000;
+        plugins.channels = i % 2 ? 2 : 1;
+        plugins.interpolate = i != 0;
+        plugins.hq = i == 3;
         FILE *f = fopen(files[i], "rb");
         assert(f);
         printf("Opening %s\n", files[i]);
@@ -24,9 +28,9 @@ int main(void)
         unsigned frames = 0, n;
         while ((n = tracker_read(pcm, 769, &error)) != 0) {
             frames += n;
-            assert(frames < 4 * TRACKER_RATE);
+            assert(frames < 4 * plugins.frequency);
         }
-        assert(!error && frames > 2 * TRACKER_RATE);
+        assert(!error && frames > 2 * plugins.frequency);
         assert(tracker_seek(0));
         assert(tracker_read(pcm, 769, &error) == 769);
         tracker_close();

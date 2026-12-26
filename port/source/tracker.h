@@ -2,7 +2,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
-#define TRACKER_RATE 22050
+#include "plugins.h"
 bool tracker_file(const char *ext);
 bool tracker_open(FILE *file, bool dsi);
 bool tracker_seek(unsigned seconds);

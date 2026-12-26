@@ -2,10 +2,12 @@
 set -eu
 cd "$(dirname "$0")/.."
 base=$PWD
-sh tests/tracker.sh
-sh tests/aac.sh
 dir=$(mktemp -d)
 trap 'rm -r "$dir"' EXIT
+sh tests/tracker.sh
+sh tests/aac.sh
+cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/plugins.c source/plugins.c -o "$dir/plugins"
+"$dir/plugins"
 cc -std=c11 -g -Wall -Wextra -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
   '-DROOT="data"' tests/host.c source/art.c source/wave.c source/skin.c source/settings.c -lm -o "$dir/check"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/index.c source/dpg_index.c -o "$dir/index"

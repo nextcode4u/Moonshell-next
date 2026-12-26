@@ -1,6 +1,7 @@
 #include <nds.h>
 #include "view.h"
 #include "art.h"
+#include "plugins.h"
 #include "aac.h"
 #include <strings.h>
 #define STB_IMAGE_IMPLEMENTATION
@@ -85,7 +86,7 @@ void picture_close(void)
     videoSetMode(MODE_0_2D);
 }
 
-static bool thumbnail(FILE *f, unsigned bytes, uint16_t *dst)
+static bool thumbnail(FILE *f, unsigned bytes, uint16_t *dst, bool mp4)
 {
     if (!bytes || bytes > 512 * 1024)
         return false;
@@ -96,14 +97,22 @@ static bool thumbnail(FILE *f, unsigned bytes, uint16_t *dst)
     unsigned char *rgb = NULL;
     if (fread(src, 1, bytes, f) == bytes && stbi_info_from_memory(src, bytes, &w, &h, &c) &&
         w > 0 && h > 0 && w <= 768 && h <= 768 && (isDSiMode() || w * h <= 262144))
-        rgb = stbi_load_from_memory(src, bytes, &w, &h, &c, 3);
+        rgb = stbi_load_from_memory(src, bytes, &w, &h, &c, mp4 ? 4 : 3);
     free(src);
     if (!rgb)
         return false;
     int tw = w > h ? 72 : 72 * w / h, th = h > w ? 72 : 72 * h / w;
     for (int y = 0; y < th; y++)
         for (int x = 0; x < tw; x++) {
-            unsigned char *p = rgb + 3 * ((y * h / th) * w + x * w / tw);
+            unsigned char *p = rgb + (mp4 ? 4 : 3) * ((y * h / th) * w + x * w / tw);
+            unsigned char blended[3];
+            if (mp4 && p[3] < 255) {
+                for (int i = 0; i < 3; i++) {
+                    unsigned bg = (plugins.background >> (16 - i * 8)) & 255;
+                    blended[i] = (p[i] * p[3] + bg * (255 - p[3]) + 127) / 255;
+                }
+                p = blended;
+            }
             dst[(y + 116 + (72 - th) / 2) * 256 + x + (256 - tw) / 2] =
                 BIT(15) | RGB15(p[0] >> 3, p[1] >> 3, p[2] >> 3);
         }
@@ -123,8 +132,8 @@ bool art_show(const char *path, uint16_t *dst, TrackInfo *info, bool show_cover)
         if (f) {
             if (!mp4)
                 id3_scan(f, info, show_cover);
-            bool ok =
-                info->bytes && !fseek(f, info->offset, SEEK_SET) && thumbnail(f, info->bytes, dst);
+            bool ok = info->bytes && !fseek(f, info->offset, SEEK_SET) &&
+                      thumbnail(f, info->bytes, dst, mp4);
             fclose(f);
             if (ok)
                 return true;
@@ -141,7 +150,7 @@ bool art_show(const char *path, uint16_t *dst, TrackInfo *info, bool show_cover)
         if (!fseek(f, 0, SEEK_END)) {
             long size = ftell(f);
             rewind(f);
-            ok = size > 0 && thumbnail(f, size, dst);
+            ok = size > 0 && thumbnail(f, size, dst, false);
         }
         fclose(f);
         if (ok)
