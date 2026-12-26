@@ -54,6 +54,8 @@ LABEL(UI_FILE_IMAGE,16,"Image","Imagen","Image","Bild","Immagine","Imagem","Afbe
 LABEL(UI_FILE_TEXT,16,"Text","Texto","Texte","Text","Testo","Texto","Tekst","Teksti")
 LABEL(UI_FILE_VIDEO,16,"Video","Video","Video","Video","Video","Video","Video","Video")
 LABEL(UI_FILE_SKIN,16,"Skin","Tema","Theme","Design","Tema","Tema","Thema","Teema")
+LABEL(UI_FILE_APP,16,"Homebrew","Homebrew","Homebrew","Homebrew","Homebrew","Homebrew","Homebrew","Homebrew")
+LABEL(UI_FILE_EXTERNAL,16,"External","Externo","Externe","Extern","Esterno","Externo","Extern","Ulkoinen")
 LABEL(UI_QUEUE,29,"Y Browse tracks","Y Ver pistas","Y Voir les pistes","Y Titelliste","Y Elenco brani","Y Ver faixas","Y Nummers","Y Selaa raitoja")
 LABEL(UI_SONGS,24,"Folder tracks","Pistas de carpeta","Pistes du dossier","Titel im Ordner","Brani cartella","Faixas da pasta","Nummers in map","Kansion raidat")
 LABEL(UI_CHOOSE,29,"A Play   B Back  * Playing","A Tocar  B Volver  * Actual","A Lire  B Retour  * En cours","A Start  B Zurueck  * Aktiv","A Avvia  B Indietro  * Attivo","A Tocar  B Voltar  * Atual","A Start  B Terug  * Actief","A Toista  B Takaisin  * Soi")

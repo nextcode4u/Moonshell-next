@@ -53,3 +53,9 @@ $(ARM7ELF): arm7/source/main.c arm7/Makefile.generic
 	$(MAKE) -C arm7 -f Makefile.generic NAME=maxmod USE_MAXMOD=1 \
 		BUILDDIR=../build/arm7 ELF=../$@ BLOCKSDS="$(BLOCKSDS)"
 endif
+
+ifeq ($(NAME),moonshell-next)
+build/$(NAME)/source/loader.s.o: build/homebrew-loader/load.bin
+build/homebrew-loader/load.bin: tools/build_homebrew_loader.py $(wildcard third_party/nds-bootloader/source/* third_party/nds-bootloader/arm9code/*) third_party/nds-bootloader/load.ld
+	python3 tools/build_homebrew_loader.py --blocksds "$(BLOCKSDS)" --tools "$(ARM_NONE_EABI_PATH)"
+endif

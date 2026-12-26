@@ -18,6 +18,8 @@ cc -std=c11 -Wall -Wextra -fsanitize=undefined tests/order.c -o "$dir/order"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DROOT="recent"' tests/history.c source/history.c -o "$dir/history"
 (cd "$dir" && ./history)
 sh tests/tta.sh "$dir"
+cc -std=c11 -DHOST_CHECK -fsanitize=undefined tests/handoff.c source/handoff.c -o "$dir/handoff"
+"$dir/handoff"
 sh tests/wma.sh "$dir"
 sh tests/tracker.sh
 sh tests/aac.sh

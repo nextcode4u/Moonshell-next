@@ -31,8 +31,9 @@ static const char *tr(Label key) { return translated(prefs.language, key); }
 #include "editor.h"
 #include "bookmark.h"
 #include "launch.h"
+#include "handoff.h"
 
-enum Kind { FOLDER, MUSIC, IMAGE, TEXT, VIDEO, SKIN, OTHER };
+enum Kind { FOLDER, MUSIC, IMAGE, TEXT, VIDEO, SKIN, APP, EXTERNAL, OTHER };
 typedef struct {
     char *name;
     enum Kind kind;
@@ -85,6 +86,8 @@ static enum Kind kind(const char *path)
     const char *e = strrchr(path, '.');
     if (!e)
         return OTHER;
+    if (!strcasecmp(e, ".nds"))
+        return plugins.children ? OTHER : APP;
     if (!strcasecmp(e, ".skn"))
         return SKIN;
     if (!strcasecmp(e, ".dpg"))
@@ -451,7 +454,9 @@ static void draw(void)
              i++) {
             int item = queue ? queue[i] : i;
             if (rows != PLAIN_ROWS) {
-                bool light = skin_item(sub, i % rows, items[item].kind, large, i == selection);
+                bool light =
+                    skin_item(sub, i % rows, items[item].kind >= APP ? SKIN : items[item].kind,
+                              large, i == selection);
                 uint16_t color = skin_text(light, items[item].kind == FOLDER, i == selection);
                 // Six independent palette slots keep previously drawn rows readable.
                 int slot = 1 + 3 * light + (i == selection ? 2 : items[item].kind == FOLDER);
@@ -483,7 +488,8 @@ static void draw(void)
                    queue && item == cursor ? '*'
                    : i == selection        ? '>'
                                            : ' ',
-                   (const char *[]){"DIR", "MUS", "IMG", "TXT", "DPG", "SKN"}[items[item].kind]);
+                   (const char *[]){"DIR", "MUS", "IMG", "TXT", "DPG", "SKN", "NDS",
+                                    "EXT"}[items[item].kind]);
             if (!label_bitmap(sub, 48, 32 + (i % rows) * 8, 8, 1, i == selection ? 0x83ff : 0xffff,
                               items[item].name))
                 label(items[item].name, 23);
@@ -618,6 +624,37 @@ static void back(void)
     mode = FOLDER;
 }
 
+static void confirm_app(const char *application, const char *media)
+{
+    header(&bottom, "Launch homebrew?");
+    printf("\n ");
+    label(application, 89);
+    if (media) {
+        printf("\n\n ");
+        label(media, 89);
+    }
+    printf("\n\n A Launch    B %s", tr(UI_BACK));
+    while (true) {
+        swiWaitForVBlank();
+        scanKeys();
+        unsigned k = keysDown();
+        if (k & (KEY_START | KEY_B))
+            return;
+        if (k & KEY_A) {
+            notice = handoff(application, media);
+            return;
+        }
+    }
+}
+static bool absolute_item(const char *name, char path[MEDIA_PATH])
+{
+    char folder[MEDIA_PATH];
+    if (!getcwd(folder, sizeof folder))
+        return false;
+    int n = snprintf(path, MEDIA_PATH, "%s%s%s", folder,
+                     folder[strlen(folder) - 1] == '/' ? "" : "/", name);
+    return n > 0 && n < MEDIA_PATH;
+}
 static void open_item(void)
 {
     if (!count)
@@ -628,6 +665,14 @@ static void open_item(void)
             notice = "Cannot open folder";
         else
             scan(NULL);
+        return;
+    }
+    if (item.kind == APP) {
+        char path[MEDIA_PATH];
+        if (!absolute_item(item.name, path))
+            notice = "Path too long";
+        else
+            confirm_app(path, NULL);
         return;
     }
     if (item.kind == SKIN) {
