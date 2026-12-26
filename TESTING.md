@@ -140,3 +140,11 @@ separately. The generated raw MPEG-1 stream ends in a slice. The first long
 DS emulation run counted 17,998 pictures because the decoder needed a sequence
 end marker. The player now supplies that marker once when the stream runs out.
 The 24-second retest counted all 240 pictures.
+
+Retest with player build `7f7e279` in melonDS DS mode using a disposable
+DLDI image and the Stable default skin completed all 18,000 pictures.
+The 30-minute file played without seeking at accelerated emulator speed.
+Playback checks showed zero skipped draws, zero late updates and a longest
+service gap of 117 ms against a 127 ms buffer. The browser returned to the
+same file. This measures emulator behavior only. Audible sync and physical
+card timing still need verification.
