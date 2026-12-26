@@ -20,8 +20,10 @@ int main(void)
     discover_apps();
     assert(!strcmp(accessory(0), "classic/launch/Timer.nds") && !accessory(1));
     assert(!strcmp(handler_for("A.TXT"), "classic/extlink/txt.demo.nds"));
+    file("classic/launch/Alarm.nds");
     file("classic/extlink/txt.nds");
     discover_apps();
+    assert(!strcmp(accessory(0), "classic/launch/Alarm.nds"));
     assert(!strcmp(handler_for("a.txt"), "classic/extlink/txt.nds"));
     file("next/extlink/txt.test.nds");
     discover_apps();

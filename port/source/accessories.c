@@ -84,6 +84,12 @@ static void discover(const char *folder, bool extensions)
     }
     closedir(d);
 }
+static int app_compare(const void *a, const void *b)
+{
+    const char *x = *(const char *const *)a, *y = *(const char *const *)b;
+    int order = strcasecmp(strrchr(x, '/'), strrchr(y, '/'));
+    return order ? order : strcmp(x, y);
+}
 void discover_apps(void)
 {
     while (used)
@@ -95,6 +101,7 @@ void discover_apps(void)
     discover(NEXT_ROOT "/launch", false);
     discover(CLASSIC_ROOT "/launch", false);
     discover(APP_ROOT, false);
+    qsort(apps, app_count, sizeof apps[0], app_compare);
 }
 static bool alias(const char *path, char out[256])
 {

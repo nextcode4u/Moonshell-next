@@ -168,7 +168,9 @@ const char *edit_copy(const char *name, bool *saved_copy)
             if (!changed || confirm)
                 break;
             confirm = true;
-            render(buf, len, pos, "B again discards changes");
+            char prompt[42];
+            snprintf(prompt, sizeof prompt, "B %s?", ui(UI_DISCARD));
+            render(buf, len, pos, prompt);
             continue;
         }
         message = NULL;

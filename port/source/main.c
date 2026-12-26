@@ -351,6 +351,77 @@ static void file_size(unsigned bytes)
         printf("%u.%u MiB", bytes >> 20, ((bytes & 0xfffff) * 10) >> 20);
 }
 
+// Keep decoder diagnostics in English internally. Localize the display at
+// one boundary so the host tests and codec API remain independent of UI state.
+static const char *display_notice(const char *detail)
+{
+    if (!prefs.language || !detail)
+        return detail;
+    static const struct {
+        const char *reason, *subject;
+        Label action;
+    } notices[] = {
+        {"Not enough memory", "", UI_MEMORY},
+        {"Cannot open audio", "", UI_MISSING},
+        {"Unsupported or damaged audio", "", UI_FILE_AUDIO},
+        {"Seek failed", "", UI_BAD_SEEK},
+        {"Track unavailable", "", UI_MISSING},
+        {"Audio read failed", "", UI_FILE_AUDIO},
+        {"MIDI outside size limit", "MIDI", UI_LIMIT},
+        {"MIDI exceeds one hour", "MIDI 1 h", UI_LIMIT},
+        {"Invalid MIDI", "MIDI", UI_BAD},
+        {"No MIDI preset", "MIDI", UI_MISSING},
+        {"Add moonshell-next/bank.sf2", "bank.sf2", UI_MISSING},
+        {"Cannot load SoundFont", "SoundFont", UI_FAILED},
+        {"SoundFont outside size limit", "SoundFont", UI_LIMIT},
+        {"Requires AAC-LC audio", "AAC-LC", UI_BAD},
+        {"Unsupported WMA stream", "WMA", UI_BAD},
+        {"Requires 8/16/24-bit TTA1", "TTA1", UI_BAD},
+        {"WMA decode failed", "WMA", UI_FAILED},
+        {"AAC read failed", "AAC", UI_FAILED},
+        {"Invalid MPEG audio", "MPEG", UI_BAD},
+        {"Vorbis read failed", "Vorbis", UI_FAILED},
+        {"Module read failed", "MOD", UI_FAILED},
+        {"Invalid or oversized module", "MOD", UI_BAD},
+        {"Sample rate changed", "Hz", UI_FAILED},
+        {"Game audio failed", "GME", UI_FAILED},
+        {"Storage unavailable", "", UI_STORAGE},
+        {"Unsupported storage", "", UI_STORAGE},
+        {"Invalid DPG", "DPG", UI_BAD},
+        {"Invalid EXT0 file", "EXT0", UI_BAD},
+        {"App unavailable", "", UI_MISSING},
+        {"Unsupported NDS homebrew", "NDS", UI_BAD},
+        {"Invalid loader layout", "NDS", UI_FAILED},
+        {"Unsupported DLDI driver", "DLDI", UI_BAD},
+        {"Cannot prepare extlink.dat", "extlink.dat", UI_FAILED},
+        {"Launch failed", "NDS", UI_FAILED},
+        {"Editor limit is 128 KiB", "128 KiB", UI_LIMIT},
+        {"Editor requires ASCII text", "ASCII", UI_BAD},
+        {"Keyboard unavailable", "", UI_BAD_TEXT},
+    };
+    for (unsigned i = 0; i < sizeof notices / sizeof *notices; i++)
+        if (!strcmp(notices[i].reason, detail)) {
+            static char msg[96];
+            Label action = notices[i].action;
+            if (action == UI_FILE_AUDIO || action == UI_STORAGE)
+                snprintf(msg, sizeof msg, "%s / %s", tr(action), tr(UI_FAILED));
+            else if (!*notices[i].subject)
+                return tr(action);
+            else
+                snprintf(msg, sizeof msg, "%s / %s", notices[i].subject, tr(action));
+            return msg;
+        }
+    return detail;
+}
+static void print_notice(void)
+{
+    const char *text = display_notice(notice);
+    unsigned n = 0;
+    for (unsigned i = 0; i < 30 && text[n]; i++)
+        n += ((unsigned char)text[n] >= 128 && text[n + 1]) ? 2 : 1;
+    printf("%.*s", (int)n, text);
+}
+
 static void draw(void)
 {
     if (mode == TEXT) {
@@ -385,7 +456,7 @@ static void draw(void)
         if (mode == MUSIC) {
             if (tracks) {
                 consoleSetCursor(&top, 1, 7);
-                printf("Track %u / %u", track + 1, tracks);
+                printf("%s %u / %u", tr(UI_FILE_AUDIO), track + 1, tracks);
             }
             consoleSetCursor(&top, 1, 9);
             unsigned sec = audio_seconds(), len = audio_length();
@@ -422,7 +493,7 @@ static void draw(void)
             if (notice) {
                 consoleSetCursor(&top, 1, 21);
                 consoleSetColor(&top, CONSOLE_YELLOW);
-                printf("%.*s", label_cells(notice) <= 30 ? (int)strlen(notice) : 30, notice);
+                print_notice();
             }
         }
     }
@@ -519,8 +590,10 @@ static void draw(void)
         printf("\n\n %s", tr(UI_PREVIEW));
     if (mode == TEXT)
         printf("\n L %s\n R %s", tr(UI_MARK), tr(UI_GOTO));
-    if (mode == TEXT && notice)
-        printf("\n\n %.*s", label_cells(notice) <= 30 ? (int)strlen(notice) : 30, notice);
+    if (mode == TEXT && notice) {
+        printf("\n\n ");
+        print_notice();
+    }
 }
 
 static void close_queue(void)
