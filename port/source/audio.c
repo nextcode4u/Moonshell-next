@@ -324,7 +324,7 @@ void audio_close(void)
 static void start(void)
 {
     stream = (mm_stream){.sampling_rate = rate > 32768 ? rate / 2 : rate,
-                         .buffer_length = 4096,
+                         .buffer_length = plugins.slow_disk ? 8192 : 4096,
                          .callback = fill,
                          .format = MM_STREAM_16BIT_STEREO,
                          .timer = MM_TIMER0,

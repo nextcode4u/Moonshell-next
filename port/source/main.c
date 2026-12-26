@@ -49,7 +49,8 @@ static int count, cursor, capacity;
 // A queue stores indices into the current listing. It never duplicates paths.
 static uint16_t *queue;
 static int queue_count, queue_cursor;
-static bool queue_dirty;
+static bool queue_dirty, queue_all;
+static void restore_bottom(void);
 static PrintConsole top, bottom;
 static u16 *sub, *wall;
 static bool cover, rescan;
@@ -517,7 +518,9 @@ static void draw(void)
         skin_draw(sub, true, row);
         selected_row = listing && rows != PLAIN_ROWS ? -3 : row;
     }
-    header(&bottom, queue ? tr(UI_SONGS) : listing ? tr(UI_BROWSER) : tr(UI_CONTROLS));
+    header(&bottom, queue     ? tr(queue_all ? UI_BROWSER : UI_SONGS)
+                    : listing ? tr(UI_BROWSER)
+                              : tr(UI_CONTROLS));
     if (listing) {
         if (!queue) {
             consoleSetCursor(&bottom, 0, 0);
@@ -535,7 +538,7 @@ static void draw(void)
         char path[1024];
         if (queue) {
             consoleSetCursor(&bottom, 1, 2);
-            printf("%s", tr(UI_CHOOSE));
+            printf("X %s  B %s", tr(queue_all ? UI_SONGS : UI_FILE_FOLDER), tr(UI_BACK));
         } else if (getcwd(path, sizeof(path)))
             label(path + (strlen(path) > 30 ? strlen(path) - 30 : 0), 30);
         if (!length)
@@ -620,26 +623,24 @@ static void close_queue(void)
     selected_row = -2;
 }
 
-static void browse_music(void)
+static void browse_music(bool all)
 {
-    int songs = 0;
-    for (int i = 0; i < count; i++)
-        if (items[i].kind == MUSIC)
-            songs++;
-    if (!songs)
-        return;
-    queue = malloc(songs * sizeof(*queue));
     if (!queue) {
-        notice = tr(UI_FULL);
-        return;
-    }
-    queue_count = 0;
-    for (int i = 0; i < count; i++)
-        if (items[i].kind == MUSIC) {
-            if (i == cursor)
-                queue_cursor = queue_count;
-            queue[queue_count++] = i;
+        queue = malloc(count * sizeof(*queue));
+        if (!queue) {
+            notice = tr(UI_FULL);
+            return;
         }
+    }
+    queue_all = all;
+    queue_count = 0;
+    for (int i = 0; i < count; i++) {
+        if (!all && items[i].kind != MUSIC)
+            continue;
+        if (i == cursor)
+            queue_cursor = queue_count;
+        queue[queue_count++] = i;
+    }
     queue_dirty = true;
 }
 
@@ -921,12 +922,24 @@ static void open_item(void)
         return;
     }
     mode = item.kind;
+    if (mode == MUSIC && plugins.folder_player)
+        browse_music(true);
+    if (mode == TEXT && plugins.edit_text && !plugins.children) {
+        consoleSelect(&top);
+        skin_draw(wall, false, -1);
+        notice = edit_copy(item.name, &rescan);
+        restore_bottom();
+    }
     zoom = false;
     page = 0;
 }
 
 static void queue_input(unsigned k)
 {
+    if (k & KEY_X) {
+        browse_music(!queue_all);
+        return;
+    }
     if (k & (KEY_B | KEY_Y)) {
         close_queue();
         return;
@@ -956,9 +969,12 @@ static void queue_input(unsigned k)
         int index = queue[queue_cursor];
         close_queue();
         if (index != cursor) {
+            bool all = queue_all;
             back();
             cursor = index;
             open_item();
+            if (mode == MUSIC && !queue)
+                browse_music(all);
         }
         return;
     }
@@ -1821,7 +1837,7 @@ int main(int argc, char **argv)
                 }
             } else if (mode == MUSIC) {
                 if (k & KEY_Y) {
-                    browse_music();
+                    browse_music(false);
                     draw();
                     continue;
                 }

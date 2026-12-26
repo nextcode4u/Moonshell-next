@@ -53,7 +53,19 @@ static char *trim(char *s)
 void plugins_read(FILE *f)
 {
     PluginOptions options = plugins;
-    enum { OTHER, M4A, MODULE, SPC, GME, MIDI, REPEAT, SYSTEM } section = OTHER;
+    enum {
+        OTHER,
+        M4A,
+        MODULE,
+        SPC,
+        GME,
+        MIDI,
+        REPEAT,
+        SYSTEM,
+        FILES,
+        TEXT_PLUGIN,
+        DISK
+    } section = OTHER;
     char line[256];
     while (fgets(line, sizeof(line), f)) {
         if (!strchr(line, '\n') && !feof(f)) {
@@ -67,7 +79,10 @@ void plugins_read(FILE *f)
         line[strcspn(line, ";\r\n")] = 0;
         char *key = trim(line);
         if (*key == '[') {
-            section = !strcasecmp(key, "[System]")         ? SYSTEM
+            section = !strcasecmp(key, "[FileList]")       ? FILES
+                      : !strcasecmp(key, "[TextPlugin]")   ? TEXT_PLUGIN
+                      : !strcasecmp(key, "[DiskAdapter]")  ? DISK
+                      : !strcasecmp(key, "[System]")       ? SYSTEM
                       : !strcasecmp(key, "[KeyRepeat]")    ? REPEAT
                       : !strcasecmp(key, "[GMEPlugin]")    ? GME
                       : !strcasecmp(key, "[MIDPlugin]")    ? MIDI
@@ -93,7 +108,16 @@ void plugins_read(FILE *f)
         if (strspn(v, "0123456789") != strlen(v))
             continue;
         unsigned long value = strtoul(v, NULL, 10);
-        if (section == SYSTEM) {
+        if (section == FILES) {
+            if (!strcasecmp(key, "WhenMusicShowMP3Cnt") && value <= 1)
+                options.folder_player = !value;
+        } else if (section == TEXT_PLUGIN) {
+            if (!strcasecmp(key, "AlwayUseTextEditor") && value <= 1)
+                options.edit_text = value;
+        } else if (section == DISK) {
+            if (!strcasecmp(key, "SlowDiskAccess") && value <= 1)
+                options.slow_disk = value;
+        } else if (section == SYSTEM) {
             if (!strcasecmp(key, "ChildrenMode") && value <= 1)
                 options.children = value;
         } else if (section == REPEAT) {

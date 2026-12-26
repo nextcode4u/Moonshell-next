@@ -18,11 +18,14 @@ int main(void)
           "MaxTrackNumber=32\n",
           f);
     fputs("[System]\nChildrenMode=1\nChildrenMode=2\n[Other]\nChildrenMode=0\n", f);
+    fputs("[FileList]\nWhenMusicShowMP3Cnt=0\n[TextPlugin]\nAlwayUseTextEditor=1\n[DiskAdapter]"
+          "\nSlowDiskAccess=1\n[Other]\nSlowDiskAccess=0\n",
+          f);
     rewind(f);
     plugins_read(f);
     fclose(f);
     assert(!plugin_extension(".MP4") && plugin_extension(".3GP") && plugin_extension(".m4a"));
-    assert(plugins.children);
+    assert(plugins.children && plugins.edit_text && plugins.folder_player && plugins.slow_disk);
     assert(plugins.repeat_delay == 40 && plugins.repeat_rate == 10);
     assert(plugins.midi_volume == 85 && plugins.midi_voices == 4 && plugins.game_seconds == 90);
     assert(plugin_tracks(".NsF", 10) == 1 && plugin_tracks(".gbs", 5) == 1);
