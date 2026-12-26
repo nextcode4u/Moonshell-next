@@ -20,5 +20,10 @@ int main(void)
     fclose(bad);
     assert(history_read(&h) && h.count == 8 && !strcmp(h.files[0], "/Album/曲 11.wav"));
     assert(history_add("/ok") && history_clear() && history_read(&h) && !h.count);
+    FILE *other = fopen("recent/recent.txt", "wb");
+    assert(other && fputs("unrelated", other) >= 0 && !fclose(other));
+    assert(!history_clear() && !history_add("/sample"));
+    other = fopen("recent/recent.txt", "rb");
+    assert(other && fgetc(other) == 'u' && !fclose(other));
     puts("PASS recent list deduplication, bounds, Unicode, interrupted saves and clear");
 }

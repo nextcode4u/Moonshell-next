@@ -49,9 +49,21 @@ bool history_read(History *h)
     struct stat st;
     return stat(DATA, &st) != 0 && errno == ENOENT && stat(OLD, &st) != 0 && errno == ENOENT;
 }
+// Never replace or clear another program's file at a shared name.
+static bool managed(const char *p)
+{
+    FILE *f = fopen(p, "rb");
+    if (!f)
+        return errno == ENOENT;
+    char tag[5];
+    bool ours = fread(tag, 1, sizeof tag, f) == sizeof tag && !memcmp(tag, "MSN1\n", sizeof tag);
+    return !fclose(f) && ours;
+}
 static bool discard(const char *p) { return !remove(p) || errno == ENOENT; }
 bool history_clear(void)
 {
+    if (!managed(DATA) || !managed(OLD) || !managed(NEW))
+        return false;
     bool a = discard(DATA), b = discard(OLD), c = discard(NEW);
     return a && b && c;
 }
@@ -63,6 +75,8 @@ bool history_add(const char *path)
     if (h.count && !strcasecmp(path, h.files[0]))
         return true;
     if (mkdir(ROOT, 0777) && errno != EEXIST)
+        return false;
+    if (!managed(DATA) || !managed(OLD) || !managed(NEW))
         return false;
     FILE *f = fopen(NEW, "wb");
     if (!f)

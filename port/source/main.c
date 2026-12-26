@@ -658,8 +658,8 @@ static void open_item(void)
             return;
         }
         if (!audio_open(item.name)) {
-            mode = VIDEO;
-            back();
+            movie_close();
+            restore_top();
             notice = audio_error;
             return;
         }
