@@ -369,3 +369,18 @@ uint32_t reader_layout(void)
         hash = (hash ^ widths[i]) * 16777619u;
     return hash;
 }
+
+bool reader_cell(uint16_t *screen, unsigned x, unsigned y, const char *text)
+{
+    unsigned code = label_char(&text);
+    if (x > 248 || y > 184 || code > 65535 || code == '?' || !reader_font() || !glyphs[code] ||
+        !widths[code])
+        return false;
+    const uint16_t *rows = glyph(code);
+    unsigned width = widths[code] > 16 ? 16 : widths[code];
+    for (unsigned j = 0; j < 12; j++)
+        for (unsigned i = 0; i < width; i++)
+            if (rows[j] & (1u << i))
+                screen[(y + j * 8 / 12) * 256 + x + i * 8 / width] = 0xffff;
+    return true;
+}

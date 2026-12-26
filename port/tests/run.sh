@@ -21,6 +21,8 @@ cc -std=c11 -Wall -fsanitize=address,undefined -no-pie tests/listing.c source/li
 "$dir/listing"
 cc -O1 -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/gallery.c source/gallery.c -lm -o "$dir/gallery"
 (cd "$dir" && python3 "$base/tests/gallery.py" && ./gallery)
+cc -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/edit_text.c source/edit_text.c -o "$dir/edit"
+"$dir/edit"
 sh tests/tta.sh "$dir"
 cc -std=c11 -DHOST_CHECK -fsanitize=undefined tests/handoff.c source/handoff.c -o "$dir/handoff"
 "$dir/handoff"

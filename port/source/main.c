@@ -931,7 +931,7 @@ static void open_item(void)
     if (mode == TEXT && plugins.edit_text && !plugins.children) {
         consoleSelect(&top);
         skin_draw(wall, false, -1);
-        notice = edit_copy(item.name, &rescan);
+        notice = edit_copy(item.name, &rescan, wall);
         restore_bottom();
     }
     zoom = false;
@@ -1897,7 +1897,7 @@ int main(int argc, char **argv)
                 else if (k & KEY_A && !plugins.children) {
                     consoleSelect(&top);
                     skin_draw(wall, false, -1);
-                    notice = edit_copy(items[cursor].name, &rescan);
+                    notice = edit_copy(items[cursor].name, &rescan, wall);
                     restore_bottom();
                 } else if (k & KEY_Y)
                     notice = bookmark_save(items[cursor].name) ? tr(UI_MARK_OK) : tr(UI_MARK_ERR);
