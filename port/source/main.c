@@ -10,6 +10,7 @@
 #include <errno.h>
 #include <sys/stat.h>
 #include "audio.h"
+#include "tracker.h"
 #include "art.h"
 #include "view.h"
 #include "movie.h"
@@ -80,7 +81,7 @@ static enum Kind kind(const char *path)
         return SKIN;
     if (!strcasecmp(e, ".dpg"))
         return VIDEO;
-    if (!strcasecmp(e, ".mid") || !strcasecmp(e, ".midi") || game_extension(e) ||
+    if (tracker_file(e) || !strcasecmp(e, ".mid") || !strcasecmp(e, ".midi") || game_extension(e) ||
         !strcasecmp(e, ".flac") || !strcasecmp(e, ".ogg") || !strcasecmp(e, ".wav") ||
         !strcasecmp(e, ".mp3") || !strcasecmp(e, ".mp2"))
         return MUSIC;

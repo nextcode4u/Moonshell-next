@@ -29,6 +29,7 @@ CXXFLAGS := -fno-exceptions -fno-rtti -marm -O2
 LIBS := -lmm9 -lnds9 -lm
 LIBDIRS := $(BLOCKSDS)/libs/maxmod $(BLOCKSDS)/libs/version
 CFLAGS := -marm -O3
+include codecs/Makefile.inc
 endif
 # Rebuild the matching Maxmod ARM7 on the supported toolchain. Other SDKs
 # use their packaged ARM7 and the portable directory reader.

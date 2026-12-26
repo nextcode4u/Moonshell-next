@@ -7,6 +7,7 @@ The Makefile uses the BlocksDS 2.1.0 ARM9 rules and rebuilds the [stock Maxmod A
 | Project | [FishShell2 snapshot](https://github.com/ipwndev/fishshell2/tree/9173b12ff2b8295f2aaf1a1423418072f2f5e2a4) | See [project license](../source/license.txt). Retain the inherited project license with this target. |
 | MPEG audio | [libmad](../source/arm9/source/plugin/Sound/libmp3) | GPL-2.0-or-later. Corrected the declared output span of fastsdct. |
 | Vorbis | [Tremor](../source/arm9/source/plugin/Sound/libogg/COPYING) | Xiph BSD-style license. Excluded legacy plugin includes and initialized the raw-seek end-of-stream flag. |
+| Tracker modules | [libxmp-lite 4.7.4](https://github.com/libxmp/libxmp/releases/tag/libxmp-4.7.4) | MIT. Original source and notices retained. Archive SHA-256 `d4b6108b6e8c7ecc106403bc4bab28fb46686867a7b5247567371ad557634c12`. |
 | Game music | [Game_Music_Emu 0.5.2](../source/arm9/source/plugin/Sound/libgme/documents/license.txt) | Inherited LGPL-2.1-or-later library. Include source for relinking. |
 | MPEG video | [libmpeg2](../source/arm9/source/plugin/Video/libmpeg2) | GPL-2.0-or-later per source headers. Legacy console and allocator includes are conditional. |
 | Images and zlib | [stb_image 2.34](https://github.com/nothings/stb/blob/1da9ade1e66195252114f5da497f244704a6c58d/stb_image.h) | Unmodified, dual MIT/public domain. See [notice](stb/LICENSE). |
