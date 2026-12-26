@@ -390,7 +390,7 @@ bool audio_open(const char *path)
         wma = true;
     } else if (ext && !strcasecmp(ext, ".tta")) {
         if (!tta_open(file, &rate, &decoded_frames)) {
-            audio_error = "Requires 16-bit TTA1";
+            audio_error = "Requires 8/16/24-bit TTA1";
             goto fail;
         }
         tta = true;

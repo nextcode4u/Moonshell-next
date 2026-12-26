@@ -16,7 +16,7 @@ typedef struct {
 typedef struct {
     FILE *f;
     uint32_t *offsets, total, span, pos, end, crc, packed, unread;
-    unsigned channels, bits, index, available;
+    unsigned depth, channels, bits, index, available;
     uint8_t input[4096];
     Channel c[2];
     bool failed;
@@ -71,7 +71,7 @@ bool tta_open(FILE *f, unsigned *rate, unsigned *frames)
         base += 10;
     }
     if (fseek(f, base, SEEK_SET) || fread(h, 1, 18, f) != 18 || memcmp(h, "TTA1", 4) || h[4] != 1 ||
-        h[5] || !h[6] || h[6] > 2 || h[7] || h[8] != 16 || h[9])
+        h[5] || !h[6] || h[6] > 2 || h[7] || (h[8] != 8 && h[8] != 16 && h[8] != 24) || h[9])
         return false;
     unsigned hz = le(h + 10), total = le(h + 14), crc = ~0u;
     if (hz < 8000 || hz > 48000 || !total)
@@ -110,6 +110,7 @@ bool tta_open(FILE *f, unsigned *rate, unsigned *frames)
     s->span = span;
     s->total = total;
     s->channels = h[6];
+    s->depth = h[8];
     s->f = f;
     *rate = hz;
     *frames = total;
@@ -194,14 +195,15 @@ static inline bool sample(Channel *c, int32_t *out)
     }
     adapt(c, 0, code);
     uint32_t residual = (code & 1) ? (code >> 1) + 1 : 0u - (code >> 1);
-    uint32_t dot = 256;
+    unsigned shift = s->depth == 16 ? 9 : 10;
+    uint32_t dot = 1u << (shift - 1);
     for (int i = 0; i < 8; i++) {
         if (c->error)
             c->coeff[i] += c->error < 0 ? 0u - c->adjust[i] : c->adjust[i];
         dot += c->coeff[i] * c->history[i];
     }
     c->error = (int32_t)residual;
-    uint32_t filtered = residual + ((int32_t)dot >> 9);
+    uint32_t filtered = residual + ((int32_t)dot >> shift);
     for (int i = 0; i < 4; i++) {
         c->history[i] = c->history[i + 1];
         c->adjust[i] = c->adjust[i + 1];
@@ -215,7 +217,8 @@ static inline bool sample(Channel *c, int32_t *out)
     c->history[5] = delta - c->history[6];
     c->history[6] = delta;
     c->history[7] = filtered;
-    c->prev = filtered + c->prev - ((int32_t)c->prev >> 5) - !!(c->prev & 31);
+    unsigned order = s->depth == 8 ? 4 : 5;
+    c->prev = filtered + c->prev - ((int32_t)c->prev >> order) - !!(c->prev & ((1u << order) - 1));
     *out = (int32_t)c->prev;
     return true;
 }
@@ -239,6 +242,14 @@ unsigned tta_read(int16_t *dst, unsigned frames)
             (s->unread || s->index != s->available || !checksum(s->f, s->crc)))
             goto error;
         if (dst) {
+            if (s->depth == 8) {
+                a = (int8_t)a * 256;
+                b = (int8_t)b * 256;
+            }
+            if (s->depth == 24) {
+                a >>= 8;
+                b >>= 8;
+            }
             *dst++ = a;
             *dst++ = b;
         }
