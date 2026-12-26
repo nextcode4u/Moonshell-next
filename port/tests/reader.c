@@ -21,5 +21,9 @@ int main(void)
     chars(UTF16BE, (unsigned char *)"\x65\xe5\x00!", 4, 0x65e5, 33);
     chars(UTF16BE, (unsigned char *)"\xd8\x00\x00!", 4, 0xfffd, 33);
     chars(LATIN1, (unsigned char *)"\xe9!", 2, 233, 33);
+    const char *name = "星é🌙\xe0!";
+    assert(label_char(&name) == 0x661f && label_char(&name) == 233);
+    assert(label_char(&name) == '?' && label_char(&name) == '?');
+    assert(label_char(&name) == '!' && !*name);
     puts("PASS UTF-8, UTF-16, Latin-1 and malformed character recovery");
 }

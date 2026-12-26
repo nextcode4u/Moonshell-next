@@ -103,6 +103,85 @@ static bool font(const char *path)
     return ok;
 }
 
+static bool missing;
+
+static bool reader_font(void)
+{
+    if (glyphs)
+        return true;
+    if (missing)
+        return false;
+    if (!font("/moonshell-next/font12.glf") && !font("/moonshl2/tfontjpn/font12.glf"))
+        font("/fishell2/tfontjpn/font12.glf");
+    missing = !glyphs;
+    return glyphs != NULL;
+}
+
+static const uint16_t *glyph(unsigned ch)
+{
+    unsigned offset = block[ch >> 8];
+    for (unsigned i = ch & ~255u; i <= ch; i++)
+        offset += glyphs[i];
+    return (const uint16_t *)(glyphs + offset);
+}
+
+unsigned label_char(const char **text)
+{
+    const unsigned char *s = (const unsigned char *)*text;
+    unsigned c = *s++;
+    if (!c)
+        return 0;
+    *text = (const char *)s;
+    if (c < 128)
+        return c < 32 || c == 127 ? '?' : c;
+    if (c < 194 || c > 244)
+        return '?';
+    unsigned n = c < 224 ? 1 : c < 240 ? 2 : 3;
+    unsigned min = n == 1 ? 128 : n == 2 ? 2048 : 65536;
+    c &= 127 >> (n + 1);
+    while (n--) {
+        if ((*s & 192) != 128)
+            return '?';
+        c = c * 64 + (*s++ & 63);
+        *text = (const char *)s;
+    }
+    if (c < min || c > 65535 || (c >= 0xd800 && c <= 0xdfff))
+        return '?';
+    return c;
+}
+
+// Paint names only when the console font cannot display them. Avoid loading
+// optional fonts on cards whose paths use plain ASCII.
+bool label_bitmap(uint16_t *screen, unsigned x, unsigned y, unsigned height, unsigned lines,
+                  uint16_t color, const char *text)
+{
+    const unsigned char *s = (const unsigned char *)text;
+    while (*s && *s < 128)
+        s++;
+    if (!*s || !lines || !height || height > 12 || x > 239 || y > 192 ||
+        lines > (192 - y) / height || !reader_font())
+        return false;
+    unsigned start = x;
+    while (*text) {
+        unsigned ch = label_char(&text);
+        if (!glyphs[ch] || !widths[ch])
+            ch = '?';
+        if (x > 239) {
+            if (!--lines)
+                break;
+            x = start;
+            y += height;
+        }
+        const uint16_t *g = glyph(ch);
+        for (unsigned row = 0; row < height; row++)
+            for (unsigned col = 0; col < 16; col++)
+                if (g[row * 12 / height] & (1u << col))
+                    screen[(y + row) * 256 + x + col] = color;
+        x += widths[ch] ? widths[ch] : 8;
+    }
+    return true;
+}
+
 bool reader_open(const char *name)
 {
     file = fopen(name, "rb");
@@ -127,8 +206,7 @@ bool reader_open(const char *name)
     encoding = detected;
     page = 0;
     pages[0] = bom;
-    if (!font("/moonshell-next/font12.glf") && !font("/moonshl2/tfontjpn/font12.glf"))
-        font("/fishell2/tfontjpn/font12.glf");
+    reader_font();
     return true;
 }
 
@@ -195,10 +273,7 @@ void reader_render(uint16_t *screen)
             if (ch > 65535 || !glyphs[ch] || !widths[ch])
                 ch = '?';
             int w = widths[ch] ? widths[ch] : 8;
-            unsigned offset = block[ch >> 8];
-            for (int i = ch & ~255; i <= ch; i++)
-                offset += glyphs[i];
-            const uint16_t *g = (const uint16_t *)(glyphs + offset);
+            const uint16_t *g = glyph(ch);
             for (int row = 0; row < 12; row++)
                 for (int col = 0; col < 16; col++)
                     if (g[row] & (1u << col))

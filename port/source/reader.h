@@ -15,3 +15,7 @@ void reader_cycle(void);
 const char *reader_encoding(void);
 int read_codepoint(FILE *file, Encoding enc);
 uint32_t reader_layout(void);
+
+unsigned label_char(const char **text);
+bool label_bitmap(uint16_t *screen, unsigned x, unsigned y, unsigned height, unsigned lines,
+                  uint16_t color, const char *text);

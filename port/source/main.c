@@ -174,8 +174,10 @@ static void header(PrintConsole *screen, const char *title)
 
 static void label(const char *s, int limit)
 {
-    for (; limit && *s; limit--, s++)
-        putchar((unsigned char)*s < 32 ? '?' : *s);
+    while (limit-- && *s) {
+        unsigned ch = label_char(&s);
+        putchar(ch < 127 ? ch : '?');
+    }
 }
 
 static void back(void);
@@ -259,9 +261,15 @@ static void draw(void)
     }
     if (mode == MUSIC || mode == FOLDER) {
         header(&top, mode == MUSIC ? "Now playing" : "Moonshell-next");
+        static bool painted;
+        if (painted && mode == FOLDER)
+            skin_draw(wall, false, -1);
+        painted = false;
         if (count) {
             printf("\n ");
-            label(items[cursor].name, 90);
+            painted = label_bitmap(wall, 8, 24, 12, 2, 0xffff, items[cursor].name);
+            if (!painted)
+                label(items[cursor].name, 90);
         }
         if (mode == MUSIC) {
             if (tracks) {
@@ -280,7 +288,7 @@ static void draw(void)
         }
     }
     int row = (rows == 14 && mode == FOLDER && count) ? 4 + cursor % rows : -1;
-    if (row != selected_row || (mode == FOLDER && rows != 14)) {
+    if (row != selected_row || mode == FOLDER) {
         skin_draw(sub, true, row);
         selected_row = mode == FOLDER && rows != 14 ? -3 : row;
     }
@@ -302,7 +310,9 @@ static void draw(void)
                 consoleSetColor(&bottom, light ? CONSOLE_BLACK : CONSOLE_WHITE);
                 consoleSetCursor(&bottom, large ? 5 : 3,
                                  4 + (i % rows) * (large ? 4 : 2) + (large ? 1 : 0));
-                label(items[i].name, large ? 26 : 28);
+                if (!label_bitmap(sub, large ? 40 : 24, 32 + (i % rows) * (large ? 32 : 16) + 2, 12,
+                                  1, light ? 0x8000 : 0xffff, items[i].name))
+                    label(items[i].name, large ? 26 : 28);
                 if (large) {
                     consoleSetCursor(&bottom, 5, 6 + (i % rows) * 4);
                     printf("%s", (const char *[]){"Folder", "Audio", "Image", "Text", "Video",
@@ -314,7 +324,9 @@ static void draw(void)
             consoleSetColor(&bottom, i == cursor ? CONSOLE_YELLOW : CONSOLE_WHITE);
             printf("%c %s ", i == cursor ? '>' : ' ',
                    (const char *[]){"DIR", "MUS", "IMG", "TXT", "DPG", "SKN"}[items[i].kind]);
-            label(items[i].name, 24);
+            if (!label_bitmap(sub, 48, 32 + (i % rows) * 8, 8, 1, i == cursor ? 0x83ff : 0xffff,
+                              items[i].name))
+                label(items[i].name, 24);
         }
         consoleSetCursor(&bottom, 0, 19);
         consoleSetColor(&bottom, CONSOLE_LIGHT_CYAN);
@@ -340,8 +352,7 @@ static void back(void)
 {
     if (mode == MUSIC) {
         prefs.music = volume;
-        if (cover)
-            skin_draw(wall, false, -1);
+        skin_draw(wall, false, -1);
         cover = false;
     }
     if (mode == VIDEO)
@@ -415,6 +426,7 @@ static void open_item(void)
         }
     }
     if (item.kind == MUSIC) {
+        skin_draw(wall, false, -1);
         cover = !prefs.hide_covers && art_show(item.name, wall);
         if (!audio_open(item.name)) {
             if (cover)
