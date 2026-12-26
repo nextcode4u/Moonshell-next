@@ -18,6 +18,26 @@ The host tests need Linux, FFmpeg, Python 3 and C/C++ compilers with AddressSani
 
 Run `bash scripts/build_test.sh` in a complete Git checkout with BlocksDS 2.1.0, GCC, Python 3, zip and unzip. The script exports HEAD, runs the host suite, rebuilds all four targets and compares the compiled ARM7 with the SDK core. It keeps link maps and the diagnostic outside the installable ZIP. Uncommitted changes are excluded.
 
+## Storage and compatibility pass
+
+In melonDS, the DS image had a FAT16 volume and a WAV spread over 47 extents. The DSi image had FAT32 with 32 KiB clusters and a WAV in 94 extents. Each also contained 999 text files. Both listed 1,000 items and returned to the selected file after playback. The DSi test used silent PCM. The DS test used the stereo channel fixture.
+
+| Playback checks | DS | DSi |
+|---|---:|---:|
+| Folder scan | 213 ms | 210 ms |
+| Longest audio service gap | 33 ms | 16 ms |
+| Late updates | 0 of 333 | 0 of 507 |
+
+These are emulator measurements with different media and skins. The 256 KiB VRAM figure is the A+C bank reservation. Data from stack checkpoints and sampled heap room can miss transient peaks. A separate 32 kHz slow-buffer run showed a 255 ms buffer and zero late updates in 679 checks.
+
+Run `python3 scripts/storage_fixture.py /tmp/test.img` with dosfstools and mtools. Add `--dsi` for a sparse 4 GiB image. This creates a new file and rejects an existing destination. It verifies the extent count and reads the WAV back. The generator deliberately maximizes fragmentation, so the new FAT16 layout differs from the initial test.
+
+The host list test sorts 32,768 UTF-8 names. Parser tests cover 4,000 malformed tag and RIFF inputs, truncated IPK previews, indexed and direct color, BMP downsampling, THM0 bounds, grouped WMA streams and extensible PCM. The MIDI state tests cover key release and pedal behavior. They cannot assess tone or envelope accuracy.
+
+In DS emulation, a 3072 by 1536 BMP opened as a reduced preview. A synthetic two-page IPK opened and changed pages. DPG4 played and sought with a WAV segment and a thumbnail. A UTF-8 copy retained its byte-order mark and normalized CRLF to LF. A long SELECT press produced a 256 by 384 BMP. A homebrew probe read the final byte of its 8 MiB NitroFS payload on both storage paths. Its executable sections were small.
+
+Tested 29 skin files from 28 entries in the [Kernel Themes collection](https://themes.flashcarts.net/moonshell2/) against the [catalog revision](https://github.com/flashcarts/kernel-themes/tree/1901b581381bda28fb3f588b1a2ca47e065ae00f/_moonshell2). Okami and TWEWY Alternate had compressed clock panels over 48 KiB. After deferred panel loading, all 29 supplied both row styles, music and movie controls and three clock panels in the host renderer. No community files are bundled. Visual matching across every screen remains open.
+
 ## External launch, skins and codecs
 
 - An authored NDS probe launched from both a DLDI image and DSi SD in melonDS. A separate TXT handler received two arguments, read the file with a space in its name and found the short alias in the generated EXT0 record. A second player launched by full path opened the storage probe and returned to the player on START in both modes.

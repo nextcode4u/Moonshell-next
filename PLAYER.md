@@ -12,11 +12,13 @@ To update, back up the app files you use and replace them. To roll back, restore
 - Tap **Clock** in the header for the time. Use L/R to change the style, Left/Right to browse months, A for today and B to return.
 - Tap **Recent** or hold L and press SELECT. X turns history on or off and saves the current settings. History starts off. When enabled it remembers up to eight files as you close them. Press Y twice to clear the list. Turning it off keeps the saved list.
 - Drag the right edge to jump through a long folder. Tap its arrows to move one item. In the song list, tap the bar to jump.
+- Flick the list to keep moving after release. Touch again or press a key to stop it. Numbers sort naturally, so Volume 2 comes before Volume 10.
+- Hold SELECT for three seconds in the browser to save a BMP of both screens under `/moonshell-next/screenshots/`. A short press opens Options when released.
 - Drag the list to scroll. Tap an item to select it and tap it again to open it.
 - X toggles hidden files. Y toggles system files. START exits to the environment provided by your launcher.
 - Press SELECT for **Options**. Use Up/Down to choose a setting and A or Left/Right to change it. Press SELECT again to save, or B to cancel.
 
-Options include language, cover art, folder playback and file filters. **Bottom light** turns off the lower screen during playback after 5, 10 or 15 seconds. The default is off. Tap once to wake the controls. The language picker has 15 choices. Arabic, Russian, both Japanese profiles, Simplified Chinese, Traditional Chinese and Korean have built-in control fonts. The two Japanese entries share the same fixed-width menu glyphs. Save the selection with SELECT before opening the separate tools. Some startup errors and technical details remain English.
+Options include language, cover art, folder playback and file filters. **Bottom light** turns off the lower screen during playback after 5, 10 or 15 seconds. The default is off. Tap once to wake the controls. The language picker has 15 choices. Arabic, Russian, both Japanese profiles, Simplified Chinese, Traditional Chinese and Korean have built-in control fonts. The Japanese entries share menu glyphs. Fixed Japanese uses half and full cells for reader text and bitmap filenames. Next looks for a matching installed Japanese, Korean, Chinese or Western font pair when a custom pair is absent. Save the selection with SELECT before opening the separate tools. Some startup errors and technical details remain English.
 
 ## Accessories and homebrew
 
@@ -42,17 +44,17 @@ Next checks that folder before `/moonshl2/extlink/`. A plain extension name take
 | Y | Browse audio in this folder while the current track plays |
 | SELECT | Cycle the playback timer through 5, 15, 30, 60, 90 minutes and off |
 
-Tap the playback bar to seek. In the track list, a skin icon or `*` marks the playing file. Press A to switch tracks or B to return to the controls. The timer stops playback and returns to the browser. It never powers off the console.
+Tap the playback bar to seek. Press X in the track list to show the entire current folder, then X again to filter to tracks. Audio continues while you browse. Opening another item stops the current file. In the track list, a skin icon or `*` marks the playing file. Press A to switch tracks or B to return to the controls. The timer stops playback and returns to the browser. It never powers off the console.
 
 With a compatible skin, the music buttons run from previous, pause or resume, next, to stop. The middle button below them changes the play mode. In video, the arrows jump five seconds. Tap the vertical volume bar to set the level and the bottom strip to change the timer.
 
 **Once** stops at the end of the track. **Folder** continues to the last song. **Repeat 1** repeats the current track. **Loop all** wraps around the folder. **Shuffle** chooses another song when possible. Save your choice in Options.
 
-Try WAV, MP2, MP3, Ogg Vorbis, FLAC, 8-, 16- or 24-bit mono or stereo TTA1, AAC-LC in M4A or MP4, and DPG with MP2 or embedded Ogg Vorbis sound. MP4 plays audio only. Classic WMAv1 and WMAv2 work with a single audio stream in fixed-packet ASF files. Seeking is approximate. WMA Pro, Lossless, Voice, protected audio and grouped compressed ASF payloads are unsupported. Protected files and HE-AAC are unsupported. MPEG seeking and duration are approximate. Mono and stereo sample rates from 8 to 48 kHz are supported. Rates above 32,768 Hz are halved for output.
+Try PCM WAV (8, 16, 24 or 32 bits, including extensible PCM), MP2, MP3, Ogg Vorbis, FLAC, 8-, 16- or 24-bit mono or stereo TTA1, AAC-LC in M4A or MP4, and DPG with MP2, embedded Ogg Vorbis or a complete PCM WAV stream. DPG files with a THM0 thumbnail show it after a short pause. MP4 plays audio only. Classic WMAv1 and WMAv2 work with a single audio stream in fixed-packet ASF files. Seeking is approximate. WMA Pro, Lossless, Voice, protected audio and grouped compressed ASF payloads are unsupported. Protected files and HE-AAC are unsupported. MPEG seeking and duration are approximate. Mono and stereo sample rates from 8 to 48 kHz are supported. Rates above 32,768 Hz are halved for output.
 
 MP3 and M4A can display the title, artist and an embedded JPEG or PNG. MP3 uses ID3v2.3 or v2.4 tags. Folder pictures can use `jacket.bmp`, `cover.jpg` or `cover.png`.
 
-**MIDI** needs a user-supplied `/moonshell-next/bank.sf2`. Try a small SoundFont up to 768 KiB on DS or 4 MiB on DSi. Seeking skips notes already in progress.
+**MIDI** needs a user-supplied `/moonshell-next/bank.sf2`. Try a small SoundFont up to 768 KiB on DS or 4 MiB on DSi. Seeking restarts held notes, including pedal-held notes, using the current program. A restarted note can sound different from its original attack.
 
 **Tracker modules** can be MOD, XM, S3M or IT. The file limit is 512 KiB on DS and 4 MiB on DSi. Playback stops at the first loop.
 
@@ -71,13 +73,28 @@ The player also reads key repeat, game music track limits and MIDI voice and vol
 
 For a simpler interface, add `ChildrenMode=1` under `[System]`. This hides Options, recent files, hidden and system file toggles, skin files, row switching copy editing, external handlers and NDS launching. Bookmarks, playback and launcher shortcuts remain available. It provides no access control.
 
+Other optional switches belong in their own sections of the same INI file. Leave a key out to retain the default.
+
+| Section | Key | Behavior in Next |
+|---|---|---|
+| DiskAdapter | `SlowDiskAccess=1` | Doubles the playback buffer to 8,192 output frames. This uses extra memory and can increase control latency. |
+| PlayList | `IgnorePlayMode_AlwaysOne_FromUserRequest=1` | Manual previous and next use folder order even during shuffle. |
+| FileList | `WhenMusicShowMP3Cnt=0` | Start audio with the folder visible. Use 1 for the control screen. |
+| TextPlugin | `AlwayUseTextEditor=1` | Open the copy editor when a text file opens. The spelling is intentional. ChildrenMode disables editing. |
+| System | `StartupButtons` | Optional Next-only prompt. Enter 4 to 12 uppercase letters from A, B, X, Y, L and R. Press those keys one at a time at startup. START exits. |
+
+The optional startup sequence is visible in the INI file. Anyone with access to the card can remove it. Delete the line or set it to 0 to disable the prompt. It provides no protection for card contents.
+
 ### Checking a playback problem
 
-After stopping the file, press SELECT and then START. Photograph **Playback checks** before starting another file. See [hardware checks](HARDWARE.md) for the optional test kit.
+After stopping the file, press SELECT and then START. Photograph **Playback checks** before starting another file. See [hardware checks](HARDWARE.md) for the optional test kit. ARM9 SP* shows the deepest stack sample observed at instrumented points. VRAM A+C shows the fixed bank allocation. The Files line reports the last scan size and elapsed milliseconds. RAM counts 4 KiB filename blocks.
 
 ## Pictures and skins
 
-Open a JPEG, PNG, BMP or still GIF. Press A to switch between fit and original size. Use the D-pad to pan or tap to zoom and drag to pan. JPEGs follow EXIF orientation. Leave a JPEG highlighted for a moment to see its embedded thumbnail if present. If the full image exceeds memory limits, **Embedded preview only** identifies the smaller picture.
+Open a JPEG, PNG, BMP or still GIF. Press A for original size and again to fit. Y selects 50% and X selects 200%. L/R steps through pictures in this folder. Oversized uncompressed 24- and 32-bit BMPs can open as reduced previews.
+
+For PackedImages01 IPK archives, L/R changes pages. Next reads indexed or 15-bit embedded previews. A compatible external IPK app still takes precedence for full-resolution decoding.
+Use the D-pad to pan or tap to zoom and drag to pan. JPEGs follow EXIF orientation. Leave a JPEG highlighted for a moment to see its embedded thumbnail if present. If the full image exceeds memory limits, **Embedded preview only** identifies the smaller picture.
 
 Open a compatible `.skn` to try its backgrounds, row graphics and icons. Skins can also supply list text colors, the scrollbar, music and video buttons, setup backgrounds and the clock. Missing controls use the built-in layout. Tap Single or Double in the header to change row size. Press SELECT twice to save. The fallback skin paths are `/moonshell-next/default.skn`, `/fishell2/skins/default.skn` and `/moonshl2/internal/default.skn`.
 
@@ -93,7 +110,7 @@ For multilingual filenames and text, supply matching MoonShell `font12.glf` and 
 
 Press L to save to one of four slots. R opens the load screen. Use Up/Down and A, or tap a row to select and again to confirm. B cancels. Y saves directly to slot one and SELECT reloads it. Existing Next bookmarks occupy slot one. Use the same font layout. The limit is 512 pages per document.
 
-Press A to edit a copy of an ASCII file up to 128 KiB. Type on the touch keyboard and move with the D-pad. L/R jumps to the beginning or end. START writes a numbered copy in the same folder with LF line endings. B cancels.
+Press A to edit a copy of an ASCII or UTF-8 file up to 128 KiB. The cursor and backspace move by code point. The on-screen keyboard inserts ASCII. UTF-8 byte-order marks are preserved. Use the keyboard and move with the D-pad. L/R jumps to the beginning or end. START writes a numbered copy in the same folder with LF line endings. B cancels.
 
 ## Voice recorder
 

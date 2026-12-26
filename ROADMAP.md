@@ -5,7 +5,7 @@
 - BlocksDS player, storage probe and voice recorder build separately.
 - Tested browsing, playback, seeking and returning to the selected file in melonDS.
 - Classic skins can supply backgrounds, list colors, two row sizes, scrollbars, the clock and music and movie controls.
-- The reader supports several encodings, manual bookmarks and editing ASCII copies.
+- The reader supports several encodings, manual bookmarks and editing ASCII and UTF-8 copies.
 - AAC-LC playback, covers and seeking worked on the diagnostic M4A. MP4 playback is audio only.
 - MOD, XM, S3M, IT, MIDI, NSF and SPC have passed silent tests. Audible playback still needs validation.
 
@@ -21,16 +21,16 @@ once the full behavior inventory is available. Keep hardware results separate.
 
 | Area | Checked locally | Still open |
 |---|---|---|
-| Browser | Touch scroll, row sizes, optional recent files and filtered browsing | Flick inertia, 1,000 entries and fragmented cards |
-| Theme | Clocks, pressed scrollbar, reader, bookmark, setup, accessory and media panels, zlib splash | Other splash encodings, remaining dialogs, colors and pixel comparison |
-| Playback | Common audio, TTA1 8/16/24-bit input, WMAv1/2 and play order | Other ASF layouts and physical listening tests |
-| Movies | DPG with MP2 and a synthetic Ogg Vorbis stream | Remaining encodings and real-time sync on hardware |
-| Images | EXIF orientation, embedded JPEG previews and touch zoom | Large image behavior and IPK |
+| Browser | Flick scrolling, natural ordering, screenshots, 1,000 files on fragmented images | Slow physical card latency and larger real libraries |
+| Theme | Clocks, pressed scrollbar, reader, bookmark, setup, accessory and media panels, zlib splash | Other splash encodings, remaining dialogs, color matching and pixel comparison |
+| Playback | Common audio, TTA1 8/16/24-bit input, WMAv1/2 including grouped payloads and play order | Other ASF layouts and physical listening tests |
+| Movies | MP2, Vorbis and PCM WAV in DPG, THM0 previews | Remaining encodings and real-time sync on hardware |
+| Images | EXIF, 50/100/200% zoom, large BMP and IPK previews | Large JPEGs without previews and full-resolution IPK bodies |
 | Reader | Encoding picker, CP932, touch paging and four bookmarks | More real documents, missing glyphs and editor coverage |
-| Languages | 129 labels across all 15 choices | Separate Japanese font metrics, untranslated strings, Arabic layout and native review |
-| Preferences | Key repeat, game audio, MIDI and simplified ChildrenMode | Password, cache, logging and expansion accessories |
+| Languages | 129 labels across all 15 choices | Untranslated strings, Arabic layout and native review |
+| Preferences | Key repeat, game audio, MIDI, simplified ChildrenMode, optional startup buttons and slow-card buffering | Original password format, cache behavior, logging and expansion accessories |
 | Utilities | Recorder, alarm, accessories and read-only file scan | Alarm sound, recorder input, original disk checks and external tools |
-| Launcher | Direct NDS, argv, EXT0 output and cooperative return on DS and DSi in melonDS | Physical cards, large apps and nonstandard exits |
+| Launcher | Direct NDS, argv, EXT0 output and cooperative return and an 8 MiB NitroFS payload in melonDS | Physical cards, large ARM sections and nonstandard exits |
 | Devices | DS and DSi emulation | Physical DLDI and DSi SD, lid, memory and sustained playback |
 
 ## Next checks

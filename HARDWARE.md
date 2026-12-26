@@ -14,6 +14,7 @@ Physical results are still pending. These checks use a separate folder and leave
 |---|---|
 | 08 Lossless | Compare stereo playback with file 01. Seek both directions, pause and resume. |
 | 09 Vorbis sync | Repeat the channel and seek checks from file 04. |
+| 12 Preview and PCM | Leave highlighted to see the green and blue preview. Open it and compare channel timing before and after a seek. |
 | 10 Mono | Check low-bitrate WMAv1. Both speakers should sound alike. |
 | 11 Stereo | Listen for WMAv2 side changes and test seeking. |
 | 01 Left and right | Sound should start on the left and switch sides every two seconds. Pause with A, press Right once, resume with A and stop with B. The same file should stay selected. |
@@ -56,3 +57,8 @@ Use a disposable card to run X in the storage probe. Cancel one scan with B and 
 ## Accessories
 
 Launch the player by full path, then hold R and press SELECT. Open the storage probe and press START. Note whether it returns to MoonShell, the launcher or another screen. Repeat on DSi SD and on a flashcart. For a classic handler test, use a separate card with a backup of extlink.dat. Check one filename with spaces and another with non-Latin characters.
+
+
+## Slow cards
+
+Record the card and launcher, then run the same track with SlowDiskAccess disabled and enabled. Photograph Playback checks after each run. Note any audible skip or delayed button response separately. Repeat after closing and reopening the lid. Use expendable copies for the editor and verify the original survives. Test the default album view and a skin with larger panels.
