@@ -7,6 +7,7 @@
 #include <strings.h>
 #include <string.h>
 #include "folder.h"
+#include "listing.h"
 #include <unistd.h>
 #include <errno.h>
 #include <sys/stat.h>
@@ -42,6 +43,8 @@ typedef struct {
     unsigned bytes;
 } Entry;
 static Entry *items;
+static Names names_pool;
+static Flick motion;
 static int count, cursor, capacity;
 // A queue stores indices into the current listing. It never duplicates paths.
 static uint16_t *queue;
@@ -115,14 +118,19 @@ static int compare(const void *a, const void *b)
     const Entry *x = a, *y = b;
     if ((x->kind == FOLDER) != (y->kind == FOLDER))
         return x->kind == FOLDER ? -1 : 1;
-    return strcasecmp(x->name, y->name);
+    return file_order(x->name, y->name);
 }
 
 static void scan_folder(const char *select, bool explicit_target)
 {
     void *dir = folder_open();
-    for (int i = 0; i < count; i++)
-        free(items[i].name);
+    motion = (Flick){0};
+    names_clear(&names_pool);
+    if (capacity > 256) {
+        free(items);
+        items = NULL;
+        capacity = 0;
+    }
     count = cursor = 0;
     if (!dir) {
         notice = tr(UI_BAD_DIR);
@@ -167,7 +175,7 @@ static void scan_folder(const char *select, bool explicit_target)
             items = p;
             capacity = n;
         }
-        char *copy = strdup(name);
+        char *copy = names_add(&names_pool, name);
         if (!copy) {
             notice = tr(UI_FULL);
             break;
@@ -1191,7 +1199,7 @@ static void recents(void)
 static bool pen(unsigned keys)
 {
     static bool active, drag, scrolling;
-    static int x, y, last;
+    static int x, y, last, previous, velocity;
     if (mode != FOLDER || (keys & ~KEY_TOUCH)) {
         skin_press(-1);
         active = false;
@@ -1204,7 +1212,8 @@ static bool pen(unsigned keys)
             if (!(keys & KEY_TOUCH))
                 return false;
             x = p.px;
-            y = last = p.py;
+            previous = y = last = p.py;
+            velocity = 0;
             active = true;
             scrolling = x >= 242 && y >= LIST_TOP && count > rows;
             drag = scrolling;
@@ -1227,6 +1236,13 @@ static bool pen(unsigned keys)
             cursor = target;
             return true;
         }
+        int dy = previous - p.py;
+        previous = p.py;
+        if (dy > 32)
+            dy = 32;
+        if (dy < -32)
+            dy = -32;
+        velocity = (velocity + dy * 8) / 2;
         if (abs(p.py - y) > 5 || abs(p.px - x) > 5)
             drag = true;
         if (!drag || !count || y < LIST_TOP || y >= 192)
@@ -1251,8 +1267,11 @@ static bool pen(unsigned keys)
         skin_press(-1);
         return true;
     }
-    if (drag)
+    if (drag) {
+        if (y >= LIST_TOP && count && abs(velocity) >= 40)
+            motion = (Flick){velocity, 0};
         return false;
+    }
     if (y < 16 && x < 112 && !plugins.children) {
         recents();
         return true;
@@ -1692,6 +1711,18 @@ int main(int argc, char **argv)
             if (queue || (mode != MUSIC && mode != VIDEO))
                 repeat |= KEY_LEFT | KEY_RIGHT;
             unsigned k = keysDown() | (keysDownRepeat() & repeat);
+            if (k || keysHeld() || mode != FOLDER)
+                motion = (Flick){0};
+            if (motion.speed) {
+                int step = flick_step(&motion, rows == PLAIN_ROWS ? 8 : large ? 32 : 16);
+                if (step) {
+                    int next = cursor + step;
+                    if (next < 0 || next >= count)
+                        motion = (Flick){0};
+                    cursor = next < 0 ? 0 : next >= count ? count - 1 : next;
+                    draw();
+                }
+            }
             k = filter_idle(k);
             if (k & KEY_START) {
                 back();
