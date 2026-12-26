@@ -5,6 +5,8 @@ The Makefile uses the BlocksDS 2.1.0 ARM9 rules and rebuilds the [stock Maxmod A
 | Component | Source | Terms and changes |
 |---|---|---|
 | Project | [FishShell2 snapshot](https://github.com/ipwndev/fishshell2/tree/9173b12ff2b8295f2aaf1a1423418072f2f5e2a4) | See [project license](../source/license.txt). Retain the inherited project license with this target. |
+| AAC-LC | [FAAD2 2.11.4](https://github.com/knik0/faad2/tree/2.11.4) | GPL-2.0-or-later. Fixed-point LC-only build with an explicit section bound. Code from FAAD2 is copyright (c) Nero AG, www.nero.com |
+| MP4 reader | [minimp4 06f20cb](https://github.com/lieff/minimp4/tree/06f20cb7a5bb6efd3899eb7e1ff920782cb98392) | CC0. Reduced allocation ceiling, disabled timestamp tables and added bounded cover offsets. |
 | MPEG audio | [libmad](../source/arm9/source/plugin/Sound/libmp3) | GPL-2.0-or-later. Corrected the declared output span of fastsdct. |
 | Vorbis | [Tremor](../source/arm9/source/plugin/Sound/libogg/COPYING) | Xiph BSD-style license. Excluded legacy plugin includes and initialized the raw-seek end-of-stream flag. |
 | Tracker modules | [libxmp-lite 4.7.4](https://github.com/libxmp/libxmp/releases/tag/libxmp-4.7.4) | MIT. Original source and notices retained. Archive SHA-256 `d4b6108b6e8c7ecc106403bc4bab28fb46686867a7b5247567371ad557634c12`. |

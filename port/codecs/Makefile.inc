@@ -2,3 +2,8 @@ XMP := codecs/xmp
 INCLUDEDIRS += $(XMP)/include/libxmp-lite
 SOURCES_C += $(filter-out $(XMP)/src/md5.c,$(wildcard $(XMP)/src/*.c $(XMP)/src/loaders/*.c))
 build/$(NAME)/$(XMP)/%.o: CFLAGS += -DLIBXMP_STATIC -DLIBXMP_CORE_PLAYER -DLIBXMP_NO_DEPACKERS -DLIBXMP_NO_PROWIZARD
+
+FAAD := codecs/faad
+SOURCES_C += $(wildcard $(FAAD)/libfaad/*.c)
+INCLUDEDIRS += $(FAAD)/include
+build/$(NAME)/$(FAAD)/%.o: CFLAGS += -I$(FAAD)/libfaad -DHAVE_STDINT_H=1 -DHAVE_STRING_H=1 -DHAVE_STRINGS_H=1 -DHAVE_INTTYPES_H=1 -DHAVE_SYS_TYPES_H=1 -DFIXED_POINT -DLC_ONLY_DECODER -DDISABLE_SBR -DPACKAGE_VERSION='"2.11.4"' -fwrapv

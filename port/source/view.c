@@ -1,6 +1,7 @@
 #include <nds.h>
 #include "view.h"
 #include "art.h"
+#include "aac.h"
 #include <strings.h>
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
@@ -114,10 +115,14 @@ bool art_show(const char *path, uint16_t *dst, TrackInfo *info, bool show_cover)
 {
     *info = (TrackInfo){0};
     const char *ext = strrchr(path, '.');
-    if (ext && !strcasecmp(ext, ".mp3")) {
+    bool mp4 = aac_file(ext);
+    if (mp4)
+        aac_metadata(info);
+    if ((mp4 && info->bytes && show_cover) || (ext && !strcasecmp(ext, ".mp3"))) {
         FILE *f = fopen(path, "rb");
         if (f) {
-            id3_scan(f, info, show_cover);
+            if (!mp4)
+                id3_scan(f, info, show_cover);
             bool ok =
                 info->bytes && !fseek(f, info->offset, SEEK_SET) && thumbnail(f, info->bytes, dst);
             fclose(f);

@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+dir=$(mktemp -d)
+trap 'rm -r "$dir"' EXIT
+lib=codecs/faad
+cc -std=gnu11 -g -fsanitize=address -no-pie -fwrapv -DFIXED_POINT -DLC_ONLY_DECODER -DDISABLE_SBR \
+    -DHAVE_STDINT_H=1 -DHAVE_INTTYPES_H=1 -DHAVE_STRING_H=1 -DHAVE_STRINGS_H=1 -DHAVE_SYS_TYPES_H=1 \
+    '-DPACKAGE_VERSION="2.11.4"' -I"$lib/include" -I"$lib/libfaad" source/aac.c tests/aac.c "$lib"/libfaad/*.c -lm -o "$dir/check"
+cd "$dir"
+ffmpeg -v error -f lavfi -i 'anullsrc=r=32000:cl=stereo:d=3' -c:a aac raw.m4a
+ffmpeg -v error -f lavfi -i 'color=blue:size=24x24:d=1' -frames:v 1 -threads 1 test.png
+ffmpeg -v error -i raw.m4a -i test.png -map 0:a -map 1:v -c copy -disposition:v attached_pic \
+    -metadata title='Test title' -metadata artist='Audio test' tag.m4a
+ffmpeg -v error -f lavfi -i 'anullsrc=r=44100:cl=mono:d=3' -c:a aac -movflags +faststart mono.mp4
+head -c 32 tag.m4a > reject.m4a
+"$dir/check" tag.m4a mono.mp4 reject.m4a

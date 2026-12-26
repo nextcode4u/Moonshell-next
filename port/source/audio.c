@@ -4,6 +4,8 @@
 #include <strings.h>
 #include "audio.h"
 #include "tracker.h"
+#include "aac.h"
+static bool container_audio;
 static bool tracker;
 #include "midi.h"
 static bool midi;
@@ -148,6 +150,13 @@ static int16_t sample(mad_fixed_t value)
 
 static unsigned read_pcm(int16_t *dst, unsigned count)
 {
+    if (container_audio) {
+        bool error = false;
+        unsigned got = aac_read(dst, count, &error);
+        if (error)
+            audio_error = "AAC read failed";
+        return got;
+    }
     if (tracker) {
         bool error = false;
         unsigned got = tracker_read(dst, count, &error);
@@ -228,7 +237,7 @@ static mm_word fill(mm_word count, mm_addr buffer, mm_stream_formats format)
         if (got < count) {
             eof = true;
             if (ferror(file) ||
-                (!tracker && !midi && !game && !mpeg &&
+                (!container_audio && !tracker && !midi && !game && !mpeg &&
                  position < ((vorbis || flac) ? decoded_frames : wave.bytes / wave.stride)))
                 audio_error = "Audio read failed";
         }
@@ -244,6 +253,9 @@ void audio_close(void)
 {
     if (running)
         mmStreamClose();
+    if (container_audio)
+        aac_close();
+    container_audio = false;
     if (tracker)
         tracker_close();
     tracker = false;
@@ -310,7 +322,13 @@ bool audio_open(const char *path)
         return false;
     }
     const char *ext = strrchr(path, '.');
-    if (tracker_file(ext)) {
+    if (aac_file(ext)) {
+        if (!aac_open(file, &rate)) {
+            audio_error = "Requires AAC-LC audio";
+            goto fail;
+        }
+        container_audio = true;
+    } else if (tracker_file(ext)) {
         if (!tracker_open(file, isDSiMode())) {
             audio_error = "Invalid or oversized module";
             goto fail;
@@ -400,6 +418,8 @@ fail:
 unsigned audio_seconds(void) { return rate ? position / rate : 0; }
 unsigned audio_length(void)
 {
+    if (container_audio)
+        return aac_length();
     if (tracker)
         return tracker_length();
     if (midi)
@@ -424,13 +444,14 @@ void audio_seek(int seconds)
     position = (unsigned)target * rate;
     if (movie)
         remaining = end - first - (uint64_t)target * bitrate / 8;
-    bool ok = tracker  ? tracker_seek(target)
-              : midi   ? midi_seek(target)
-              : game   ? !gme_seek(game, target * 1000L)
-              : flac   ? drflac_seek_to_pcm_frame(flac, position)
-              : vorbis ? !ov_pcm_seek(&ogg, position)
-              : mpeg   ? reset_mpeg(first + (uint64_t)target * bitrate / 8)
-                       : !fseek(file, wave.start + position * wave.stride, SEEK_SET);
+    bool ok = container_audio ? aac_seek(target)
+              : tracker       ? tracker_seek(target)
+              : midi          ? midi_seek(target)
+              : game          ? !gme_seek(game, target * 1000L)
+              : flac          ? drflac_seek_to_pcm_frame(flac, position)
+              : vorbis        ? !ov_pcm_seek(&ogg, position)
+              : mpeg          ? reset_mpeg(first + (uint64_t)target * bitrate / 8)
+                              : !fseek(file, wave.start + position * wave.stride, SEEK_SET);
     if (!ok) {
         audio_error = "Seek failed";
         eof = true;

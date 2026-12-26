@@ -1,0 +1,192 @@
+#include "aac.h"
+#include <limits.h>
+#include <strings.h>
+#include <string.h>
+#include <neaacdec.h>
+#define MINIMP4_IMPLEMENTATION
+#define NDEBUG
+#include "../codecs/minimp4/minimp4.h"
+
+// Code from FAAD2 is copyright (c) Nero AG, www.nero.com
+// The demuxer requests individual bytes. Keep sequential reads off the FAT path.
+static struct {
+    FILE *file;
+    long size, base;
+    unsigned cached;
+    uint8_t page[8192], packet[8192];
+    MP4D_demux_t demux;
+    NeAACDecHandle decoder;
+    unsigned track, index, total, priming, hz, channels, pos, available;
+    int16_t *pcm;
+    bool opened;
+} aac;
+
+static int fetch(int64_t offset, void *buffer, size_t n, void *token)
+{
+    (void)token;
+    if (offset < 0 || offset > aac.size || n > (size_t)(aac.size - offset))
+        return 1;
+    uint8_t *out = buffer;
+    while (n) {
+        if (offset < aac.base || offset >= aac.base + aac.cached) {
+            long base = (long)offset & ~8191L;
+            if (base != aac.base + (long)aac.cached || !aac.cached)
+                if (fseek(aac.file, base, SEEK_SET))
+                    return 1;
+            aac.base = base;
+            aac.cached = fread(aac.page, 1, sizeof(aac.page), aac.file);
+            if (ferror(aac.file) || offset - base >= aac.cached)
+                return 1;
+        }
+        unsigned start = (unsigned)(offset - aac.base);
+        size_t part = aac.cached - start;
+        if (part > n)
+            part = n;
+        memcpy(out, aac.page + start, part);
+        n -= part;
+        out += part;
+        offset += part;
+    }
+    return 0;
+}
+
+bool aac_file(const char *ext)
+{
+    return ext &&
+           (!strcasecmp(ext, ".m4a") || !strcasecmp(ext, ".mp4") || !strcasecmp(ext, ".3gp"));
+}
+
+void aac_close(void)
+{
+    if (aac.decoder)
+        NeAACDecClose(aac.decoder);
+    if (aac.opened)
+        MP4D_close(&aac.demux);
+    memset(&aac, 0, sizeof(aac));
+}
+
+static bool next_block(void)
+{
+    while (aac.index < aac.total) {
+        unsigned bytes = 0, dts = 0, pts = 0, duration = 0;
+        int sync = 0;
+        uint64_t offset = MP4D_frame_offset(&aac.demux, aac.track, aac.index++, &bytes, &dts, &pts,
+                                            &duration, &sync);
+        if (!bytes || bytes > sizeof(aac.packet) || offset > (uint64_t)aac.size ||
+            fetch(offset, aac.packet, bytes, NULL))
+            return false;
+        NeAACDecFrameInfo info = {0};
+        aac.pcm = NeAACDecDecode(aac.decoder, &info, aac.packet, bytes);
+        if (info.error)
+            return false;
+        if (!info.samples)
+            continue;
+        if (!aac.pcm || info.channels != aac.channels || info.samplerate != aac.hz ||
+            info.samples % aac.channels || info.samples / aac.channels > 1024)
+            return false;
+        aac.pos = 0;
+        aac.available = info.samples / aac.channels;
+        return true;
+    }
+    return false;
+}
+
+bool aac_open(FILE *file, unsigned *rate)
+{
+    aac_close();
+    aac.file = file;
+    if (fseek(file, 0, SEEK_END) || (aac.size = ftell(file)) < 16 ||
+        !MP4D_open(&aac.demux, fetch, NULL, aac.size))
+        goto fail;
+    aac.opened = true;
+    for (unsigned i = 0; i < aac.demux.track_count; i++) {
+        MP4D_track_t *t = &aac.demux.track[i];
+        if (t->handler_type != MP4D_HANDLER_TYPE_SOUN || !t->dsi || t->dsi_bytes < 2 ||
+            t->dsi_bytes > 64 || !t->sample_count || (t->dsi[0] >> 3) != 2 || (t->dsi[1] & 4))
+            continue;
+        unsigned ch = (t->dsi[1] >> 3) & 15;
+        if (ch != 1 && ch != 2)
+            continue;
+        unsigned long hz = 0;
+        unsigned char channels = 0;
+        aac.decoder = NeAACDecOpen();
+        if (!aac.decoder || NeAACDecInit2(aac.decoder, t->dsi, t->dsi_bytes, &hz, &channels) != 0 ||
+            channels < 1 || channels > 2 || hz < 8000 || hz > 48000)
+            goto fail;
+        aac.track = i;
+        aac.total = t->sample_count;
+        aac.channels = channels;
+        aac.hz = hz;
+        if (!next_block())
+            goto fail;
+        aac.priming = aac.index - 1;
+        *rate = hz;
+        return true;
+    }
+fail:
+    aac_close();
+    return false;
+}
+
+unsigned aac_length(void)
+{
+    return aac.hz ? ((uint64_t)(aac.total - aac.priming) * 1024 + aac.hz / 2) / aac.hz : 0;
+}
+
+unsigned aac_read(int16_t *dst, unsigned count, bool *error)
+{
+    unsigned done = 0;
+    while (done < count) {
+        if (aac.pos == aac.available) {
+            if (aac.index == aac.total)
+                break;
+            if (!next_block()) {
+                *error = true;
+                break;
+            }
+        }
+        unsigned n = aac.available - aac.pos;
+        if (n > count - done)
+            n = count - done;
+        if (aac.channels == 2)
+            memcpy(dst + done * 2, aac.pcm + 2 * aac.pos, n * 4);
+        else
+            for (unsigned i = 0; i < n; i++)
+                dst[(done + i) * 2] = dst[(done + i) * 2 + 1] = aac.pcm[aac.pos + i];
+        done += n;
+        aac.pos += n;
+    }
+    return done;
+}
+
+bool aac_seek(unsigned seconds)
+{
+    if (!aac.decoder || seconds >= aac_length())
+        return false;
+    uint64_t sample = (uint64_t)seconds * aac.hz;
+    unsigned index = aac.priming + sample / 1024;
+    aac.index = index ? index - 1 : 0;
+    NeAACDecPostSeekReset(aac.decoder, aac.index);
+    do {
+        if (!next_block())
+            return false;
+    } while (aac.index <= index);
+    aac.pos = sample % 1024;
+    return aac.pos < aac.available;
+}
+
+void aac_metadata(TrackInfo *out)
+{
+    *out = (TrackInfo){0};
+    if (!aac.opened)
+        return;
+    if (aac.demux.tag.title)
+        snprintf(out->title, sizeof(out->title), "%s", aac.demux.tag.title);
+    if (aac.demux.tag.artist)
+        snprintf(out->artist, sizeof(out->artist), "%s", aac.demux.tag.artist);
+    if (aac.demux.cover_offset > 0 && aac.demux.cover_offset <= aac.size &&
+        aac.demux.cover_bytes <= aac.size - aac.demux.cover_offset) {
+        out->offset = aac.demux.cover_offset;
+        out->bytes = aac.demux.cover_bytes;
+    }
+}

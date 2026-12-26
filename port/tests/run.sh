@@ -3,6 +3,7 @@ set -eu
 cd "$(dirname "$0")/.."
 base=$PWD
 sh tests/tracker.sh
+sh tests/aac.sh
 dir=$(mktemp -d)
 trap 'rm -r "$dir"' EXIT
 cc -std=c11 -g -Wall -Wextra -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \

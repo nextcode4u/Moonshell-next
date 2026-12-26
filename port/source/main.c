@@ -11,6 +11,7 @@
 #include <sys/stat.h>
 #include "audio.h"
 #include "tracker.h"
+#include "aac.h"
 #include "art.h"
 #include "view.h"
 #include "movie.h"
@@ -81,9 +82,9 @@ static enum Kind kind(const char *path)
         return SKIN;
     if (!strcasecmp(e, ".dpg"))
         return VIDEO;
-    if (tracker_file(e) || !strcasecmp(e, ".mid") || !strcasecmp(e, ".midi") || game_extension(e) ||
-        !strcasecmp(e, ".flac") || !strcasecmp(e, ".ogg") || !strcasecmp(e, ".wav") ||
-        !strcasecmp(e, ".mp3") || !strcasecmp(e, ".mp2"))
+    if (aac_file(e) || tracker_file(e) || !strcasecmp(e, ".mid") || !strcasecmp(e, ".midi") ||
+        game_extension(e) || !strcasecmp(e, ".flac") || !strcasecmp(e, ".ogg") ||
+        !strcasecmp(e, ".wav") || !strcasecmp(e, ".mp3") || !strcasecmp(e, ".mp2"))
         return MUSIC;
     if (!strcasecmp(e, ".jpg") || !strcasecmp(e, ".jpeg") || !strcasecmp(e, ".png") ||
         !strcasecmp(e, ".bmp") || !strcasecmp(e, ".gif"))
@@ -541,7 +542,8 @@ static void open_item(void)
     }
     if (item.kind == MUSIC) {
         skin_draw(wall, false, -1);
-        cover = art_show(item.name, wall, &current, !prefs.hide_covers);
+        bool mp4 = aac_file(strrchr(item.name, '.'));
+        cover = !mp4 && art_show(item.name, wall, &current, !prefs.hide_covers);
         if (!audio_open(item.name)) {
             if (cover)
                 skin_draw(wall, false, -1);
@@ -549,6 +551,8 @@ static void open_item(void)
             notice = audio_error;
             return;
         }
+        if (mp4)
+            cover = art_show(item.name, wall, &current, !prefs.hide_covers);
     }
     if (item.kind == IMAGE && !picture_open(item.name)) {
         notice = "Bad or oversized image";
