@@ -16,3 +16,4 @@ bool skin_transport_ready(void);
 void skin_transport(uint16_t *dst, unsigned seconds, unsigned total, unsigned volume, bool paused);
 uint16_t skin_text(bool light, bool folder, bool selected);
 void skin_options(uint16_t *dst, bool sub);
+bool skin_clock(uint16_t *dst, unsigned hour, unsigned minute);

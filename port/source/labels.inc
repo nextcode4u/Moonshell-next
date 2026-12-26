@@ -58,3 +58,5 @@ LABEL(UI_QUEUE,29,"Y Browse tracks","Y Ver pistas","Y Voir les pistes","Y Titell
 LABEL(UI_SONGS,24,"Folder tracks","Pistas de carpeta","Pistes du dossier","Titel im Ordner","Brani cartella","Faixas da pasta","Nummers in map")
 LABEL(UI_CHOOSE,29,"A Play   B Back  * Playing","A Tocar  B Volver  * Actual","A Lire  B Retour  * En cours","A Start  B Zurueck  * Aktiv","A Avvia  B Indietro  * Attivo","A Tocar  B Voltar  * Atual","A Start  B Terug  * Actief")
 LABEL(UI_TIMEOUT,19,"Bottom light","Luz inferior","Ecran tactile","Licht unten","Luce inferiore","Luz inferior","Onderste scherm")
+
+LABEL(UI_CLOCK,5,"Clock","Reloj","Heure","Uhr","Ora","Hora","Klok")

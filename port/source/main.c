@@ -2,6 +2,7 @@
 #include <maxmod9.h>
 #include <fat.h>
 #include <stdio.h>
+#include <time.h>
 #include <stdlib.h>
 #include <strings.h>
 #include <string.h>
@@ -402,6 +403,11 @@ static void draw(void)
     }
     header(&bottom, queue ? tr(UI_SONGS) : listing ? tr(UI_BROWSER) : tr(UI_CONTROLS));
     if (listing) {
+        if (!queue) {
+            consoleSetCursor(&bottom, 14, 0);
+            printf("[%s]", tr(UI_CLOCK));
+            consoleSetCursor(&bottom, 0, 2);
+        }
         if (!queue && skin_rows(false) && skin_rows(true)) {
             consoleSetCursor(&bottom, 21, 0);
             printf("[%s]", large ? tr(UI_DOUBLE) : tr(UI_SINGLE));
@@ -713,6 +719,38 @@ static void skip(int step, bool manual)
 
 // Wait for release before treating a pen press as a tap. Dragging across the
 // selected item must never open it. Physical buttons cancel a pending gesture.
+// The browser is idle here. No decoder or audio stream needs servicing.
+static void standby_clock(void)
+{
+    consoleSelect(&top);
+    consoleClear();
+    int last = -1;
+    unsigned ticks = 0;
+    for (;;) {
+        if (ticks++ % 60 == 0) {
+            time_t now = time(NULL);
+            struct tm *local = localtime(&now);
+            if (!local)
+                break;
+            int minute = local->tm_hour * 60 + local->tm_min;
+            if (minute != last) {
+                last = minute;
+                if (!skin_clock(wall, local->tm_hour, local->tm_min)) {
+                    skin_draw(wall, false, -1);
+                    consoleSetColor(&top, CONSOLE_WHITE);
+                    consoleSetCursor(&top, 13, 11);
+                    printf("%02d:%02d", local->tm_hour, local->tm_min);
+                }
+            }
+        }
+        swiWaitForVBlank();
+        scanKeys();
+        if (keysDown())
+            break;
+    }
+    skin_draw(wall, false, -1);
+}
+
 static bool pen(unsigned keys)
 {
     static bool active, drag, scrolling;
@@ -772,7 +810,11 @@ static bool pen(unsigned keys)
     active = false;
     if (drag)
         return false;
-    if (y < 16 && x >= 160 && skin_rows(false) && skin_rows(true)) {
+    if (y < 16 && x >= 112 && x < 168) {
+        standby_clock();
+        return true;
+    }
+    if (y < 16 && x >= 168 && skin_rows(false) && skin_rows(true)) {
         large = !large;
         prefs.double_rows = large;
         update_rows();

@@ -116,6 +116,10 @@ int main(int argc, char **argv)
         assert(!skin_playing(bottom, 5, true));
         if (i > 2)
             skin_playing(bottom, 4, true);
+        bool clock = skin_clock(top, 23, 59);
+        if (strstr(argv[i], "fishell2/skins/default.skn"))
+            assert(clock);
+        assert(!skin_clock(top, 24, 0));
         skin_options(top, false);
         skin_options(bottom, true);
         assert((top[0] & 0x8000) && (bottom[49151] & 0x8000));

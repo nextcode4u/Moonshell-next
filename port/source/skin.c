@@ -59,7 +59,8 @@ static const struct {
 };
 typedef struct {
     uint16_t text[3];
-    Layer setup[2];
+    Layer setup[3];
+    Layer digits;
     Layer part[PARTS];
     Layer layers[2][8];
 } Art;
@@ -72,7 +73,8 @@ static void clear_art(Art *art)
             free(art->layers[i][j].data);
     for (int i = 0; i < PARTS; i++)
         free(art->part[i].data);
-    for (int i = 0; i < 2; i++)
+    free(art->digits.data);
+    for (int i = 0; i < 3; i++)
         free(art->setup[i].data);
     memset(art, 0, sizeof(*art));
 }
@@ -81,7 +83,7 @@ static unsigned short half(const unsigned char *p) { return p[0] + p[1] * 256; }
 
 // TGF is run-length encoded, with premultiplied BGR555 pixels and inverted alpha.
 static bool draw_layer_from(const Layer *layer, uint16_t *dst, int x, int y, unsigned w, unsigned h,
-                            unsigned first)
+                            unsigned first, unsigned stop)
 {
     const unsigned char *p = layer->data;
     if (!p || layer->size < 4 || half(p) != w || half(p + 2) != h)
@@ -104,7 +106,7 @@ static bool draw_layer_from(const Layer *layer, uint16_t *dst, int x, int y, uns
             if (end - p < 2 * n)
                 return false;
             for (unsigned i = 0; i < n; i++, p += 2, col++) {
-                if (!dst || row < first || (w == 256 && (row == 0 || row == h - 1)))
+                if (!dst || row < first || row >= stop || (w == 256 && (row == 0 || row == h - 1)))
                     continue;
                 uint16_t *out = dst + (y + (int)row) * 256 + x + col;
                 unsigned fg = half(p), bg = *out, result = 0x8000;
@@ -121,7 +123,7 @@ static bool draw_layer_from(const Layer *layer, uint16_t *dst, int x, int y, uns
 
 static bool draw_layer(const Layer *layer, uint16_t *dst, int x, int y, unsigned w, unsigned h)
 {
-    return draw_layer_from(layer, dst, x, y, w, h, 0);
+    return draw_layer_from(layer, dst, x, y, w, h, 0, h);
 }
 
 static void import_layer(Art *art, FILE *file, const char *key, unsigned keylen, unsigned size,
@@ -346,12 +348,30 @@ static bool unpack(FILE *f, long length, uint16_t *pair, Art *art)
                 read_colors(art, f, offset, stored, size);
                 continue;
             }
+            if (dir[name] == 14 && !memcmp(key, "SCN_Font24.tgf", 14) && !art->digits.data &&
+                size >= 4 && size <= 36000) {
+                unsigned char *src = malloc(stored);
+                Layer glyph = {malloc(size), size};
+                if (src && glyph.data && !fseek(f, offset, SEEK_SET) &&
+                    fread(src, 1, stored, f) == stored &&
+                    stbi_zlib_decode_buffer((char *)glyph.data, size, (char *)src, stored) ==
+                        (int)size &&
+                    half(glyph.data) > 0 && half(glyph.data) <= 32 &&
+                    draw_layer(&glyph, NULL, 0, 0, half(glyph.data), 360))
+                    art->digits = glyph;
+                else
+                    free(glyph.data);
+                free(src);
+                continue;
+            }
             import_layer(art, f, key, dir[name], size, stored, offset);
             if (size != RAW)
                 continue;
             int setup = dir[name] == 16 && !memcmp(key, "Setup_BG_Top.b15", 16)      ? 0
                         : dir[name] == 19 && !memcmp(key, "Setup_BG_Bottom.b15", 19) ? 1
                                                                                      : -1;
+            if (dir[name] == 10 && !memcmp(key, "SCN_BG.b15", 10))
+                setup = 2;
             if (setup >= 0) {
                 if (!art->setup[setup].data && stored <= 49152) {
                     unsigned char *data = malloc(stored);
@@ -470,6 +490,29 @@ void skin_transport(uint16_t *dst, unsigned seconds, unsigned total, unsigned vo
     if (filled) {
         uint16_t *temp = dst + 56 * 256 + 208;
         // Only draw rows below the current level.
-        draw_layer_from(&active.part[VOL_ON], temp, 0, 0, 32, 96, 96 - filled);
+        draw_layer_from(&active.part[VOL_ON], temp, 0, 0, 32, 96, 96 - filled, 96);
     }
+}
+
+// The standard clock strip stores 0..9, colon, slash, A, P and M vertically.
+bool skin_clock(uint16_t *dst, unsigned hour, unsigned minute)
+{
+    Layer *bg = &active.setup[2], *digits = &active.digits;
+    if (!bg->data || !digits->data || hour > 23 || minute > 59)
+        return false;
+    unsigned char *raw = malloc(RAW);
+    bool ok = raw && stbi_zlib_decode_buffer((char *)raw, RAW, (char *)bg->data, bg->size) == RAW &&
+              word(raw) == (256u | (192u << 16));
+    if (ok)
+        memcpy(dst, raw + 8, PIXELS * 2);
+    free(raw);
+    if (!ok)
+        return false;
+    int w = half(digits->data), x = (256 - 5 * w) / 2;
+    int values[] = {hour / 10, hour % 10, 10, minute / 10, minute % 10};
+    for (int j = 0; j < 5; j++) {
+        int offset = 24 * values[j];
+        draw_layer_from(digits, dst, x + j * w, 84 - offset, w, 360, offset, offset + 24);
+    }
+    return true;
 }
