@@ -15,6 +15,8 @@
 #include "movie.h"
 #include "skin.h"
 #include "settings.h"
+#include "sleep_timer.h"
+#include <nds/system_counter.h>
 #include "reader.h"
 #include "editor.h"
 #include "bookmark.h"
@@ -44,6 +46,11 @@ static void restore_top(void)
 }
 static const char *notice;
 static bool zoom;
+static SleepTimer stop_timer;
+static unsigned remaining_seconds(void)
+{
+    return sleep_remaining(&stop_timer, systemCounterGetTicks(), BUS_CLOCK / 64);
+}
 
 static enum Kind mode = FOLDER;
 static bool large;
@@ -219,6 +226,12 @@ static void playback_controls(void)
     if (mode == MUSIC)
         printf("\n L / R            Prev / Next\n X Play folder    %s",
                prefs.autoplay ? "On" : "Off");
+    consoleSetCursor(&bottom, 1, 22);
+    if (stop_timer.choice) {
+        unsigned left = remaining_seconds();
+        printf("SELECT Stop in   %02u:%02u", left / 60, left % 60);
+    } else
+        printf("SELECT Timer     Off");
 }
 
 // Touch coordinates share the same card and progress bounds as the renderer.
@@ -228,6 +241,8 @@ static unsigned media_key(void)
     touchRead(&p);
     if (p.px < 8 || p.px >= 248)
         return 0;
+    if (p.py >= 170)
+        return KEY_SELECT;
     if (p.py >= 36 && p.py < 55) {
         unsigned len = audio_length();
         if (!len)
@@ -716,7 +731,7 @@ int main(int argc, char **argv)
         }
         keysSetRepeat(18, 4);
         draw();
-        unsigned second = 0;
+        unsigned second = 0, last_remaining = 0;
         for (;;) {
             swiWaitForVBlank();
             scanKeys();
@@ -725,6 +740,23 @@ int main(int argc, char **argv)
             if (k & KEY_START) {
                 back();
                 return 0;
+            }
+            if (mode != VIDEO && mode != MUSIC) {
+                stop_timer.choice = 0;
+            } else if (stop_timer.choice) {
+                unsigned left = remaining_seconds();
+                if (!left) {
+                    back();
+                    notice = "Playback timer finished";
+                    draw();
+                    continue;
+                }
+                if (left != last_remaining) {
+                    last_remaining = left;
+                    consoleSelect(&bottom);
+                    consoleSetCursor(&bottom, 1, 22);
+                    printf("SELECT Stop in   %02u:%02u", left / 60, left % 60);
+                }
             }
             if (mode == VIDEO) {
                 bool playing = audio_update();
@@ -769,6 +801,8 @@ int main(int argc, char **argv)
                 browser(k);
             else if (k & KEY_B)
                 back();
+            else if ((mode == VIDEO || mode == MUSIC) && (k & KEY_SELECT))
+                sleep_cycle(&stop_timer, systemCounterGetTicks());
             else if (mode == VIDEO) {
                 if (k & KEY_A)
                     audio_pause();
