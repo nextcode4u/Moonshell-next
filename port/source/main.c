@@ -21,6 +21,7 @@
 #include "skin.h"
 #include "calendar.h"
 #include "settings.h"
+#include "order.h"
 #include "labels.h"
 static const char *tr(Label key) { return translated(prefs.language, key); }
 #include "sleep_timer.h"
@@ -251,11 +252,10 @@ static void playback_controls(void)
                            tr(UI_STOP),
                            "Vol +"};
     bool strip = mode == MUSIC && skin_music_ready();
-    char autoplay[10];
+
     if (strip) {
         skin_music(sub, paused);
-        snprintf(autoplay, sizeof autoplay, "X %s", tr(prefs.autoplay ? UI_ON : UI_OFF));
-        names[4] = autoplay;
+        names[4] = tr(UI_ONCE + prefs.order);
     }
     for (int i = strip ? 3 : 0; i < 6; i++) {
         int x = 8 + 80 * (i % 3), y = 60 + 36 * (i / 3);
@@ -266,8 +266,8 @@ static void playback_controls(void)
     consoleSetCursor(&bottom, 1, 17);
     printf("%s\n %s\n %s", tr(UI_TRANSPORT), tr(UI_SEEK), tr(UI_LEVEL));
     if (mode == MUSIC)
-        printf("\n L / R  %s / %s\n X %s  %s", tr(UI_PREV), tr(UI_NEXT), tr(UI_FOLDER),
-               tr(prefs.autoplay ? UI_ON : UI_OFF));
+        printf("\n L / R  %s / %s\n X %s  %s", tr(UI_PREV), tr(UI_NEXT), tr(UI_ORDER),
+               tr(UI_ONCE + prefs.order));
     consoleSetCursor(&bottom, 1, 22);
     if (stop_timer.choice) {
         unsigned left = remaining_seconds();
@@ -381,7 +381,7 @@ static void draw(void)
             unsigned sec = audio_seconds(), len = audio_length();
             printf("%s  %02u:%02u / %02u:%02u\n\n %u Hz   Vol %u\n\n %s",
                    tr(paused ? UI_PAUSED : UI_ONE), sec / 60, sec % 60, len / 60, len % 60, rate,
-                   volume, prefs.autoplay ? tr(UI_FOLDER) : tr(UI_TRACK));
+                   volume, tr(UI_ONCE + prefs.order));
         } else {
             consoleSetCursor(&top, 1, 8);
             if (count) {
@@ -722,19 +722,20 @@ static void queue_input(unsigned k)
     queue_dirty = true;
 }
 
+static bool is_song(int i) { return items[i].kind == MUSIC; }
 static void skip(int step, bool manual)
 {
-    if (game_step(step))
+    if (!manual && prefs.order == REPEAT_ONE && tracks && game_step(0))
         return;
-    for (int i = cursor + step; i >= 0 && i < count; i += step) {
-        if (items[i].kind != MUSIC)
-            continue;
+    if ((manual || prefs.order != SHUFFLE) && game_step(step))
+        return;
+    int next = next_song(cursor, count, step, prefs.order, manual,
+                         (unsigned)systemCounterGetTicks(), is_song);
+    if (next >= 0) {
         back();
-        cursor = i;
+        cursor = next;
         open_item();
-        return;
-    }
-    if (!manual)
+    } else if (!manual)
         back();
 }
 
@@ -947,10 +948,14 @@ static void options(void)
 {
     static Preferences draft;
     draft = prefs;
-    const Label names[] = {UI_LANGUAGE, UI_FOLDER,   UI_ART,     UI_HIDDEN, UI_SYSTEM,
+    const Label names[] = {UI_LANGUAGE, UI_ORDER,    UI_ART,     UI_HIDDEN, UI_SYSTEM,
                            UI_EMPTY,    UI_READONLY, UI_ARCHIVE, UI_TIMEOUT};
-    bool *values[] = {&draft.autoplay,    &draft.hide_covers, &draft.show_hidden,
-                      &draft.hide_system, &draft.hide_empty,  &draft.hide_readonly,
+    bool *values[] = {NULL,
+                      &draft.hide_covers,
+                      &draft.show_hidden,
+                      &draft.hide_system,
+                      &draft.hide_empty,
+                      &draft.hide_readonly,
                       &draft.hide_archive};
     const bool inverted[] = {false, true, false, true, true, true, true};
     const int total = sizeof(names) / sizeof(names[0]);
@@ -972,6 +977,12 @@ static void options(void)
                         printf("%u s", draft.screen_timeout);
                     else
                         printf("%s", translated(draft.language, UI_OFF));
+                    continue;
+                }
+                if (i == 1) {
+                    printf("%c %-17s %s", i == current ? '>' : ' ',
+                           translated(draft.language, UI_ORDER),
+                           translated(draft.language, UI_ONCE + draft.order));
                     continue;
                 }
                 Label value =
@@ -1034,6 +1045,8 @@ static void options(void)
         if (k & (KEY_A | KEY_LEFT | KEY_RIGHT)) {
             if (current == total - 1)
                 draft.screen_timeout = (draft.screen_timeout + ((k & KEY_LEFT) ? 15 : 5)) % 20;
+            else if (current == 1)
+                draft.order = (draft.order + ((k & KEY_LEFT) ? ORDER_COUNT - 1 : 1)) % ORDER_COUNT;
             else if (current == 0)
                 draft.language =
                     (draft.language + ((k & KEY_LEFT) ? LANGUAGES - 1 : 1)) % LANGUAGES;
@@ -1210,7 +1223,7 @@ int main(int argc, char **argv)
             }
             if (mode == MUSIC) {
                 if (!audio_update()) {
-                    if (!audio_error && prefs.autoplay)
+                    if (!audio_error && prefs.order != ONCE)
                         skip(1, false);
                     else {
                         notice = audio_error;
@@ -1273,7 +1286,7 @@ int main(int argc, char **argv)
                 if (k & KEY_A)
                     audio_pause();
                 if (k & KEY_X)
-                    prefs.autoplay = !prefs.autoplay;
+                    prefs.order = (prefs.order + 1) % ORDER_COUNT;
                 if (k & (KEY_LEFT | KEY_RIGHT))
                     audio_seek(k & KEY_LEFT ? -5 : 5);
                 else if (k & (KEY_UP | KEY_DOWN))

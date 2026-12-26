@@ -13,6 +13,8 @@ touch "$dir/sd/empty"
 "$dir/verify" "$dir/sd"
 cc -std=c11 -Wall -Wextra -fsanitize=undefined tests/segment.c -o "$dir/segment"
 "$dir/segment"
+cc -std=c11 -Wall -Wextra -fsanitize=undefined tests/order.c -o "$dir/order"
+"$dir/order"
 sh tests/tta.sh "$dir"
 sh tests/tracker.sh
 sh tests/aac.sh
