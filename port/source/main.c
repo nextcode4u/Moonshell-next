@@ -58,7 +58,8 @@ static void restore_top(void)
     skin_draw(wall, false, -1);
 }
 static const char *notice;
-static bool zoom;
+static bool zoom, preview_visible;
+static unsigned preview_idle;
 static SleepTimer stop_timer;
 static unsigned remaining_seconds(void)
 {
@@ -346,6 +347,11 @@ static void draw(void)
         header(&top, tr(UI_READER));
         reader_render(wall);
     }
+    preview_idle = 0;
+    if (mode == FOLDER && preview_visible) {
+        skin_draw(wall, false, -1);
+        preview_visible = false;
+    }
     if (mode == MUSIC || mode == FOLDER) {
         header(&top, mode == MUSIC ? tr(UI_NOW) : "Moonshell-next");
         static bool painted;
@@ -483,6 +489,8 @@ static void draw(void)
         printf("\n %s %u\n %s\n X %s: %s\n A %s\n Y %s\n SELECT %s\n B %s", tr(UI_PAGE), page + 1,
                tr(UI_TURN), tr(UI_ENCODING), reader_encoding(), tr(UI_EDIT), tr(UI_MARK),
                tr(UI_GOTO), tr(UI_BACK));
+    if (mode == IMAGE && photo_preview)
+        printf("\n\n %s", tr(UI_PREVIEW));
     if (mode == TEXT && notice)
         printf("\n\n %.30s", notice);
 }
@@ -761,6 +769,43 @@ static void standby_clock(void)
             break;
     }
     skin_draw(wall, false, -1);
+}
+
+static unsigned swipe(unsigned keys)
+{
+    static bool active, moved;
+    static int x, y, last_x, last_y;
+    if ((mode != IMAGE && mode != TEXT) || (keys & ~KEY_TOUCH)) {
+        active = false;
+        return keys;
+    }
+    if (keysHeld() & KEY_TOUCH) {
+        touchPosition pos;
+        touchRead(&pos);
+        if (keys & KEY_TOUCH) {
+            x = last_x = pos.px;
+            y = last_y = pos.py;
+            active = true;
+            moved = false;
+        }
+        if (active && (abs(pos.px - x) > 6 || abs(pos.py - y) > 6))
+            moved = true;
+        if (active && moved && zoom && mode == IMAGE && (last_x != pos.px || last_y != pos.py))
+            picture_draw(true, last_x - pos.px, last_y - pos.py);
+        last_x = pos.px;
+        last_y = pos.py;
+        return 0;
+    }
+    if (!active)
+        return keys;
+    active = false;
+    if (mode == IMAGE)
+        return moved ? 0 : KEY_A;
+    int dx = last_x - x, dy = last_y - y;
+    if (!moved)
+        return x < 128 ? KEY_LEFT : KEY_RIGHT;
+    int delta = abs(dx) > abs(dy) ? dx : dy;
+    return abs(delta) < 16 ? 0 : delta < 0 ? KEY_RIGHT : KEY_LEFT;
 }
 
 static bool pen(unsigned keys)
@@ -1142,6 +1187,10 @@ int main(int argc, char **argv)
                 if (k & KEY_TOUCH)
                     k = media_key();
             }
+            if (mode == FOLDER && count && items[cursor].kind == IMAGE && !keysHeld() && !k &&
+                preview_idle < 30 && ++preview_idle == 30)
+                preview_visible = picture_preview(items[cursor].name, wall);
+            k = swipe(k);
             if (pen(k))
                 draw();
             k &= ~KEY_TOUCH;

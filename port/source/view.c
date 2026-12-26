@@ -1,5 +1,6 @@
 #include <nds.h>
 #include "view.h"
+#include "photo.h"
 #include "art.h"
 #include "plugins.h"
 #include "aac.h"
@@ -16,6 +17,8 @@
 
 static unsigned char *pixels;
 static int width, height, bg, left, top;
+static unsigned orientation, original_width, original_height;
+bool photo_preview;
 
 void picture_draw(bool zoom, int dx, int dy)
 {
@@ -49,27 +52,91 @@ void picture_draw(bool zoom, int dx, int dy)
     // the letterbox is cleared. Panning at the same size needs no extra fill.
     if (!zoom && (w < 256 || h < 192))
         dmaFillHalfWords(0, screen, 256 * 192 * 2);
-    unsigned xs[256];
+    int step = orientation >= 5 ? original_width : 1;
+    if (orientation == 2 || orientation == 3 || orientation == 6 || orientation == 7)
+        step = -step;
+    int offsets[256];
     for (int x = 0; x < w && x < 256; x++)
-        xs[x] = (x + left) * width / w;
+        offsets[x] = ((x + left) * width / w) * step;
     for (int y = 0; y < h && y < 192; y++) {
-        unsigned char *row = pixels + 3 * ((y + top) * height / h) * width;
+        unsigned start =
+            photo_index(orientation, original_width, original_height, 0, (y + top) * height / h);
+        unsigned char *row = pixels + 3 * start;
         for (int x = 0; x < w && x < 256; x++) {
-            unsigned char *p = row + 3 * xs[x];
+            unsigned char *p = row + 3 * offsets[x];
             screen[(y + y0) * 256 + x + x0] = RGB15(p[0] >> 3, p[1] >> 3, p[2] >> 3) | BIT(15);
         }
     }
 }
 
+static unsigned char *embedded(FILE *f, Photo info, int *w, int *h)
+{
+    if (!info.bytes || fseek(f, info.offset, SEEK_SET))
+        return NULL;
+    unsigned char *data = malloc(info.bytes), *rgb = NULL;
+    int c;
+    if (data && fread(data, 1, info.bytes, f) == info.bytes &&
+        stbi_info_from_memory(data, info.bytes, w, h, &c) && *w > 0 && *h > 0 && *w <= 512 &&
+        *h <= 512 && *w * *h <= 128 * 1024)
+        rgb = stbi_load_from_memory(data, info.bytes, w, h, &c, 3);
+    free(data);
+    return rgb;
+}
+
+bool picture_preview(const char *path, uint16_t *screen)
+{
+    const char *ext = strrchr(path, '.');
+    if (!ext || (strcasecmp(ext, ".jpg") && strcasecmp(ext, ".jpeg")))
+        return false;
+    FILE *f = fopen(path, "rb");
+    if (!f)
+        return false;
+    Photo info = photo_info(f);
+    int w, h;
+    unsigned char *rgb = embedded(f, info, &w, &h);
+    fclose(f);
+    if (!rgb)
+        return false;
+    int ow = info.orientation >= 5 ? h : w, oh = info.orientation >= 5 ? w : h;
+    int tw = ow > oh ? 64 : 64 * ow / oh, th = oh > ow ? 64 : 64 * oh / ow;
+    for (int y = 0; y < th; y++)
+        for (int x = 0; x < tw; x++) {
+            unsigned char *p =
+                rgb + 3 * photo_index(info.orientation, w, h, x * ow / tw, y * oh / th);
+            screen[(54 + y + (64 - th) / 2) * 256 + 184 + x + (64 - tw) / 2] =
+                RGB15(p[0] >> 3, p[1] >> 3, p[2] >> 3) | BIT(15);
+        }
+    stbi_image_free(rgb);
+    return true;
+}
+
 bool picture_open(const char *path)
 {
     int channels;
-    if (!stbi_info(path, &width, &height, &channels) || width <= 0 || height <= 0 || width > 2048 ||
-        height > 2048 || width * height > (isDSiMode() ? 1500000 : 262144))
+    FILE *f = fopen(path, "rb");
+    if (!f)
         return false;
-    pixels = stbi_load(path, &width, &height, &channels, 3);
+    Photo info = photo_info(f);
+    rewind(f);
+    pixels = NULL;
+    if (stbi_info_from_file(f, &width, &height, &channels) && width > 0 && height > 0 &&
+        width <= 2048 && height <= 2048 && width * height <= (isDSiMode() ? 1500000 : 262144)) {
+        rewind(f);
+        pixels = stbi_load_from_file(f, &width, &height, &channels, 3);
+    }
+    photo_preview = !pixels;
+    if (!pixels)
+        pixels = embedded(f, info, &width, &height);
+    fclose(f);
     if (!pixels)
         return false;
+    original_width = width;
+    original_height = height;
+    orientation = info.orientation;
+    if (orientation >= 5) {
+        width = original_height;
+        height = original_width;
+    }
     videoSetMode(MODE_5_2D);
     bgHide(0);
     bg = bgInit(2, BgType_Bmp16, BgSize_B16_256x256, 0, 0);

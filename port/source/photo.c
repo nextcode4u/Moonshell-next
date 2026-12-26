@@ -1,0 +1,100 @@
+#include "photo.h"
+#include <stdbool.h>
+#include <stdlib.h>
+#include <string.h>
+
+static unsigned half(const uint8_t *p, bool be)
+{
+    return be ? p[0] * 256 + p[1] : p[1] * 256 + p[0];
+}
+static uint32_t word(const uint8_t *p, bool be)
+{
+    return ((uint32_t)half(p + (be ? 0 : 2), be) << 16) | half(p + (be ? 2 : 0), be);
+}
+
+// Only follow IFD0 and its single thumbnail directory. Never chase arbitrary tags.
+static Photo parse(const uint8_t *p, unsigned size, unsigned base)
+{
+    Photo result = {.orientation = 1};
+    if (size < 8 || (memcmp(p, "II", 2) && memcmp(p, "MM", 2)))
+        return result;
+    bool be = *p == 'M';
+    if (half(p + 2, be) != 42)
+        return result;
+    unsigned at = word(p + 4, be), start = 0, len = 0;
+    for (int dir = 0; dir < 2; dir++) {
+        if (at < 8 || at > size - 6)
+            break;
+        unsigned n = half(p + at, be);
+        if (n > (size - at - 6) / 12)
+            break;
+        at += 2;
+        for (unsigned i = 0; i < n; i++, at += 12) {
+            const uint8_t *q = p + at;
+            if (word(q + 4, be) != 1)
+                continue;
+            unsigned tag = half(q, be), type = half(q + 2, be);
+            if (!dir && tag == 0x112 && type == 3) {
+                unsigned v = half(q + 8, be);
+                if (v >= 1 && v <= 8)
+                    result.orientation = v;
+            }
+            if (dir && type == 4) {
+                if (tag == 0x201)
+                    start = word(q + 8, be);
+                if (tag == 0x202)
+                    len = word(q + 8, be);
+            }
+        }
+        at = word(p + at, be);
+    }
+    if (start >= 8 && start < size && len >= 4 && len <= size - start && p[start] == 255 &&
+        p[start + 1] == 216) {
+        result.offset = base + start;
+        result.bytes = len;
+    }
+    return result;
+}
+Photo photo_info(FILE *f)
+{
+    Photo none = {.orientation = 1};
+    if (!f || fgetc(f) != 255 || fgetc(f) != 216)
+        return none;
+    unsigned offset = 2;
+    for (unsigned i = 0; i < 64 && offset < 262144; i++) {
+        uint8_t marker[4], id[6];
+        if (fread(marker, 1, 4, f) != 4 || marker[0] != 255 || marker[1] == 218 || marker[1] == 217)
+            break;
+        unsigned size = half(marker + 2, true);
+        if (size < 2)
+            break;
+        offset += size + 2;
+        if (marker[1] == 225 && size >= 16 && fread(id, 1, 6, f) == 6 &&
+            !memcmp(id, "Exif\0\0", 6)) {
+            size -= 8;
+            uint8_t *data = malloc(size);
+            if (!data)
+                return none;
+            if (fread(data, 1, size, f) == size)
+                none = parse(data, size, offset - size);
+            free(data);
+            return none;
+        }
+        if (fseek(f, offset, SEEK_SET))
+            break;
+    }
+    return none;
+}
+unsigned photo_index(unsigned o, unsigned w, unsigned h, unsigned x, unsigned y)
+{
+    if (o >= 5) {
+        unsigned t = x;
+        x = y;
+        y = t;
+    }
+    if (o == 2 || o == 3 || o == 7 || o == 8)
+        x = w - 1 - x;
+    if (o == 3 || o == 4 || o == 6 || o == 7)
+        y = h - 1 - y;
+    return y * w + x;
+}

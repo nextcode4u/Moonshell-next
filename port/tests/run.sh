@@ -14,6 +14,8 @@ cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/index.c sou
 "$dir/index"
 cc -std=c11 -Wall -Wextra -fsanitize=undefined -no-pie tests/clock.c -o "$dir/clock"
 "$dir/clock"
+cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/photo.c source/photo.c -o "$dir/photo"
+"$dir/photo"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/reader.c source/reader.c -o "$dir/reader"
 "$dir/reader"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DROOT="marks"' tests/bookmark.c source/bookmark.c source/reader.c -o "$dir/marks-test"

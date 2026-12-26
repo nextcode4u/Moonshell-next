@@ -60,3 +60,4 @@ LABEL(UI_CHOOSE,29,"A Play   B Back  * Playing","A Tocar  B Volver  * Actual","A
 LABEL(UI_TIMEOUT,19,"Bottom light","Luz inferior","Ecran tactile","Licht unten","Luce inferiore","Luz inferior","Onderste scherm")
 
 LABEL(UI_CLOCK,5,"Clock","Reloj","Heure","Uhr","Ora","Hora","Klok")
+LABEL(UI_PREVIEW,29,"Embedded preview only","Solo vista previa","Apercu integre seulement","Nur eingebettete Vorschau","Solo anteprima","Apenas miniatura","Alleen ingesloten voorbeeld")
