@@ -129,7 +129,8 @@ void faad_imdct(mdct_info *mdct, real_t *X_in, real_t *X_out)
     real_t scale = 0, b_scale = 0;
 #endif
 #endif
-    ALIGN complex_t Z1[512];
+    /* Single-instance MoonShell workspace, kept in cached RAM. */
+    static ALIGN complex_t Z1[512];
     complex_t *sincos = mdct->sincos;
 
     uint16_t N  = mdct->N;
@@ -233,7 +234,8 @@ void faad_mdct(mdct_info *mdct, real_t *X_in, real_t *X_out)
     uint16_t k;
 
     complex_t x;
-    ALIGN complex_t Z1[512];
+    /* Single-instance MoonShell workspace, kept in cached RAM. */
+    static ALIGN complex_t Z1[512];
     complex_t *sincos = mdct->sincos;
 
     uint16_t N  = mdct->N;

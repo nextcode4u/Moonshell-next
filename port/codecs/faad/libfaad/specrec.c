@@ -929,7 +929,8 @@ uint8_t reconstruct_single_channel(NeAACDecStruct *hDecoder, ic_stream *ics,
 {
     uint8_t retval;
     uint8_t output_channels;
-    ALIGN real_t spec_coef[1024];
+    /* Single-instance MoonShell workspace, kept in cached RAM. */
+    static ALIGN real_t spec_coef[1024];
 
 #ifdef PROFILE
     int64_t count = faad_get_ts();
@@ -1161,8 +1162,10 @@ uint8_t reconstruct_channel_pair(NeAACDecStruct *hDecoder, ic_stream *ics1, ic_s
                                  element *cpe, int16_t *spec_data1, int16_t *spec_data2)
 {
     uint8_t retval;
-    ALIGN real_t spec_coef1[1024];
-    ALIGN real_t spec_coef2[1024];
+    /* Single-instance MoonShell workspace, kept in cached RAM. */
+    static ALIGN real_t spec_coef1[1024];
+    /* Single-instance MoonShell workspace, kept in cached RAM. */
+    static ALIGN real_t spec_coef2[1024];
 
 #ifdef PROFILE
     int64_t count = faad_get_ts();

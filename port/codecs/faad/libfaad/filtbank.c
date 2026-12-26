@@ -167,7 +167,9 @@ void ifilter_bank(fb_info *fb, uint8_t window_sequence, uint8_t window_shape,
                   uint8_t object_type, uint16_t frame_len)
 {
     int16_t i;
-    ALIGN real_t transf_buf[2*1024] = {0};
+    /* Single-instance MoonShell workspace, kept in cached RAM. */
+    static ALIGN real_t transf_buf[2*1024];
+    memset(&transf_buf, 0, sizeof(transf_buf));
 
     const real_t *window_long = NULL;
     const real_t *window_long_prev = NULL;
