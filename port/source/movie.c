@@ -53,6 +53,7 @@ static int clamp(int n) { return n < 0 ? 0 : n > 255 ? 31 : n >> 3; }
 
 static void present(const mpeg2_info_t *info)
 {
+    stack_sample();
     const mpeg2_sequence_t *seq = info->sequence;
     unsigned w = seq->width, h = seq->height;
     const mpeg2_fbuf_t *frame = info->display_fbuf;

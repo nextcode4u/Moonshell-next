@@ -125,6 +125,7 @@ static int compare(const void *a, const void *b)
 
 static void scan_folder(const char *select, bool explicit_target)
 {
+    uint64_t scan_start = systemCounterGetTicks();
     void *dir = folder_open();
     motion = (Flick){0};
     names_clear(&names_pool);
@@ -136,6 +137,7 @@ static void scan_folder(const char *select, bool explicit_target)
     count = cursor = 0;
     if (!dir) {
         notice = tr(UI_BAD_DIR);
+        folder_profile(scan_start, 0, 0);
         return;
     }
     char cwd[1024];
@@ -187,6 +189,7 @@ static void scan_folder(const char *select, bool explicit_target)
     folder_close(dir);
     if (count)
         qsort(items, count, sizeof(*items), compare);
+    folder_profile(scan_start, count, names_pool.blocks);
     if (select)
         for (int i = 0; i < count; i++)
             if (!strcasecmp(items[i].name, select)) {
@@ -921,6 +924,7 @@ static void open_item(void)
         notice = tr(UI_BAD_TEXT);
         return;
     }
+    heap_sample();
     mode = item.kind;
     if (mode == MUSIC && plugins.folder_player)
         browse_music(true);

@@ -5,10 +5,30 @@
 #include "performance.h"
 
 StreamStats timing;
-static unsigned smallest = ~0u;
+static unsigned smallest = ~0u, stack_high, folder_ms, files, chunks;
+extern unsigned char __sp_usr[];
+
+// ARM9 main-thread checkpoints only. No writes into the SDK stack guard.
+void stack_sample(void)
+{
+    uintptr_t current;
+    __asm__ volatile("mov %0, sp" : "=r"(current));
+    uintptr_t base = (uintptr_t)__sp_usr;
+    if (current <= base && base - current < 128 * 1024 && base - current > stack_high)
+        stack_high = base - current;
+}
+void folder_profile(uint64_t start, unsigned entries, unsigned blocks)
+{
+    uint64_t elapsed = systemCounterGetTicks() - start;
+    folder_ms = (unsigned)(elapsed * 1000 / (BUS_CLOCK / 64));
+    files = entries;
+    chunks = blocks;
+    heap_sample();
+}
 
 void heap_sample(void)
 {
+    stack_sample();
     uintptr_t end = (uintptr_t)getHeapEnd(), limit = (uintptr_t)getHeapLimit();
     unsigned room = limit > end ? limit - end : 0;
     if (room < smallest)
@@ -34,7 +54,9 @@ void performance_view(void)
     if (timing.pictures)
         printf("\n DPG %s %u\n %s %u\n %s %u\n", ui(UI_FRAMES), timing.pictures, ui(UI_DROPS),
                timing.skipped, ui(UI_LAG), timing.max_lag);
-    printf("\n B %s", ui(UI_BACK));
+    printf("\n ARM9 SP* %u B\n VRAM A+C 256 KiB\n %s %u / %u ms\n RAM %u x 4 KiB\n", stack_high,
+           ui(UI_FILES), files, folder_ms, chunks);
+    printf(" B %s", ui(UI_BACK));
     do {
         swiWaitForVBlank();
         scanKeys();

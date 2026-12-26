@@ -29,3 +29,5 @@ static inline void sample_stream(StreamStats *stats, uint64_t tick, bool paused)
 extern StreamStats timing;
 void heap_sample(void);
 void performance_view(void);
+void folder_profile(uint64_t start, unsigned entries, unsigned blocks);
+void stack_sample(void);

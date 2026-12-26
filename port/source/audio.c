@@ -242,6 +242,7 @@ static unsigned read_pcm(int16_t *dst, unsigned count)
 static mm_word fill(mm_word count, mm_addr buffer, mm_stream_formats format)
 {
     (void)format;
+    stack_sample();
     unsigned got = 0;
     if (!paused && !eof) {
         if (rate <= 32768) {
