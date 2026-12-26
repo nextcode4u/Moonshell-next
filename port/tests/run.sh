@@ -28,7 +28,7 @@ sh tests/aac.sh
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/plugins.c source/plugins.c -o "$dir/plugins"
 "$dir/plugins"
 cc -std=c11 -g -Wall -Wextra -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
-  '-DROOT="data"' tests/host.c source/art.c source/wave.c source/skin.c source/settings.c -lm -o "$dir/check"
+  '-DROOT="data"' tests/host.c source/art.c source/wave.c source/skin.c source/splash.c source/settings.c -lm -o "$dir/check"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/index.c source/dpg_index.c -o "$dir/index"
 "$dir/index"
 cc -std=c11 -Wall -Wextra -fsanitize=undefined -no-pie tests/clock.c -o "$dir/clock"
@@ -69,6 +69,11 @@ python3 - <<'PY'
 from struct import pack
 from pathlib import Path
 import zlib
+key=zlib.compress(pack("<H",0x8001)*49152)
+key+=bytes(len(key)%2)
+header=pack("<10I",2,2,0,40,49152,len(key)//2,1,40+len(key),3,2)
+for filename,skip in (("test.ani",2),("bad.ani",3)):
+    Path(filename).write_bytes(header+key+pack("<2H",skip,0xffee))
 names = [b'FL_BG_Top.b15', b'FL_BG_Bottom.b15',
          b'FL_Single_ItemBG_Select.tgf', b'FL_Single_ItemBG_Clear.tgf',
          b'FL_Single_Icon_Text.tgf',b'colortbl.ini']

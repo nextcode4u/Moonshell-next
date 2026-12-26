@@ -4,6 +4,7 @@
 #include <string.h>
 #include "../source/wave.h"
 #include "../source/skin.h"
+#include "../source/splash.h"
 #include "../source/calendar.h"
 #include "../source/settings.h"
 #include "../source/art.h"
@@ -76,8 +77,16 @@ static void artwork_tests(void)
     }
 }
 
+static bool stop_splash(unsigned ticks) { return ticks == 0; }
 int main(int argc, char **argv)
 {
+    static uint16_t splash[256 * 192];
+    assert(splash_play("test.ani", splash, NULL) && splash[0] == 0x8001 && splash[2] == 0xffee);
+    assert(!splash_play("test.ani", splash, stop_splash));
+    assert(!splash_play("bad.ani", splash, NULL));
+    if (getenv("TEST_SPLASH"))
+        assert(splash_play(getenv("TEST_SPLASH"), splash, NULL));
+    puts("PASS startup key frame, sparse updates, cancel and bounds");
     assert(argc >= 2);
     unsigned char tags[] = {'I', 'D', '3', 4, 0, 0, 0, 0, 0,   29,  'T', 'I',  'T',
                             '2', 0,   0,   0, 4, 0, 0, 0, 'A', 27,  'B', 'T',  'P',

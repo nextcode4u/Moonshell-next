@@ -19,6 +19,7 @@
 #include "view.h"
 #include "movie.h"
 #include "skin.h"
+#include "splash.h"
 #include "calendar.h"
 #include "settings.h"
 #include "order.h"
@@ -1515,6 +1516,31 @@ static void restore_bottom(void)
     selected_row = -2;
 }
 
+static bool wait_splash(unsigned frames)
+{
+    if (!frames)
+        scanKeys();
+    while (frames--) {
+        swiWaitForVBlank();
+        scanKeys();
+        if (keysHeld())
+            return false;
+    }
+    return !keysHeld();
+}
+static void startup_art(void)
+{
+    const char *paths[] = {"/moonshell-next/splash.ani", "/moonshl2/internal/splash.ani",
+                           "/fishell2/internal/splash.ani"};
+    consoleSelect(&bottom);
+    consoleClear();
+    for (unsigned i = 0; i < 3; i++)
+        if (!access(paths[i], F_OK)) {
+            splash_play(paths[i], sub, wait_splash);
+            break;
+        }
+}
+
 int main(int argc, char **argv)
 {
     // The AAC filter bank alone needs 8 KiB. Leave main RAM below the
@@ -1534,6 +1560,8 @@ int main(int argc, char **argv)
     else if (!mmInit(&sys))
         printf(" Audio startup failed");
     else {
+        if (argc < 2)
+            startup_art();
         settings_load();
         plugins_load();
         if (!plugins.children)
