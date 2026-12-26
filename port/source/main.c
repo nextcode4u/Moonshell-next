@@ -395,9 +395,9 @@ static void draw(void)
                                  4 + (i % rows) * (large ? 4 : 2) + (large ? 1 : 0));
                 if (!label_bitmap(sub, large ? 40 : 24, 32 + (i % rows) * (large ? 32 : 16) + 2, 12,
                                   1, light ? 0x8000 : 0xffff, items[item].name))
-                    label(items[item].name, large ? 26 : 28);
-                if (queue && item == cursor) {
-                    consoleSetCursor(&bottom, 30, 4 + (i % rows) * (large ? 4 : 2));
+                    label(items[item].name, large ? 24 : 26);
+                if (queue && item == cursor && !skin_playing(sub, i % rows, large)) {
+                    consoleSetCursor(&bottom, 29, 4 + (i % rows) * (large ? 4 : 2));
                     printf("*");
                 }
                 if (large) {
@@ -419,8 +419,9 @@ static void draw(void)
                    (const char *[]){"DIR", "MUS", "IMG", "TXT", "DPG", "SKN"}[items[item].kind]);
             if (!label_bitmap(sub, 48, 32 + (i % rows) * 8, 8, 1, i == selection ? 0x83ff : 0xffff,
                               items[item].name))
-                label(items[item].name, 24);
+                label(items[item].name, 23);
         }
+        skin_scroll(sub, length, rows, selection);
     } else if (mode == MUSIC || mode == VIDEO)
         playback_controls();
     else if (mode == IMAGE)
@@ -620,6 +621,11 @@ static void queue_input(unsigned k)
             close_queue();
             return;
         }
+        if (touch.px >= 242 && queue_count > rows) {
+            queue_cursor = scroll_target(queue_cursor, queue_count, rows, touch.py);
+            queue_dirty = true;
+            return;
+        }
         int row = (touch.py - LIST_TOP) / (rows == PLAIN_ROWS ? 8 : large ? 32 : 16);
         int index = queue_cursor / rows * rows + row;
         if (row >= rows || index >= queue_count)
@@ -674,7 +680,7 @@ static void skip(int step, bool manual)
 // selected item must never open it. Physical buttons cancel a pending gesture.
 static bool pen(unsigned keys)
 {
-    static bool active, drag;
+    static bool active, drag, scrolling;
     static int x, y, last;
     if (mode != FOLDER || (keys & ~KEY_TOUCH)) {
         active = false;
@@ -689,8 +695,25 @@ static bool pen(unsigned keys)
             x = p.px;
             y = last = p.py;
             active = true;
-            drag = false;
+            scrolling = x >= 242 && y >= LIST_TOP && count > rows;
+            drag = scrolling;
+            if (scrolling) {
+                cursor = scroll_target(cursor, count, rows, y);
+                return true;
+            }
             return false;
+        }
+        if (scrolling) {
+            if (y < 46 || y >= 178)
+                return false;
+            int target = scroll_target(cursor, count, rows,
+                                       p.py < 46    ? 46
+                                       : p.py > 177 ? 177
+                                                    : p.py);
+            if (target == cursor)
+                return false;
+            cursor = target;
+            return true;
         }
         if (abs(p.py - y) > 5 || abs(p.px - x) > 5)
             drag = true;

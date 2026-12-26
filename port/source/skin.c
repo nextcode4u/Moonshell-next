@@ -11,7 +11,22 @@ typedef struct {
     unsigned char *data;
     unsigned size;
 } Layer;
+// Optional layers are independent. A partial pack keeps working controls.
+enum { UP, DOWN, GRIP_TOP, GRIP_MID, GRIP_BOTTOM, PLAY_SMALL, PLAY_LARGE, PARTS };
+static const struct {
+    const char *name;
+    unsigned w, h;
+} spec[PARTS] = {
+    {"SB_UpBtn_Normal.tgf", 14, 14},
+    {"SB_DownBtn_Normal.tgf", 14, 14},
+    {"SB_GripTop_Normal.tgf", 14, 4},
+    {"SB_GripBG_Normal.tgf", 14, 1},
+    {"SB_GripBottom_Normal.tgf", 14, 4},
+    {"FL_Single_ItemBG_PlayIcon.tgf", 256, 18},
+    {"FL_Double_ItemBG_PlayIcon.tgf", 256, 34},
+};
 typedef struct {
+    Layer part[PARTS];
     Layer layers[2][8];
 } Art;
 static Art active;
@@ -21,6 +36,8 @@ static void clear_art(Art *art)
     for (int i = 0; i < 2; i++)
         for (int j = 0; j < 8; j++)
             free(art->layers[i][j].data);
+    for (int i = 0; i < PARTS; i++)
+        free(art->part[i].data);
     memset(art, 0, sizeof(*art));
 }
 
@@ -70,32 +87,107 @@ static void import_layer(Art *art, FILE *file, const char *key, unsigned keylen,
 {
     static const char *names[] = {"Icon_Folder", "Icon_Sound", "Icon_Image",   "Icon_Text",
                                   "Icon_Video",  "Icon_Skin",  "ItemBG_Clear", "ItemBG_Select"};
-    if (size > 36000 || size < 4 || keylen < 10 || memcmp(key, "FL_", 3))
+    if (size > 36000 || size < 4)
         return;
-    for (int i = 0; i < 2; i++)
-        for (int j = 0; j < 8; j++) {
-            char name[64];
-            int len =
-                snprintf(name, sizeof(name), "FL_%s_%s.tgf", i ? "Double" : "Single", names[j]);
-            if (len != (int)keylen || memcmp(key, name, keylen))
-                continue;
-            Layer *layer = &art->layers[i][j];
-            if (layer->data)
-                return;
-            unsigned char *src = malloc(stored);
-            Layer candidate = {malloc(size), size};
-            unsigned side = i ? 32 : 16;
-            if (src && candidate.data && !fseek(file, offset, SEEK_SET) &&
-                fread(src, 1, stored, file) == stored &&
-                stbi_zlib_decode_buffer((char *)candidate.data, size, (char *)src, stored) ==
-                    (int)size &&
-                draw_layer(&candidate, NULL, 0, 0, j < 6 ? side : 256, j < 6 ? side : side + 2))
-                *layer = candidate;
-            else
-                free(candidate.data);
-            free(src);
-            return;
+    Layer *layer = NULL;
+    unsigned w = 0, h = 0;
+    for (int k = 0; k < PARTS; k++) {
+        if (strlen(spec[k].name) == keylen && !memcmp(key, spec[k].name, keylen)) {
+            layer = &art->part[k];
+            w = spec[k].w;
+            h = spec[k].h;
+            break;
         }
+    }
+    if (!layer && keylen >= 10 && !memcmp(key, "FL_", 3))
+        for (int i = 0; i < 2 && !layer; i++)
+            for (int j = 0; j < 8; j++) {
+                char name[64];
+                int len =
+                    snprintf(name, sizeof name, "FL_%s_%s.tgf", i ? "Double" : "Single", names[j]);
+                if (len != (int)keylen || memcmp(name, key, keylen))
+                    continue;
+                unsigned side = i ? 32 : 16;
+                layer = &art->layers[i][j];
+                w = j < 6 ? side : 256;
+                h = j < 6 ? side : side + 2;
+                break;
+            }
+    if (!layer || layer->data)
+        return;
+    unsigned char *src = malloc(stored);
+    Layer candidate = {malloc(size), size};
+    if (src && candidate.data && !fseek(file, offset, SEEK_SET) &&
+        fread(src, 1, stored, file) == stored &&
+        stbi_zlib_decode_buffer((char *)candidate.data, size, (char *)src, stored) == (int)size &&
+        draw_layer(&candidate, NULL, 0, 0, w, h))
+        *layer = candidate;
+    else
+        free(candidate.data);
+    free(src);
+}
+
+static bool part(int id, uint16_t *dst, int x, int y)
+{
+    return draw_layer(&active.part[id], dst, x, y, spec[id].w, spec[id].h);
+}
+
+bool skin_playing(uint16_t *dst, unsigned row, bool large)
+{
+    if (row >= (large ? DOUBLE_ROWS : SINGLE_ROWS))
+        return false;
+    return part(large ? PLAY_LARGE : PLAY_SMALL, dst, 0, LIST_TOP - 1 + row * (large ? 32 : 16));
+}
+
+enum { TRACK_TOP = LIST_TOP + 14, TRACK_HEIGHT = 192 - 14 - TRACK_TOP };
+static int grip_height(int count, int rows)
+{
+    int h = TRACK_HEIGHT * rows / count;
+    return h < 10 ? 10 : h;
+}
+
+void skin_scroll(uint16_t *dst, int count, int rows, int cursor)
+{
+    if (rows <= 0 || count <= rows || cursor < 0 || cursor >= count)
+        return;
+    int h = grip_height(count, rows);
+    int top = TRACK_TOP + (TRACK_HEIGHT - h) * cursor / (count - 1);
+    for (int y = LIST_TOP; y < 192; y++)
+        for (int x = 242; x < 256; x++)
+            dst[y * 256 + x] = 0xaca4;
+    for (int i = 0; i < 2; i++) {
+        int y = i ? 178 : LIST_TOP;
+        if (!part(i ? DOWN : UP, dst, 242, y))
+            for (int j = 0; j < 5; j++)
+                for (int x = 249 - j; x <= 249 + j; x++)
+                    dst[(y + (i ? 9 - j : 4 + j)) * 256 + x] = 0xffff;
+    }
+    if (active.part[GRIP_TOP].data && active.part[GRIP_MID].data && active.part[GRIP_BOTTOM].data) {
+        part(GRIP_TOP, dst, 242, top);
+        for (int j = 4; j < h - 4; j++)
+            part(GRIP_MID, dst, 242, top + j);
+        part(GRIP_BOTTOM, dst, 242, top + h - 4);
+    } else
+        for (int j = 0; j < h; j++)
+            for (int x = 244; x < 254; x++)
+                dst[(top + j) * 256 + x] = 0xeb24;
+}
+
+int scroll_target(int cursor, int count, int rows, int y)
+{
+    if (rows <= 0 || count <= rows)
+        return cursor;
+    if (y < TRACK_TOP)
+        return cursor > 0 ? cursor - 1 : 0;
+    if (y >= TRACK_TOP + TRACK_HEIGHT)
+        return cursor < count - 1 ? cursor + 1 : count - 1;
+    int h = grip_height(count, rows), span = TRACK_HEIGHT - h;
+    int offset = y - TRACK_TOP - h / 2;
+    if (offset <= 0)
+        return 0;
+    if (offset >= span)
+        return count - 1;
+    return (offset * (count - 1) + span / 2) / span;
 }
 
 bool skin_rows(bool large) { return active.layers[large][6].data && active.layers[large][7].data; }

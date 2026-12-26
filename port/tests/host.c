@@ -104,6 +104,18 @@ int main(int argc, char **argv)
                     skin_item(bottom, i, i % 6, large, i % 2);
                 assert(!skin_item(bottom, large ? DOUBLE_ROWS : SINGLE_ROWS, 0, large, false));
             }
+        assert(scroll_target(0, 1000, 10, 32) == 0);
+        assert(scroll_target(999, 1000, 10, 191) == 999);
+        assert(scroll_target(10, 1000, 10, 46) == 0);
+        assert(scroll_target(10, 1000, 10, 177) == 999);
+        assert(scroll_target(2, 3, 5, 177) == 2);
+        for (int y = 46; y < 177; y++)
+            assert(scroll_target(0, 1000, 10, y) <= scroll_target(0, 1000, 10, y + 1));
+        skin_scroll(bottom, 1000, 10, 999);
+        skin_scroll(bottom, 6, 5, 0);
+        assert(!skin_playing(bottom, 5, true));
+        if (i > 2)
+            skin_playing(bottom, 4, true);
         assert(!skin_load("/dev/null"));
     }
     puts("PASS skin loading and selection highlight");
