@@ -41,7 +41,7 @@ extern "C" {
 #define MINIMP4_ALLOW_64BIT       1
 
 #define MP4D_TRACE_SUPPORTED      0 // Debug trace
-#define MP4D_TRACE_TIMESTAMPS     1
+#define MP4D_TRACE_TIMESTAMPS     0
 // Support parsing of supplementary information, not necessary for decoding:
 // duration, language, bitrate, metadata tags, etc
 #define MP4D_INFO_SUPPORTED       1
@@ -52,7 +52,7 @@ extern "C" {
 #define MP4D_AVC_SUPPORTED        1
 #define MP4D_HEVC_SUPPORTED       1
 #define MP4D_AV1_SUPPORTED        1
-#define MP4D_TIMESTAMPS_SUPPORTED 1
+#define MP4D_TIMESTAMPS_SUPPORTED 0
 
 // Enable TrackFragmentBaseMediaDecodeTimeBox support
 // Can be overridden at build time (-DMP4D_TFDT_SUPPORT=1).
@@ -389,6 +389,8 @@ typedef struct MP4D_demux_tag
     void *token;
 
     unsigned track_count; // number of tracks in the movie
+    int64_t cover_offset;
+    unsigned cover_bytes;
 
 #if MP4D_INFO_SUPPORTED
     /************************************************************************/
@@ -2734,7 +2736,7 @@ static void my_fseek(MP4D_demux_t *mp4, boxsize_t pos, int *eof_flag)
 *   Hap MOV needs anywhere near this much memory for a single metadata
 *   table.
 */
-enum { MINIMP4_MAX_ALLOC_BYTES = 256u * 1024u * 1024u };
+enum { MINIMP4_MAX_ALLOC_BYTES = 1024u * 1024u };
 
 static void *minimp4_bounded_malloc(size_t size)
 {
@@ -3385,6 +3387,22 @@ broken_android_meta_hack:
             break;
 
             // Set pointer to tag to be read...
+        case BOX_covr:
+            // Moonshell-next: retain only the location of a bounded JPEG/PNG.
+            if (payload_bytes > 16 && payload_bytes <= 512 * 1024 + 16)
+            {
+                uint32_t bytes = READ(4);
+                uint32_t kind = READ(4);
+                uint32_t type = READ(4);
+                SKIP(4);
+                if (kind == BOX_data && (type == 13 || type == 14) &&
+                    bytes > 16 && bytes - 16 <= payload_bytes)
+                {
+                    mp4->cover_offset = mp4->read_pos;
+                    mp4->cover_bytes = bytes - 16;
+                }
+            }
+            break;
         case BOX_calb: ptag = &mp4->tag.album;   break;
         case BOX_cART: ptag = &mp4->tag.artist;  break;
         case BOX_cnam: ptag = &mp4->tag.title;   break;
@@ -3702,7 +3720,7 @@ broken_android_meta_hack:
 
 #if MP4D_INFO_SUPPORTED
         // Read tag is tag pointer is set
-        if (ptag && !*ptag && payload_bytes > 16)
+        if (ptag && !*ptag && payload_bytes > 16 && payload_bytes < 4096)
         {
 #if 0
             uint32_t size = READ(4);

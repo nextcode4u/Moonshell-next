@@ -1739,6 +1739,11 @@ static uint8_t section_data(NeAACDecStruct *hDecoder, ic_stream *ics, bitfile *l
     uint8_t sect_esc_val, sect_bits;
     uint8_t sect_lim; /* 51 or 120, anyways less than 127. */
 
+    /* Moonshell-next: bound the section table by its declared dimension. */
+    const uint8_t group_count = ics->num_window_groups;
+    if (group_count > MAX_WINDOW_GROUPS)
+        return 15;
+
     if (ics->window_sequence == EIGHT_SHORT_SEQUENCE) {
         sect_bits = 3;
         sect_lim = 8 * 15;
@@ -1753,7 +1758,7 @@ static uint8_t section_data(NeAACDecStruct *hDecoder, ic_stream *ics, bitfile *l
     printf("   sect    top     cb\n");
 #endif
 
-    for (g = 0; g < ics->num_window_groups; g++)
+    for (g = 0; g < group_count && g < MAX_WINDOW_GROUPS; g++)
     {
         uint8_t k = 0;
         uint8_t i = 0;
