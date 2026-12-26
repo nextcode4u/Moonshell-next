@@ -684,20 +684,31 @@ static void launch_app(const char *path, const char *media)
 }
 static void accessories(void)
 {
-    skin_panel(sub, APP_WALL);
     selected_row = -2;
-    int current = 0;
+    int current = 0, total = 0;
+    while (accessory(total))
+        total++;
     for (;;) {
+        skin_panel(sub, APP_WALL);
         header(&bottom, tr(UI_APPS));
-        if (!accessory(0))
+        if (!total)
             printf(" %s", tr(UI_NONE));
-        for (int i = 0; accessory(i); i++) {
-            consoleSetCursor(&bottom, 1, 3 + i);
-            consoleSetColor(&bottom, i == current ? CONSOLE_YELLOW : CONSOLE_WHITE);
-            label(strrchr(accessory(i), '/') + 1, 29);
+        int start = current / 4 * 4;
+        for (int row = 0; row < 4 && start + row < total; row++) {
+            int i = start + row;
+            bool light = skin_app_row(sub, row, i == current);
+            const char *name = strrchr(accessory(i), '/') + 1;
+            consoleSetCursor(&bottom, 2, 4 + row * 4 + (row >= 2));
+            consoleSetColor(&bottom, light ? CONSOLE_BLACK : CONSOLE_WHITE);
+            putchar(i == current ? '>' : ' ');
+            if (!label_bitmap(sub, 32, 35 + row * 34, 12, 1, light ? 0x8000 : 0xffff, name))
+                label(name, 26);
         }
+        consoleSetColor(&bottom, CONSOLE_WHITE);
         consoleSetCursor(&bottom, 1, 21);
         printf("A %s  B %s", tr(UI_RUN), tr(UI_BACK));
+        if (total > 4)
+            printf("\n < L   %d/%d   R >", start / 4 + 1, (total + 3) / 4);
         unsigned k;
         do {
             swiWaitForVBlank();
@@ -709,17 +720,27 @@ static void accessories(void)
         if (k & KEY_TOUCH) {
             touchPosition p;
             touchRead(&p);
-            int i = p.py / 8 - 3;
-            if (i < 0 || !accessory(i))
+            if (p.py >= 176 && total > 4)
+                k = p.px < 128 ? KEY_L : KEY_R;
+            else if (p.py < 24 || p.py >= 160)
                 return;
-            current = i;
-            k = KEY_A;
+            else {
+                int i = start + (p.py - 24) / 34;
+                if (i >= total)
+                    continue;
+                current = i;
+                k = KEY_A;
+            }
         }
-        if (k & KEY_UP && current)
+        if ((k & KEY_UP) && current)
             current--;
-        if (k & KEY_DOWN && accessory(current + 1))
+        if ((k & KEY_DOWN) && current + 1 < total)
             current++;
-        if (k & KEY_A && accessory(current)) {
+        if ((k & (KEY_L | KEY_LEFT)) && start)
+            current = start - 4;
+        if ((k & (KEY_R | KEY_RIGHT)) && start + 4 < total)
+            current = start + 4;
+        if (k & KEY_A && total) {
             launch_app(accessory(current), NULL);
             return;
         }

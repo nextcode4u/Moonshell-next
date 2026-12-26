@@ -30,6 +30,8 @@ enum {
     SLOT3,
     SLOT_LINE,
     SLOT_SELECTED,
+    LAUNCH_NORMAL,
+    LAUNCH_SELECTED,
     APP_SMALL,
     APP_LARGE,
     OTHER_SMALL,
@@ -74,6 +76,8 @@ static const struct {
     {"TV_Bookmark_Slot3Icon.tgf", 256, 44},
     {"TV_Bookmark_Clear.tgf", 256, 44},
     {"TV_Bookmark_Cursor.tgf", 256, 44},
+    {"Launch_Item_ClearBG.tgf", 232, 34},
+    {"Launch_Item_SelectBG.tgf", 232, 34},
     {"FL_Single_Icon_NDSROM.tgf", 16, 16},
     {"FL_Double_Icon_NDSROM.tgf", 32, 32},
     {"FL_Single_Icon_UnknownFile.tgf", 16, 16},
@@ -623,6 +627,24 @@ bool skin_slot(uint16_t *dst, unsigned slot, bool selected)
     unsigned light = 0;
     for (int x = 48; x < 224; x += 16) {
         unsigned c = dst[(y + 22) * 256 + x];
+        light += (c & 31) + 2 * ((c >> 5) & 31) + ((c >> 10) & 31);
+    }
+    return light > 11 * 62;
+}
+
+bool skin_app_row(uint16_t *dst, unsigned row, bool selected)
+{
+    if (row >= 4)
+        return false;
+    int y = 24 + row * 34;
+    if (!part(selected ? LAUNCH_SELECTED : LAUNCH_NORMAL, dst, 12, y) && selected) {
+        for (int i = y + 1; i < y + 33; i++)
+            for (int x = 12; x < 244; x++)
+                dst[i * 256 + x] = 0xaca4;
+    }
+    unsigned light = 0;
+    for (int x = 48; x < 224; x += 16) {
+        unsigned c = dst[(y + 16) * 256 + x];
         light += (c & 31) + 2 * ((c >> 5) & 31) + ((c >> 10) & 31);
     }
     return light > 11 * 62;
