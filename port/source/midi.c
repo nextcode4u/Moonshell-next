@@ -1,5 +1,6 @@
 #include "plugins.h"
 #include "midi.h"
+#include "midi_state.h"
 #include <sys/stat.h>
 #define TSF_IMPLEMENTATION
 #define TML_IMPLEMENTATION
@@ -51,10 +52,29 @@ bool midi_seek(unsigned seconds)
     }
     elapsed = seconds * MIDI_RATE;
     cursor = events;
+    if (!seconds)
+        return true;
+    MidiState state = {0};
     while (cursor && cursor->time < seconds * 1000) {
+        if (cursor->type == TML_NOTE_ON || cursor->type == TML_NOTE_OFF)
+            midi_note(&state, cursor->channel, cursor->key,
+                      cursor->type == TML_NOTE_OFF ? 0 : cursor->velocity);
+        if (cursor->type == TML_CONTROL_CHANGE)
+            midi_control(&state, cursor->channel, cursor->control, cursor->control_value);
         controls(cursor);
         cursor = cursor->next;
     }
+    // Restart voices at the current program and controller state. Never
+    // render the entire preceding track just to move the seek bar.
+    for (int ch = 0; ch < 16; ch++)
+        for (int key = 0; key < 128; key++) {
+            unsigned v = state.notes[ch][key];
+            if (!v)
+                continue;
+            tsf_channel_note_on(bank, ch, key, (v & 127) / 127.0f);
+            if (v & 128)
+                tsf_channel_note_off(bank, ch, key);
+        }
     return true;
 }
 
