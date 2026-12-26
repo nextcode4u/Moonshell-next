@@ -64,6 +64,7 @@ void plugins_read(FILE *f)
         SYSTEM,
         FILES,
         TEXT_PLUGIN,
+        PLAYLIST,
         DISK
     } section = OTHER;
     char line[256];
@@ -79,7 +80,8 @@ void plugins_read(FILE *f)
         line[strcspn(line, ";\r\n")] = 0;
         char *key = trim(line);
         if (*key == '[') {
-            section = !strcasecmp(key, "[FileList]")       ? FILES
+            section = !strcasecmp(key, "[PlayList]")       ? PLAYLIST
+                      : !strcasecmp(key, "[FileList]")     ? FILES
                       : !strcasecmp(key, "[TextPlugin]")   ? TEXT_PLUGIN
                       : !strcasecmp(key, "[DiskAdapter]")  ? DISK
                       : !strcasecmp(key, "[System]")       ? SYSTEM
@@ -100,6 +102,14 @@ void plugins_read(FILE *f)
         key = trim(key);
         if (!*v)
             continue;
+        if (section == SYSTEM && !strcasecmp(key, "StartupButtons")) {
+            size_t n = strlen(v);
+            if (!strcmp(v, "0"))
+                options.startup_buttons[0] = 0;
+            else if (n >= 4 && n < sizeof options.startup_buttons && strspn(v, "ABXYLR") == n)
+                memcpy(options.startup_buttons, v, n + 1);
+            continue;
+        }
         if (section == M4A && !strcasecmp(key, "ArtWorkBGColor")) {
             if (strlen(v) == 6 && strspn(v, "0123456789abcdefABCDEF") == 6)
                 options.background = strtoul(v, NULL, 16);
@@ -108,7 +118,10 @@ void plugins_read(FILE *f)
         if (strspn(v, "0123456789") != strlen(v))
             continue;
         unsigned long value = strtoul(v, NULL, 10);
-        if (section == FILES) {
+        if (section == PLAYLIST) {
+            if (!strcasecmp(key, "IgnorePlayMode_AlwaysOne_FromUserRequest") && value <= 1)
+                options.manual_order = value;
+        } else if (section == FILES) {
             if (!strcasecmp(key, "WhenMusicShowMP3Cnt") && value <= 1)
                 options.folder_player = !value;
         } else if (section == TEXT_PLUGIN) {

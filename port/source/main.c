@@ -1005,8 +1005,9 @@ static void skip(int step, bool manual)
         return;
     if ((manual || prefs.order != SHUFFLE) && game_step(step))
         return;
-    int next = next_song(cursor, count, step, prefs.order, manual,
-                         (unsigned)systemCounterGetTicks(), is_song);
+    int next =
+        next_song(cursor, count, step, manual && plugins.manual_order ? IN_ORDER : prefs.order,
+                  manual, (unsigned)systemCounterGetTicks(), is_song);
     if (next >= 0) {
         back();
         cursor = next;
@@ -1710,6 +1711,47 @@ static void startup_art(void)
         }
 }
 
+// Optional launch prompt. The sequence is plain configuration on the card.
+static bool startup_buttons(void)
+{
+    const char *sequence = plugins.startup_buttons;
+    if (!*sequence)
+        return true;
+    const unsigned masks[] = {KEY_A, KEY_B, KEY_X, KEY_Y, KEY_L, KEY_R};
+    unsigned entered = 0;
+    bool wrong = false;
+    consoleSelect(&bottom);
+    consoleClear();
+    printf("\n Moonshell-next\n\n A B X Y L R\n\n\n\n START %s", tr(UI_EXIT));
+    for (;;) {
+        consoleSetCursor(&bottom, 1, 4);
+        for (unsigned i = 0; sequence[i]; i++)
+            putchar(i < entered ? '*' : '_');
+        consoleSetCursor(&bottom, 1, 5);
+        printf("%s", wrong ? tr(UI_FAILED) : "                     ");
+        do {
+            swiWaitForVBlank();
+            scanKeys();
+        } while (!keysDown());
+        unsigned k = keysDown();
+        if (k & KEY_START)
+            return false;
+        for (unsigned i = 0; i < 6; i++) {
+            if (k != masks[i])
+                continue;
+            wrong = sequence[entered] != "ABXYLR"[i];
+            entered = wrong ? 0 : entered + 1;
+            if (!sequence[entered]) {
+                do {
+                    swiWaitForVBlank();
+                    scanKeys();
+                } while (keysHeld());
+                return true;
+            }
+        }
+    }
+}
+
 int main(int argc, char **argv)
 {
     // The AAC filter bank alone needs 8 KiB. Leave main RAM below the
@@ -1736,6 +1778,8 @@ int main(int argc, char **argv)
         settings_load();
         reader_language(prefs.language);
         plugins_load();
+        if (!startup_buttons())
+            return 0;
         if (!plugins.children)
             discover_apps();
         if (plugins.children) {
