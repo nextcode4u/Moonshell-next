@@ -8,6 +8,7 @@
 #include <string.h>
 #include "folder.h"
 #include "listing.h"
+#include "capture.h"
 #include <unistd.h>
 #include <errno.h>
 #include <sys/stat.h>
@@ -1560,6 +1561,34 @@ static void options(void)
     }
 }
 
+static const char *capture_browser(void)
+{
+    static char path[64];
+    const char *folder = "/moonshell-next/screenshots";
+    if ((mkdir("/moonshell-next", 0777) && errno != EEXIST) ||
+        (mkdir(folder, 0777) && errno != EEXIST))
+        return tr(UI_FAILED);
+    static unsigned next = 1;
+    CaptureLayer layers[] = {{wall, top.fontBgMap, top.fontBgGfx, BG_PALETTE},
+                             {sub, bottom.fontBgMap, bottom.fontBgGfx, BG_PALETTE_SUB}};
+    while (next <= 9999) {
+        snprintf(path, sizeof path, "%s/MS%04u.bmp", folder, next++);
+        FILE *out = fopen(path, "wbx");
+        if (!out) {
+            if (errno == EEXIST)
+                continue;
+            return tr(UI_FAILED);
+        }
+        bool ok = capture_write(out, layers);
+        if (fclose(out) || !ok) {
+            remove(path);
+            return tr(UI_FAILED);
+        }
+        return strrchr(path, '/') + 1;
+    }
+    return tr(UI_FULL);
+}
+
 static void browser(unsigned keys)
 {
     if (plugins.children)
@@ -1727,7 +1756,7 @@ int main(int argc, char **argv)
         keysSetRepeat(plugins.repeat_delay, plugins.repeat_rate);
         draw();
         unsigned second = 0, last_remaining = 0;
-        unsigned sample_tick = 0;
+        unsigned sample_tick = 0, select_hold = 0;
         for (;;) {
             swiWaitForVBlank();
             scanKeys();
@@ -1752,6 +1781,26 @@ int main(int argc, char **argv)
                 }
             }
             k = filter_idle(k);
+            if (mode == FOLDER && !plugins.children) {
+                if ((k & KEY_SELECT) && !(keysHeld() & ~KEY_SELECT))
+                    select_hold = 1;
+                if (select_hold) {
+                    if (keysHeld() & ~KEY_SELECT)
+                        select_hold = 0;
+                    else if (!(keysHeld() & KEY_SELECT)) {
+                        select_hold = 0;
+                        k |= KEY_SELECT;
+                    } else {
+                        if (++select_hold == 181) {
+                            select_hold = 0;
+                            notice = capture_browser();
+                            draw();
+                        }
+                        continue;
+                    }
+                }
+            } else
+                select_hold = 0;
             if (k & KEY_START) {
                 back();
                 return 0;

@@ -23,6 +23,8 @@ cc -O1 -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/gallery.c sourc
 (cd "$dir" && python3 "$base/tests/gallery.py" && ./gallery)
 cc -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/edit_text.c source/edit_text.c -o "$dir/edit"
 "$dir/edit"
+cc -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/capture.c source/capture.c -o "$dir/capture"
+"$dir/capture"
 sh tests/tta.sh "$dir"
 cc -std=c11 -DHOST_CHECK -fsanitize=undefined tests/handoff.c source/handoff.c -o "$dir/handoff"
 "$dir/handoff"
