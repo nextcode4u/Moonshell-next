@@ -1,9 +1,13 @@
+#include <fat.h>
+#include "../source/ui_locale.h"
 #include <nds.h>
 #include <stdio.h>
 #include "schedule.h"
 int main(void)
 {
-    consoleDemoInit();
+    consoleDemoInit()->PrintChar = label_character;
+    if (fatInitDefault())
+        settings_load();
     soundEnable();
     keysSetRepeat(20, 4);
     int minutes = 420, channel = -1;
@@ -49,20 +53,21 @@ int main(void)
             channel = soundPlayPSG(DutyCycle_50, 880, 28, 64);
         struct tm *clock = localtime(&now);
         consoleClear();
-        printf("\n  MoonShell / Morning timer\n  --------------------------\n");
+        printf("\n  MoonShell / %s\n  --------------------------\n", ui(UI_ALARM));
         if (clock)
-            printf("\n  Now    %02d:%02d:%02d\n", clock->tm_hour, clock->tm_min, clock->tm_sec);
+            printf("\n  %s    %02d:%02d:%02d\n", ui(UI_CLOCK), clock->tm_hour, clock->tm_min,
+                   clock->tm_sec);
         struct tm *target = armed ? localtime(&due) : NULL;
-        printf("\n  Alarm  %02d:%02d\n\n", target ? target->tm_hour : minutes / 60,
+        printf("\n  %s  %02d:%02d\n\n", ui(UI_ALARM), target ? target->tm_hour : minutes / 60,
                target ? target->tm_min : minutes % 60);
         if (ringing)
-            printf("  Wake up!\n  A Snooze 5 min   B Stop");
+            printf("  %s!\n  A %s 5 min\n  B %s", ui(UI_ALARM), ui(UI_SNOOZE), ui(UI_STOP));
         else if (armed)
-            printf("  Armed for %02d/%02d\n  B Cancel", target ? target->tm_mon + 1 : 0,
-                   target ? target->tm_mday : 0);
+            printf("  %s  %02d/%02d\n  B %s", ui(UI_ON), target ? target->tm_mon + 1 : 0,
+                   target ? target->tm_mday : 0, ui(UI_BACK_OUT));
         else
-            printf("  Left/Right  Hour\n  Up/Down     Minute\n  A Arm");
-        printf("\n\n  Keep lid open and power on.\n  START Exit");
+            printf("  < > %s\n  ^ v %s\n  A %s", ui(UI_HOURS), ui(UI_MINUTES), ui(UI_ARM));
+        printf("\n\n  %s\n  START %s", ui(UI_LID), ui(UI_EXIT));
     }
     if (channel >= 0)
         soundKill(channel);

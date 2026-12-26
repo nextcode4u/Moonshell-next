@@ -39,6 +39,9 @@ LIBDIRS := $(BLOCKSDS)/libs/maxmod $(BLOCKSDS)/libs/version
 CFLAGS := -marm -O3 -fstack-usage
 include codecs/Makefile.inc
 endif
+ifneq ($(NAME),moonshell-next)
+SOURCES_C += source/labels.c source/settings.c source/tiles.c
+endif
 # Rebuild the matching Maxmod ARM7 on the supported toolchain. Other SDKs
 # use their packaged ARM7 and the portable directory reader.
 SDK_VERSION := $(strip $(shell cat "$(BLOCKSDS)/version.txt" 2>/dev/null))

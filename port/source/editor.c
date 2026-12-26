@@ -1,3 +1,4 @@
+#include "ui_locale.h"
 #include <nds.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,7 +10,7 @@
 #include "editor.h"
 
 enum { LIMIT = 128 * 1024 };
-static char saved[32];
+static char saved[56];
 
 static bool save_copy(const char *buf, int length)
 {
@@ -33,7 +34,7 @@ static bool save_copy(const char *buf, int length)
             remove(path);
             return false;
         }
-        snprintf(saved, sizeof(saved), "Saved %s", path);
+        snprintf(saved, sizeof(saved), "%s %s", ui(UI_SAVED_OK), path);
         return true;
     }
     return false;
@@ -73,8 +74,8 @@ static int move_line(const char *buf, int pos, int length, int step)
 static void render(const char *buf, int length, int cursor, const char *message)
 {
     consoleClear();
-    printf(" Edit copy       %d / %d\n", cursor, length);
-    printf(" START Save copy  B Cancel\n\n");
+    printf(" %s %d/%d\n", ui(UI_SAVE_COPY), cursor, length);
+    printf(" START %s  B %s\n\n", ui(UI_SAVE_COPY), ui(UI_BACK_OUT));
     int start = line_start(buf, cursor);
     // Keep the cursor on screen even for an unwrapped single-line document.
     if (cursor - start > 400)
@@ -112,25 +113,25 @@ static void render(const char *buf, int length, int cursor, const char *message)
         }
     }
     if (message)
-        printf("\n %.30s", message);
+        printf("\n %s", message);
 }
 
 const char *edit_copy(const char *name, bool *saved_copy)
 {
     FILE *f = fopen(name, "rb");
     if (!f)
-        return "Cannot read document";
+        return ui(UI_BAD_TEXT);
     char *buf = malloc(LIMIT + 1);
     if (!buf) {
         fclose(f);
-        return "Not enough memory";
+        return ui(UI_MEMORY);
     }
     int n = fread(buf, 1, LIMIT + 1, f);
     bool failed = ferror(f);
     fclose(f);
     if (failed || n > LIMIT) {
         free(buf);
-        return failed ? "Read failed" : "Editor limit is 128 KiB";
+        return failed ? ui(UI_BAD_TEXT) : "Editor limit is 128 KiB";
     }
     int len = 0;
     for (int i = 0; i < n; i++) {
@@ -147,12 +148,12 @@ const char *edit_copy(const char *name, bool *saved_copy)
         buf[len++] = c;
     }
     int pos = 0;
-    const char *result = "No copy saved", *message = NULL;
+    const char *result = ui(UI_BACK_OUT), *message = NULL;
     bool changed = false, confirm = false;
     videoSetModeSub(MODE_0_2D);
     if (!keyboardDemoInit()) {
         free(buf);
-        return "Keyboard unavailable";
+        return ui(UI_BAD_TEXT);
     }
     keyboardShow();
     render(buf, len, pos, NULL);
@@ -178,7 +179,7 @@ const char *edit_copy(const char *name, bool *saved_copy)
                 result = saved;
                 break;
             }
-            message = "Save failed. START retries";
+            message = ui(UI_FAILED);
         } else if ((k & KEY_LEFT) || key == DVK_LEFT) {
             if (pos)
                 pos--;
@@ -200,7 +201,7 @@ const char *edit_copy(const char *name, bool *saved_copy)
             changed = true;
         } else if (key == '\n' || key == '\t' || (key >= 32 && key <= 126)) {
             if (len == LIMIT)
-                message = "Document full";
+                message = ui(UI_LIMIT);
             else {
                 memmove(buf + pos + 1, buf + pos, len - pos);
                 buf[pos++] = key;

@@ -1,3 +1,4 @@
+#include "../source/ui_locale.h"
 // Read-only port bring-up. Keep the historical source tree intact.
 #include <dirent.h>
 #include <errno.h>
@@ -21,8 +22,8 @@ static bool progress(const Report *r, const char *path)
         if (keysHeld() & KEY_B)
             return false;
         consoleClear();
-        printf("Read-only scan   Hold B to stop\n%u files  %u MiB\n%u errors\n%.180s", r->files,
-               (unsigned)(r->bytes >> 20), r->errors, path);
+        printf("%s\nB %s\n%u %s  %u MiB\n%u %s\n%.180s", ui(UI_SCAN), ui(UI_STOP), r->files,
+               ui(UI_FILES), (unsigned)(r->bytes >> 20), r->errors, ui(UI_ERRORS), path);
     }
     return true;
 }
@@ -31,22 +32,23 @@ static void check(void)
     static Report result;
     verify_files(&result, "/", progress);
     consoleClear();
-    printf("Read-only scan  %s\n%u folders  %u files\n%u MiB read\n%u errors\n",
-           result.cancelled ? "Stopped" : "Done", result.folders, result.files,
-           (unsigned)(result.bytes >> 20), result.errors);
+    printf("%s\n%s\n%s %u\n%s %u\n%u MiB\n%u %s\n", ui(UI_SCAN),
+           ui(result.cancelled ? UI_STOPPED : UI_DONE), ui(UI_FILE_FOLDER), result.folders,
+           ui(UI_FILES), result.files, (unsigned)(result.bytes >> 20), result.errors,
+           ui(UI_ERRORS));
     if (result.errors)
-        printf("First problem\n%.220s\n", result.first_error);
-    printf("\nA Overview   START Exit");
+        printf("%.220s\n", result.first_error);
+    printf("\nA %s   START %s", ui(UI_BACK), ui(UI_EXIT));
 }
 
 static void probe(void)
 {
     consoleClear();
-    printf("Moonshell-next / storage probe\nMode: %s\nEXT0: %u bytes\n", isDSiMode() ? "DSi" : "DS",
+    printf("MoonShell / %s\n%s\nEXT0 %u B\n", ui(UI_STORAGE), isDSiMode() ? "DSi" : "DS",
            (unsigned)sizeof(TExtLinkBody));
     DIR *dir = opendir(".");
     if (!dir) {
-        printf("Cannot open working folder\n");
+        printf("%s\n", ui(UI_BAD_DIR));
         return;
     }
     unsigned count = 0;
@@ -55,23 +57,24 @@ static void probe(void)
         struct dirent *entry = readdir(dir);
         if (!entry || !entry->d_name[0]) {
             if (errno)
-                printf("Read error %d\n", errno);
+                printf("%s %d\n", ui(UI_FAILED), errno);
             else
-                printf("Entries: %u\n", count);
+                printf("%s %u\n", ui(UI_FILES), count);
             break;
         }
         if (++count <= 10)
             printf("%.30s\n", entry->d_name);
     }
     closedir(dir);
-    printf("A Refresh   X Read all files\nSTART Exit\n");
+    printf("A %s\nX %s\nSTART %s\n", ui(UI_RESCAN), ui(UI_SCAN), ui(UI_EXIT));
 }
 
 int main(void)
 {
-    consoleDemoInit();
+    consoleDemoInit()->PrintChar = label_character;
     printf("Moonshell-next / storage probe\nMounting storage...\n");
     if (fatInitDefault()) {
+        settings_load();
         probe();
         for (;;) {
             swiWaitForVBlank();

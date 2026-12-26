@@ -5,7 +5,7 @@ from PIL import ImageFont
 
 root = Path(__file__).resolve().parents[1]
 archive = zipfile.ZipFile(sys.argv[1])
-arabic = ImageFont.truetype(sys.argv[2], 12)
+arabic = ImageFont.truetype(sys.argv[2], 11)
 keys = re.findall(r'^LABEL\((UI_\w+),(\d+),', (root/'source/labels.inc').read_text(), re.M)
 lines = [s for s in (root/'languages/extra.txt').read_text().splitlines() if s and not s.startswith('#')]
 tiles = []

@@ -1,3 +1,4 @@
+#include "../source/ui_locale.h"
 #include <string.h>
 #include <nds.h>
 #include <fat.h>
@@ -71,7 +72,7 @@ static void stop(void)
 
 int main(void)
 {
-    consoleDemoInit();
+    consoleDemoInit()->PrintChar = label_character;
     printf(" Moonshell-next\n Voice recorder\n\n");
     if (!fatInitDefault() || !(samples = malloc(CAPACITY))) {
         printf(" Storage or memory unavailable\n START Exit");
@@ -82,7 +83,8 @@ int main(void)
                 return 1;
         }
     }
-    const char *message = "Ready";
+    settings_load();
+    const char *message = ui(UI_READY);
     char path[48];
     unsigned last = ~0u;
     for (;;) {
@@ -93,39 +95,39 @@ int main(void)
             break;
         if (recording && ((k & (KEY_A | KEY_B | KEY_START)) || used >= CAPACITY)) {
             stop();
-            message = used ? "Stopped" : "No samples received";
+            message = used ? ui(UI_STOPPED) : ui(UI_MIC);
         } else if (!recording && used) {
             if (k & KEY_A) {
                 if (save_clip(path)) {
                     message = path;
                     used = 0;
                 } else
-                    message = "Save failed. A to retry";
+                    message = ui(UI_FAILED);
             } else if (k & KEY_B) {
                 used = 0;
-                message = "Discarded";
+                message = ui(UI_BACK_OUT);
             }
         } else if (!recording && (k & KEY_A)) {
             DC_FlushRange(mic, sizeof(mic));
             recording = true;
             if (!soundMicRecord(mic, sizeof(mic), MicFormat_12Bit, RATE, capture)) {
                 recording = false;
-                message = "Microphone unavailable";
+                message = ui(UI_MIC);
             } else
-                message = "Recording";
+                message = ui(UI_RECORDING);
         }
         unsigned sec = used / (2 * RATE);
         if (last == sec && !k && used < CAPACITY)
             continue;
         last = sec;
         consoleClear();
-        printf(" Moonshell-next\n Voice recorder\n\n %s\n\n %u / 30 seconds\n\n", message, sec);
+        printf(" Moonshell-next\n %s\n\n %s\n\n %u / 30 s\n\n", ui(UI_VOICE), message, sec);
         if (recording)
-            printf(" A Stop");
+            printf(" A %s", ui(UI_STOP));
         else if (used)
-            printf(" A Save WAV\n B Discard");
+            printf(" A %s WAV\n B %s", ui(UI_SAVE_COPY), ui(UI_DISCARD));
         else
-            printf(" A Record\n START Exit");
+            printf(" A %s\n START %s", ui(UI_RECORD), ui(UI_EXIT));
     }
     free(samples);
     return 0;

@@ -1,3 +1,4 @@
+#include "ui_locale.h"
 #include <nds.h>
 #include <nds/system_counter.h>
 #include <stdio.h>
@@ -20,20 +21,20 @@ void performance_view(void)
 {
     heap_sample();
     consoleClear();
-    printf(" Playback checks\n ------------------------------\n\n");
-    printf(" Mode: %s\n Heap growth left (min)\n %u KiB\n\n", isDSiMode() ? "DSi" : "DS",
-           smallest / 1024);
+    printf(" %s   %s\n ------------------------------\n\n", ui(UI_CHECKS),
+           isDSiMode() ? "DSi" : "DS");
+    printf(" %s\n %u KiB\n\n", ui(UI_ROOM), smallest / 1024);
     if (timing.count) {
-        printf(" Last stream\n Buffer: %u ms\n Longest service gap: %u ms\n Late gaps: %u / %u\n\n",
-               milliseconds(timing.budget), milliseconds(timing.longest), timing.late,
-               timing.count);
-        printf(" Late gaps can mean skips.\n Retest without lid changes.\n");
+        printf(" %s   %u ms\n %s   %u ms\n %s   %u/%u\n\n", ui(UI_BUFFER),
+               milliseconds(timing.budget), ui(UI_GAP), milliseconds(timing.longest), ui(UI_LATE),
+               timing.late, timing.count);
+        printf(" %s\n", ui(UI_CHECK_LATE));
     } else
-        printf(" Play audio or a video first.\n");
+        printf(" %s\n", ui(UI_FIRST));
     if (timing.pictures)
-        printf("\n DPG frames: %u\n Skipped draws: %u\n Peak lag: %u frames\n", timing.pictures,
-               timing.skipped, timing.max_lag);
-    printf("\n B Back");
+        printf("\n DPG %s %u\n %s %u\n %s %u\n", ui(UI_FRAMES), timing.pictures, ui(UI_DROPS),
+               timing.skipped, ui(UI_LAG), timing.max_lag);
+    printf("\n B %s", ui(UI_BACK));
     do {
         swiWaitForVBlank();
         scanKeys();
