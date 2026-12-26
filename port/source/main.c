@@ -22,6 +22,7 @@
 #include "calendar.h"
 #include "settings.h"
 #include "order.h"
+#include "history.h"
 #include "labels.h"
 static const char *tr(Label key) { return translated(prefs.language, key); }
 #include "sleep_timer.h"
@@ -423,6 +424,8 @@ static void draw(void)
     header(&bottom, queue ? tr(UI_SONGS) : listing ? tr(UI_BROWSER) : tr(UI_CONTROLS));
     if (listing) {
         if (!queue) {
+            consoleSetCursor(&bottom, 0, 0);
+            printf("[%-10s]  ", tr(UI_RECENT));
             consoleSetCursor(&bottom, 14, 0);
             printf("[%s]", tr(UI_CLOCK));
             consoleSetCursor(&bottom, 0, 2);
@@ -577,6 +580,16 @@ static void back(void)
         prefs.movie = volume;
     if (mode == MUSIC || mode == VIDEO)
         audio_close();
+    if (mode != FOLDER && prefs.history && count) {
+        char cwd[MEDIA_PATH], path[MEDIA_PATH];
+        const char *root = getcwd(cwd, sizeof cwd) ? strchr(cwd, '/') : NULL;
+        if (root) {
+            int n = snprintf(path, sizeof path, "%s%s%s", root,
+                             root[strlen(root) - 1] == '/' ? "" : "/", items[cursor].name);
+            if (n < 0 || n >= (int)sizeof path || !history_add(path))
+                notice = tr(UI_RECENT_ERROR);
+        }
+    }
     if (mode == TEXT) {
         reader_close();
         if (rescan) {
@@ -861,6 +874,94 @@ static unsigned swipe(unsigned keys)
     return abs(delta) < 16 ? 0 : delta < 0 ? KEY_RIGHT : KEY_LEFT;
 }
 
+static void launch_path(const char *path);
+static void recents(void)
+{
+    static History history;
+    int current = 0;
+    bool ok = history_read(&history), confirm = false, dirty = true;
+    skin_draw(sub, true, -1);
+    selected_row = -2;
+    for (;;) {
+        if (dirty) {
+            header(&bottom, tr(UI_RECENT));
+            consoleSetCursor(&bottom, 1, 2);
+            printf("X %s  %s", tr(UI_RECENT), tr(prefs.history ? UI_ON : UI_OFF));
+            if (!ok)
+                printf("\n %s", tr(UI_RECENT_ERROR));
+            else if (!history.count || !prefs.history)
+                printf("\n %s", tr(UI_NONE));
+            else
+                for (unsigned i = 0; i < history.count; i++) {
+                    consoleSetCursor(&bottom, 1, 4 + i * 2);
+                    consoleSetColor(&bottom, (int)i == current ? CONSOLE_YELLOW : CONSOLE_WHITE);
+                    label(strrchr(history.files[i], '/') + 1, 29);
+                }
+            consoleSetColor(&bottom, CONSOLE_LIGHT_CYAN);
+            consoleSetCursor(&bottom, 1, 20);
+            printf("Y %s   B %s", tr(UI_CLEAR), tr(UI_BACK));
+            if (confirm)
+                printf("\n Y %s?", tr(UI_CLEAR));
+            dirty = false;
+        }
+        swiWaitForVBlank();
+        scanKeys();
+        unsigned k = keysDown() | (keysDownRepeat() & (KEY_UP | KEY_DOWN));
+        if (!k)
+            continue;
+        if (k & KEY_TOUCH) {
+            touchPosition p;
+            touchRead(&p);
+            if (p.py < 32)
+                k = KEY_X;
+            else if (p.py >= 156)
+                k = p.px < 128 ? KEY_Y : KEY_B;
+            else {
+                int i = (p.py - 32) / 16;
+                if (i >= (int)history.count)
+                    continue;
+                current = i;
+                k = KEY_A;
+            }
+        }
+        if (k & KEY_B)
+            return;
+        dirty = true;
+        if (k & KEY_Y) {
+            if (!confirm) {
+                confirm = true;
+                continue;
+            }
+            ok = history_clear() && history_read(&history);
+            current = 0;
+        }
+        confirm = false;
+        if (k & KEY_X) {
+            prefs.history = !prefs.history;
+            if (!settings_save()) {
+                prefs.history = !prefs.history;
+                notice = tr(UI_RECENT_ERROR);
+                return;
+            }
+        }
+        if (!prefs.history || !ok || !history.count)
+            continue;
+        if ((k & KEY_UP) && current > 0)
+            current--;
+        if ((k & KEY_DOWN) && current + 1 < (int)history.count)
+            current++;
+        if (k & KEY_A) {
+            const char *path = history.files[current];
+            enum Kind type = kind(path);
+            if (type == MUSIC || type == VIDEO || type == TEXT || type == IMAGE)
+                launch_path(path);
+            else
+                notice = tr(UI_RECENT_ERROR);
+            return;
+        }
+    }
+}
+
 static bool pen(unsigned keys)
 {
     static bool active, drag, scrolling;
@@ -920,6 +1021,10 @@ static bool pen(unsigned keys)
     active = false;
     if (drag)
         return false;
+    if (y < 16 && x < 112) {
+        recents();
+        return true;
+    }
     if (y < 16 && x >= 112 && x < 168) {
         standby_clock();
         return true;
@@ -1116,8 +1221,12 @@ static void browser(unsigned keys)
         if (name && name[1] && !chdir(".."))
             scan(name + 1);
     } else if (keys & KEY_SELECT) {
-        options();
-        skin_draw(wall, false, -1);
+        if (keysHeld() & KEY_L)
+            recents();
+        else {
+            options();
+            skin_draw(wall, false, -1);
+        }
     } else if (keys & KEY_Y) {
         prefs.hide_system = !prefs.hide_system;
         refresh();

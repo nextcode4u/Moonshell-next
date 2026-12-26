@@ -70,3 +70,6 @@ LABEL(UI_REPEAT,9,"Repeat 1","Repetir 1","Repeter 1","Eins Wdh.","Ripeti 1","Rep
 LABEL(UI_ALL,9,"Loop all","Bucle","Boucle","Alle Wdh.","Ciclo","Repetir","Herhalen")
 LABEL(UI_SHUFFLE,9,"Shuffle","Aleatorio","Aleatoire","Zufall","Casuale","Aleatorio","Willekeur")
 LABEL(UI_MAP,29,"Table missing or invalid","Tabla no valida","Table absente ou invalide","Tabelle fehlt oder ungueltig","Tabella non valida","Tabela ausente ou invalida","Tabel ontbreekt of ongeldig")
+LABEL(UI_RECENT,10,"Recent","Recientes","Recents","Zuletzt","Recenti","Recentes","Recent")
+LABEL(UI_CLEAR,12,"Clear list","Borrar lista","Vider","Liste leeren","Cancella","Limpar lista","Lijst wissen")
+LABEL(UI_RECENT_ERROR,29,"Recent list unavailable","Lista no disponible","Liste indisponible","Liste nicht verfuegbar","Lista non disponibile","Lista indisponivel","Lijst niet beschikbaar")

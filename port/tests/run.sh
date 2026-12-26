@@ -15,6 +15,8 @@ cc -std=c11 -Wall -Wextra -fsanitize=undefined tests/segment.c -o "$dir/segment"
 "$dir/segment"
 cc -std=c11 -Wall -Wextra -fsanitize=undefined tests/order.c -o "$dir/order"
 "$dir/order"
+cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DROOT="recent"' tests/history.c source/history.c -o "$dir/history"
+(cd "$dir" && ./history)
 sh tests/tta.sh "$dir"
 sh tests/tracker.sh
 sh tests/aac.sh
