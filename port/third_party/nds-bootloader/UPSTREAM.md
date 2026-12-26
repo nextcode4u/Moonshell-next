@@ -54,4 +54,4 @@ The pinned coderkei base already contains two additional fixes:
 
 Return stub: devkitPro/nds-hb-menu at 3c1f64c12da157fdd14a2d594db139f50e283261, bootstub/bootstub.s. Its source notice and COPYING are retained.
 
-MoonShell-next builds the standalone loader from Gloam Shell NDX. It enables the DLDI reservation for flashcarts. The ARM9 wrapper uses the upstream SD driver for DSi SD or relocates the active DLDI driver for flashcart launches. The full loader runs from VRAM. It is too large to install as a return stub. The included reference bootstub is unused.
+MoonShell-next builds the standalone loader from Gloam Shell NDX. It enables the DLDI reservation for flashcarts. The ARM9 wrapper uses the upstream SD driver for DSi SD or relocates the active DLDI driver for flashcart launches. The full loader runs from VRAM. It is too large to install as a return stub. The return build uses an 8 KiB DLDI reservation in io_dldi.s and fits with the bootstub and player path in the 24 KiB return area. Larger flashcart drivers retain their existing return route.

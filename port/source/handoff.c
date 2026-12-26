@@ -43,8 +43,67 @@ bool homebrew_header(FILE *f, bool dsi)
 #include <nds.h>
 #include <nds/arm9/dldi.h>
 #include <stdlib.h>
+#include <strings.h>
 
 extern const unsigned char msn_loader_start[], msn_loader_end[];
+extern const unsigned char msn_return_start[], msn_return_end[], msn_stub_start[], msn_stub_end[];
+static char self[MEDIA_PATH];
+
+void return_target(const char *exe)
+{
+    struct __bootstub *stub = __system_bootstub;
+    // Disarm only our own stub on re-entry. START should not loop into this app.
+    if (stub->bootsig == BOOTSIG && stub->bootsize >= msn_return_end - msn_return_start &&
+        !memcmp((uint8_t *)stub + (msn_stub_end - msn_stub_start) + 36, msn_return_start + 36, 64))
+        stub->bootsig = 0;
+    if (!exe || strlen(exe) >= sizeof self)
+        return;
+    const char *ext = strrchr(exe, '.');
+    if (!ext || strcasecmp(ext, ".nds") || (strncmp(exe, "sd:/", 4) && strncmp(exe, "fat:/", 5)))
+        return;
+    strcpy(self, exe);
+}
+
+// Keep the caller's stub if the original path or driver cannot be recovered.
+// Exiting the launched program is cooperative and depends on its runtime.
+static void prepare_return(bool sd)
+{
+    if (!self[0] || sd != (!strncmp(self, "sd:/", 4)))
+        return;
+    unsigned prefix = msn_stub_end - msn_stub_start, size = msn_return_end - msn_return_start;
+    struct stat st;
+    if (prefix + size > 0x6000 || stat(self, &st) || st.st_ino < 2 || !S_ISREG(st.st_mode))
+        return;
+    if (!sd && io_dldi_data->driverSize > 13)
+        return;
+    const uint32_t *head = (const uint32_t *)msn_return_start;
+    unsigned args = strlen(self) + 1;
+    unsigned payload = (head[4] + args + 3) & ~3u;
+    if (head[6] > size - 8192 || head[4] < size || prefix + payload > 0x6000)
+        return;
+    struct __bootstub *stub = __system_bootstub;
+    memcpy(stub, msn_stub_start, prefix);
+    uint32_t *loader = (void *)((uint8_t *)stub + prefix);
+    memcpy(loader, head, size);
+    if (!sd) {
+        DLDI_INTERFACE *copy = (void *)((uint8_t *)loader + head[6]);
+        memcpy(copy, io_dldi_data, 1u << io_dldi_data->driverSize);
+        copy->allocatedSize = 13;
+        dldiRelocate(copy, (void *)(0x06000000 + head[6]));
+    }
+    memset((uint8_t *)loader + size, 0, payload - size);
+    memcpy((uint8_t *)loader + head[4], self, args);
+    loader[5] = args;
+    loader[1] = st.st_ino;
+    loader[2] = 1;
+    loader[3] = !sd;
+    loader[7] = sd;
+    loader[8] = isDSiMode();
+    stub->arm9reboot = (VoidFn)(0x02ff4000u + (uintptr_t)stub->arm9reboot);
+    stub->arm7reboot = (VoidFn)(0x02ff4000u + (uintptr_t)stub->arm7reboot);
+    stub->bootsize = payload;
+}
+
 const char *handoff(const char *application, const char *media)
 {
     struct stat st;
@@ -97,6 +156,7 @@ const char *handoff(const char *application, const char *media)
         free(image);
         return "Cannot prepare extlink.dat";
     }
+    prepare_return(sd);
     DC_FlushAll();
     irqDisable(IRQ_ALL);
     VRAM_C_CR = VRAM_ENABLE | VRAM_C_LCD;

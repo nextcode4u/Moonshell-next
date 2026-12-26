@@ -1562,6 +1562,8 @@ int main(int argc, char **argv)
     else {
         if (argc < 2)
             startup_art();
+        if (argc > 0)
+            return_target(argv[0]);
         settings_load();
         plugins_load();
         if (!plugins.children)

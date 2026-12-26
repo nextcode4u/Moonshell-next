@@ -39,42 +39,50 @@ def main() -> None:
         ]
     )
     run([objcopy, "-O", "binary", "mpu_reset.elf", "mpu_reset.bin"])
-    objects = []
-    for path in sorted((source / "source").iterdir()):
-        if path.suffix not in (".c", ".s"):
-            continue
-        target = path.name + ".o"
-        command = [
-            cc,
-            "-Os",
-            "-mcpu=arm7tdmi",
-            "-mthumb-interwork",
-            "-marm" if path.name.endswith(".arm.c") else "-mthumb",
-            "-DARM7",
-            include,
-            "-I" + str(source / "source"),
-            "-fno-strict-aliasing",
-        ]
-        if path.suffix == ".s":
-            command += ["-x", "assembler-with-cpp"]
-        run(command + ["-c", str(path), "-o", target])
-        objects.append(target)
-    run(
-        [
-            cc,
-            "-mcpu=arm7tdmi",
-            "-nostartfiles",
-            "-Wl,-T," + str(source / "load.ld"),
-            *objects,
-            "-L" + str(args.blocksds / "libs/libnds/lib"),
-            "-lnds7",
-            "-lc",
-            "-lgcc",
-            "-o",
-            "load.elf",
-        ]
-    )
-    run([objcopy, "-O", "binary", "load.elf", "load.bin"])
+    def loader(name, flags):
+        objects = []
+        for path in sorted((source / "source").iterdir()):
+            if path.suffix not in (".c", ".s"):
+                continue
+            target = path.name + ".o"
+            command = [
+                cc,
+                "-Os",
+                "-mcpu=arm7tdmi",
+                "-mthumb-interwork",
+                "-marm" if path.name.endswith(".arm.c") else "-mthumb",
+                "-DARM7", *flags,
+                include,
+                "-I" + str(source / "source"),
+                "-fno-strict-aliasing",
+            ]
+            if path.suffix == ".s":
+                command += ["-x", "assembler-with-cpp"]
+            run(command + ["-c", str(path), "-o", target])
+            objects.append(target)
+        run(
+            [
+                cc,
+                "-mcpu=arm7tdmi",
+                "-nostartfiles",
+                "-Wl,-T," + str(source / "load.ld"),
+                *objects,
+                "-L" + str(args.blocksds / "libs/libnds/lib"),
+                "-lnds7",
+                "-lc",
+                "-lgcc",
+                "-o",
+                name+".elf",
+            ]
+        )
+        run([objcopy, "-O", "binary", name+".elf", name+".bin"])
+    loader("load", [])
+    loader("return", ["-DMSN_SMALL_DRIVER"])
+    run([cc, "-x","assembler-with-cpp",include,"-nostdlib","-Wl,-Ttext=0",
+         str(source/"bootstub/bootstub.s"),"-o","bootstub.elf"])
+    run([objcopy,"-O","binary","bootstub.elf","bootstub.bin"])
+    if sum((output/n).stat().st_size for n in ("return.bin","bootstub.bin"))>0x6000:
+        raise ValueError("Return loader exceeds bootstub memory")
     if (output / "load.bin").stat().st_size > 96 * 1024:
         raise ValueError("Loader exceeds reserved VRAM")
 

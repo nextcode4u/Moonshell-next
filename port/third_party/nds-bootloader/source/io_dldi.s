@@ -93,8 +93,13 @@ _DLDI_shutdown:
 	.align
 	.pool
 
-	.space (_dldi_start + 32768) - .	@ Fill to 32KiB
+#ifdef MSN_SMALL_DRIVER
+    @ MoonShell-next return stub has a 24 KiB total budget.
+    .space (_dldi_start + 8192) - .
+#else
+    .space (_dldi_start + 32768) - .	@ Fill to 32KiB
 
+#endif
 _dldi_end:
 	.end
 @---------------------------------------------------------------------------------

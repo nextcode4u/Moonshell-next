@@ -56,6 +56,6 @@ endif
 
 ifeq ($(NAME),moonshell-next)
 build/$(NAME)/source/loader.s.o: build/homebrew-loader/load.bin
-build/homebrew-loader/load.bin: tools/build_homebrew_loader.py $(wildcard third_party/nds-bootloader/source/* third_party/nds-bootloader/arm9code/*) third_party/nds-bootloader/load.ld
+build/homebrew-loader/load.bin: tools/build_homebrew_loader.py $(wildcard third_party/nds-bootloader/source/* third_party/nds-bootloader/arm9code/* third_party/nds-bootloader/bootstub/*.s) third_party/nds-bootloader/load.ld
 	python3 tools/build_homebrew_loader.py --blocksds "$(BLOCKSDS)" --tools "$(ARM_NONE_EABI_PATH)"
 endif
