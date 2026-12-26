@@ -13,6 +13,7 @@ The Makefile uses the BlocksDS 2.1.0 ARM9 rules and rebuilds the [stock Maxmod A
 | Game music | [Game_Music_Emu 0.5.2](../source/arm9/source/plugin/Sound/libgme/documents/license.txt) | Inherited LGPL-2.1-or-later library. Include source for relinking. |
 | MPEG video | [libmpeg2](../source/arm9/source/plugin/Video/libmpeg2) | GPL-2.0-or-later per source headers. Legacy console and allocator includes are conditional. |
 | Images and zlib | [stb_image 2.34](https://github.com/nothings/stb/blob/1da9ade1e66195252114f5da497f244704a6c58d/stb_image.h) | Unmodified, dual MIT/public domain. See [notice](stb/LICENSE). |
+| True Audio | [TTA1](source/tta.c), adapted from FFmpeg n7.1 [tta.c](https://github.com/FFmpeg/FFmpeg/blob/n7.1/libavcodec/tta.c) and [ttadsp.c](https://github.com/FFmpeg/FFmpeg/blob/n7.1/libavcodec/ttadsp.c) | LGPL-2.1-or-later. See [license](tta-LICENSE.txt). |
 | FLAC | [dr_flac 0.13.4](https://github.com/mackron/dr_libs/blob/806ee9ada8ca9827b22f76827f739c290f37ba48/dr_flac.h) | Unmodified, MIT-0 or public domain as documented in the header. |
 | MIDI | [TinySoundFont and TinyMidiLoader](https://github.com/schellingb/TinySoundFont/tree/a3621a19c6504885cd9583e6e26c35bc954fc8ec) | MIT and zlib respectively. Original notices are in the headers. No SoundFont bundled. |
 

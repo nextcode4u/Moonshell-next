@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 base=$PWD
 dir=$(mktemp -d)
 trap 'rm -r "$dir"' EXIT
+sh tests/tta.sh "$dir"
 sh tests/tracker.sh
 sh tests/aac.sh
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/plugins.c source/plugins.c -o "$dir/plugins"
