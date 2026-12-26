@@ -78,6 +78,51 @@ static void artwork_tests(void)
 }
 
 static bool stop_splash(unsigned ticks) { return ticks == 0; }
+static void corrupt_media(void)
+{
+    // Check bounded reads on small, deterministic corrupt files without
+    // invoking full playback or leaving files on the SD card.
+    unsigned char b[640];
+    uint32_t random = 0x4213;
+    FILE *f = tmpfile();
+    assert(f);
+    for (unsigned i = 0; i < 2000; i++) {
+        for (unsigned j = 0; j < sizeof b; j++) {
+            random = random * 1664525u + 1013904223u;
+            b[j] = random >> 24;
+        }
+        memcpy(b, "RIFF", 4);
+        memcpy(b + 8, "WAVEfmt ", 8);
+        b[4] = 120;
+        b[5] = 2;
+        b[6] = b[7] = 0;
+        b[16] = 16;
+        b[17] = b[18] = b[19] = 0;
+        rewind(f);
+        assert(fwrite(b, 1, sizeof b, f) == sizeof b);
+        fflush(f);
+        Wave w;
+        if (wave_open(f, &w))
+            assert(w.bytes <= sizeof b - w.start);
+        memcpy(b, "ID3", 3);
+        b[3] = 3 + (i & 1);
+        b[4] = 0;
+        b[5] = 0;
+        b[6] = b[7] = 0;
+        b[8] = 4;
+        b[9] = 118;
+        rewind(f);
+        assert(fwrite(b, 1, sizeof b, f) == sizeof b);
+        rewind(f);
+        TrackInfo track = {0};
+        id3_scan(f, &track, true);
+        if (track.bytes)
+            assert(track.offset <= sizeof b && track.bytes <= sizeof b - track.offset);
+    }
+    fclose(f);
+    puts("PASS 4000 malformed RIFF and ID3 inputs");
+}
+
 int main(int argc, char **argv)
 {
     static uint16_t splash[256 * 192];
@@ -97,6 +142,7 @@ int main(int argc, char **argv)
     id3_scan(song, &info, false);
     assert(!strcmp(info.title, "A B") && !strcmp(info.artist, "日") && info.bytes == 0);
     fclose(song);
+    corrupt_media();
     artwork_tests();
     puts("PASS ID3v2.3/2.4 artwork offsets and truncation");
     wave_tests();

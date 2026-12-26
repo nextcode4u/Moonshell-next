@@ -9,6 +9,20 @@ int main(void)
     int w, h;
     FILE *f = fopen("sample.ipk", "rb");
     assert(f && gallery_count(f) == 2);
+    unsigned char data[1024];
+    rewind(f);
+    size_t bytes = fread(data, 1, sizeof data, f);
+    assert(bytes > 520 && bytes < sizeof data);
+    FILE *bad = tmpfile();
+    assert(bad);
+    for (size_t i = 0; i < bytes; i++) {
+        if (i)
+            assert(fputc(data[i - 1], bad) != EOF);
+        fflush(bad);
+        assert(!gallery_page(bad, 1, &w, &h));
+        fseek(bad, 0, SEEK_END);
+    }
+    fclose(bad);
     for (int i = 0; i < 2; i++) {
         uint8_t *p = gallery_page(f, i, &w, &h);
         assert(p && w == 2 && h == 1 && p[0] == 248 && p[4] == 248);
