@@ -1,5 +1,5 @@
 #pragma once
-enum { LANGUAGES = 7 };
+enum { LANGUAGES = 8 };
 typedef enum {
 #define LABEL(key, width, ...) key,
 #include "labels.inc"
