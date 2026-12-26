@@ -100,6 +100,19 @@ static unsigned char *embedded(FILE *f, Photo info, int *w, int *h)
 bool picture_preview(const char *path, uint16_t *screen)
 {
     const char *ext = strrchr(path, '.');
+    if (ext && !strcasecmp(ext, ".dpg")) {
+        FILE *f = fopen(path, "rb");
+        if (!f)
+            return false;
+        uint16_t *small = malloc(64 * 48 * 2);
+        bool ok = small && gallery_movie(f, small);
+        if (ok)
+            for (int y = 0; y < 48; y++)
+                memcpy(screen + (y + 60) * 256 + 184, small + y * 64, 128);
+        free(small);
+        fclose(f);
+        return ok;
+    }
     if (!ext || (strcasecmp(ext, ".jpg") && strcasecmp(ext, ".jpeg")))
         return false;
     FILE *f = fopen(path, "rb");

@@ -100,6 +100,27 @@ int main(int argc, char **argv)
     artwork_tests();
     puts("PASS ID3v2.3/2.4 artwork offsets and truncation");
     wave_tests();
+    for (unsigned k = 3; k <= 4; k++) {
+        unsigned char sample[] = {1, 2, 3, 4, 5, 6, 7, 8};
+        FILE *w = tmpfile();
+        assert(w);
+        unsigned n = 2 * k;
+        unsigned char hdr[44] = {'R', 'I',   'F', 'F', 36 + n, 0,   0,   0, 'W', 'A', 'V',
+                                 'E', 'f',   'm', 't', ' ',    16,  0,   0, 0,   1,   0,
+                                 2,   0,     64,  31,  0,      0,   0,   0, 0,   0,   n,
+                                 0,   8 * k, 0,   'd', 'a',    't', 'a', n, 0,   0,   0};
+        unsigned r = n * 8000;
+        hdr[28] = r;
+        hdr[29] = r >> 8;
+        assert(fwrite("DPG", 1, 3, w) == 3 && fwrite(hdr, 1, 44, w) == 44 &&
+               fwrite(sample, 1, n, w) == n);
+        Wave wave;
+        int16_t pair[2];
+        assert(!wave_open_range(w, &wave, 3, n + 43));
+        assert(wave_open_range(w, &wave, 3, n + 44) && wave_read(w, &wave, 0, pair, 1) == 1);
+        assert(pair[0] == (int)(k * 256 + k - 1) && pair[1] == (int)(n * 256 + n - 1));
+        fclose(w);
+    }
     puts("PASS PCM chunks, padding, short reads, lengths and stereo conversion");
     for (int i = 1; i < argc; i++) {
         assert(skin_load(argv[i]));

@@ -1793,7 +1793,8 @@ int main(int argc, char **argv)
                 if (k & KEY_TOUCH)
                     k = media_key();
             }
-            if (mode == FOLDER && count && items[cursor].kind == IMAGE && !keysHeld() && !k &&
+            if (mode == FOLDER && count &&
+                (items[cursor].kind == IMAGE || items[cursor].kind == VIDEO) && !keysHeld() && !k &&
                 preview_idle < 30 && ++preview_idle == 30)
                 preview_visible = picture_preview(items[cursor].name, wall);
             k = swipe(k);

@@ -155,3 +155,20 @@ fail:
     free(rgb);
     return NULL;
 }
+
+bool gallery_movie(FILE *f, uint16_t *small)
+{
+    unsigned char header[52];
+    if (fread(header, 1, sizeof header, f) != sizeof header || memcmp(header, "DPG", 3) ||
+        header[3] < '0' || header[3] > '4' || memcmp(header + 48, "THM0", 4) ||
+        word(header + 20) < 52 + 256 * 192 * 2)
+        return false;
+    uint16_t lines[4][256];
+    for (int y = 0; y < 48; y++) {
+        if (fread(lines, 1, sizeof lines, f) != sizeof lines)
+            return false;
+        for (int x = 0; x < 64; x++)
+            small[64 * y + x] = 0x8000 | lines[2][4 * x + 2];
+    }
+    return true;
+}

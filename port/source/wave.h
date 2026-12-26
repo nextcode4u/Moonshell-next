@@ -10,3 +10,4 @@ typedef struct {
 
 bool wave_open(FILE *file, Wave *out);
 unsigned wave_read(FILE *file, const Wave *w, uint32_t frame, int16_t *dst, unsigned count);
+bool wave_open_range(FILE *file, Wave *out, unsigned base, unsigned bound);

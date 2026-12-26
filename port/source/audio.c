@@ -434,6 +434,13 @@ bool audio_open(const char *path)
             unsigned char magic[4];
             if (remaining < 4 || fseek(file, first, SEEK_SET) || fread(magic, 1, 4, file) != 4)
                 goto fail;
+            if (!memcmp(magic, "RIFF", 4)) {
+                if (!wave_open_range(file, &wave, first, remaining))
+                    goto fail;
+                rate = wave.rate;
+                start();
+                return true;
+            }
             if (!memcmp(magic, "OggS", 4)) {
                 if (!open_ogg(first, remaining))
                     goto fail;
