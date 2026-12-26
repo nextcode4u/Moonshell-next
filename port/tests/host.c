@@ -111,7 +111,10 @@ int main(int argc, char **argv)
         for (int large = 0; large <= 1; large++)
             if (skin_rows(large)) {
                 for (unsigned i = 0; i < (large ? DOUBLE_ROWS : SINGLE_ROWS); i++)
-                    skin_item(bottom, i, i % 6, large, i % 2);
+                    skin_item(bottom, i, i % 8, large, i % 2);
+                skin_item(bottom, 0, 6, large, false);
+                skin_item(bottom, 1, 7, large, true);
+                assert(!skin_item(bottom, 1, 8, large, true));
                 assert(!skin_item(bottom, large ? DOUBLE_ROWS : SINGLE_ROWS, 0, large, false));
             }
         assert(scroll_target(0, 1000, 10, 32) == 0);

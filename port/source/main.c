@@ -464,9 +464,7 @@ static void draw(void)
              i++) {
             int item = queue ? queue[i] : i;
             if (rows != PLAIN_ROWS) {
-                bool light =
-                    skin_item(sub, i % rows, items[item].kind >= APP ? SKIN : items[item].kind,
-                              large, i == selection);
+                bool light = skin_item(sub, i % rows, items[item].kind, large, i == selection);
                 uint16_t color = skin_text(light, items[item].kind == FOLDER, i == selection);
                 // Six independent palette slots keep previously drawn rows readable.
                 int slot = 1 + 3 * light + (i == selection ? 2 : items[item].kind == FOLDER);
@@ -520,7 +518,7 @@ static void draw(void)
     if (mode == IMAGE && photo_preview)
         printf("\n\n %s", tr(UI_PREVIEW));
     if (mode == TEXT)
-        printf("\n L / R   %s", tr(UI_MARK));
+        printf("\n L %s\n R %s", tr(UI_MARK), tr(UI_GOTO));
     if (mode == TEXT && notice)
         printf("\n\n %.*s", label_cells(notice) <= 30 ? (int)strlen(notice) : 30, notice);
 }

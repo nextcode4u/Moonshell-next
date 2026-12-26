@@ -30,6 +30,10 @@ enum {
     SLOT3,
     SLOT_LINE,
     SLOT_SELECTED,
+    APP_SMALL,
+    APP_LARGE,
+    OTHER_SMALL,
+    OTHER_LARGE,
     PLAY_SMALL,
     PLAY_LARGE,
     SONG_PREV,
@@ -70,6 +74,10 @@ static const struct {
     {"TV_Bookmark_Slot3Icon.tgf", 256, 44},
     {"TV_Bookmark_Clear.tgf", 256, 44},
     {"TV_Bookmark_Cursor.tgf", 256, 44},
+    {"FL_Single_Icon_NDSROM.tgf", 16, 16},
+    {"FL_Double_Icon_NDSROM.tgf", 32, 32},
+    {"FL_Single_Icon_UnknownFile.tgf", 16, 16},
+    {"FL_Double_Icon_UnknownFile.tgf", 32, 32},
     {"FL_Single_ItemBG_PlayIcon.tgf", 256, 18},
     {"FL_Double_ItemBG_PlayIcon.tgf", 256, 34},
     {"MP3Cnt_p1_prev.tgf", 64, 40},
@@ -286,13 +294,16 @@ bool skin_rows(bool large) { return active.layers[large][6].data && active.layer
 bool skin_item(uint16_t *dst, unsigned row, unsigned kind, bool large, bool selected)
 {
     unsigned side = large ? 32 : 16;
-    if (kind >= 6 || row >= (large ? DOUBLE_ROWS : SINGLE_ROWS) || !walls || !skin_rows(large))
+    if (kind >= 8 || row >= (large ? DOUBLE_ROWS : SINGLE_ROWS) || !walls || !skin_rows(large))
         return false;
     unsigned y = LIST_TOP + row * side;
     uint16_t *area = dst + y * 256;
     memcpy(area, walls + PIXELS + y * 256, side * 256 * 2);
     draw_layer(&active.layers[large][selected ? 7 : 6], dst, 0, y - 1, 256, side + 2);
-    draw_layer(&active.layers[large][kind], dst, 4, y, side, side);
+    if (kind < 6)
+        draw_layer(&active.layers[large][kind], dst, 4, y, side, side);
+    else if (!part((kind == 6 ? APP_SMALL : OTHER_SMALL) + large, dst, 4, y))
+        draw_layer(&active.layers[large][kind == 6 ? 5 : 3], dst, 4, y, side, side);
     unsigned light = 0;
     for (int x = 48; x < 224; x += 16) {
         unsigned c = area[side / 2 * 256 + x];
