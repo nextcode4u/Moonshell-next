@@ -888,8 +888,12 @@ int main(int argc, char **argv)
         for (;;) {
             swiWaitForVBlank();
             scanKeys();
-            unsigned k =
-                keysDown() | (keysDownRepeat() & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT));
+            // Seeking can involve many SD reads. A held direction must not queue
+            // another seek when the previous one completes. Keep volume repeat.
+            unsigned repeat = KEY_UP | KEY_DOWN;
+            if (queue || (mode != MUSIC && mode != VIDEO))
+                repeat |= KEY_LEFT | KEY_RIGHT;
+            unsigned k = keysDown() | (keysDownRepeat() & repeat);
             if (k & KEY_START) {
                 back();
                 return 0;
