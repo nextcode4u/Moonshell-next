@@ -19,6 +19,7 @@
 #include "view.h"
 #include "movie.h"
 #include "skin.h"
+#include "calendar.h"
 #include "settings.h"
 #include "labels.h"
 static const char *tr(Label key) { return translated(prefs.language, key); }
@@ -737,14 +738,34 @@ static void skip(int step, bool manual)
         back();
 }
 
-// Wait for release before treating a pen press as a tap. Dragging across the
-// selected item must never open it. Physical buttons cancel a pending gesture.
-// The browser is idle here. No decoder or audio stream needs servicing.
+static void calendar_view(const struct tm *now, int delta, unsigned style)
+{
+    int month_id = (now->tm_year + 1900) * 12 + now->tm_mon + delta;
+    int year = month_id / 12, month = month_id % 12 + 1;
+    int first = calendar_start(year, month);
+    skin_draw(sub, true, -1);
+    header(&bottom, tr(UI_CLOCK));
+    consoleSetCursor(&bottom, 2, 2);
+    printf("<      %04d / %02d        >", year, month);
+    consoleSetCursor(&bottom, 2, 4);
+    printf("%s", tr(UI_WEEK));
+    for (int day = 1; day <= calendar_days(year, month); day++) {
+        int index = first + day - 1;
+        bool today = !delta && day == now->tm_mday;
+        consoleSetColor(&bottom, today ? CONSOLE_YELLOW : CONSOLE_WHITE);
+        consoleSetCursor(&bottom, 1 + 4 * (index % 7), 6 + 2 * (index / 7));
+        printf(today ? "[%02d]" : " %02d ", day);
+    }
+    consoleSetColor(&bottom, CONSOLE_LIGHT_CYAN);
+    consoleSetCursor(&bottom, 1, 19);
+    printf("L/R %s  %u/3", tr(UI_CLOCK), style + 1);
+    consoleSetCursor(&bottom, 1, 21);
+    printf("A %s    B %s", tr(UI_TODAY), tr(UI_BACK));
+}
 static void standby_clock(void)
 {
-    consoleSelect(&top);
-    consoleClear();
-    int last = -1;
+    static unsigned style;
+    int last = -1, delta = 0;
     unsigned ticks = 0;
     for (;;) {
         if (ticks++ % 60 == 0) {
@@ -755,19 +776,50 @@ static void standby_clock(void)
             int minute = local->tm_hour * 60 + local->tm_min;
             if (minute != last) {
                 last = minute;
-                if (!skin_clock(wall, local->tm_hour, local->tm_min)) {
+                consoleSelect(&top);
+                consoleClear();
+                if (!skin_clock(wall, local->tm_hour, local->tm_min, style)) {
                     skin_draw(wall, false, -1);
                     consoleSetColor(&top, CONSOLE_WHITE);
                     consoleSetCursor(&top, 13, 11);
                     printf("%02d:%02d", local->tm_hour, local->tm_min);
                 }
+                calendar_view(local, delta, style);
             }
         }
         swiWaitForVBlank();
         scanKeys();
-        if (keysDown())
+        unsigned key = keysDown();
+        if (key & KEY_TOUCH) {
+            touchPosition p;
+            touchRead(&p);
+            if (p.py >= 12 && p.py < 32)
+                key = p.px < 128 ? KEY_LEFT : KEY_RIGHT;
+            else if (p.py >= 144 && p.py < 164)
+                key = p.px < 128 ? KEY_L : KEY_R;
+            else if (p.py >= 164 && p.px < 128)
+                key = KEY_A;
+            else
+                key = KEY_B;
+        }
+        if (!key)
+            continue;
+        if (key & (KEY_L | KEY_R))
+            style = (style + (key & KEY_L ? 2 : 1)) % 3;
+        else if (key & KEY_A)
+            delta = 0;
+        else if (key & KEY_LEFT) {
+            if (delta > -1200)
+                delta--;
+        } else if (key & KEY_RIGHT) {
+            if (delta < 1200)
+                delta++;
+        } else
             break;
+        ticks = 0;
+        last = -1;
     }
+    selected_row = -2;
     skin_draw(wall, false, -1);
 }
 

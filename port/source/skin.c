@@ -69,8 +69,8 @@ static const struct {
 };
 typedef struct {
     uint16_t text[3];
-    Layer setup[3];
-    Layer digits;
+    Layer setup[5];
+    Layer digits[3];
     Layer part[PARTS];
     Layer layers[2][8];
 } Art;
@@ -83,8 +83,9 @@ static void clear_art(Art *art)
             free(art->layers[i][j].data);
     for (int i = 0; i < PARTS; i++)
         free(art->part[i].data);
-    free(art->digits.data);
     for (int i = 0; i < 3; i++)
+        free(art->digits[i].data);
+    for (int i = 0; i < 5; i++)
         free(art->setup[i].data);
     memset(art, 0, sizeof(*art));
 }
@@ -358,8 +359,13 @@ static bool unpack(FILE *f, long length, uint16_t *pair, Art *art)
                 read_colors(art, f, offset, stored, size);
                 continue;
             }
-            if (dir[name] == 14 && !memcmp(key, "SCN_Font24.tgf", 14) && !art->digits.data &&
-                size >= 4 && size <= 36000) {
+            int style = dir[name] >= 3 && key[0] == 'S' && key[1] == 'C' ? (key[2] == 'N'   ? 0
+                                                                            : key[2] == 'D' ? 1
+                                                                            : key[2] == 'E' ? 2
+                                                                                            : -1)
+                                                                         : -1;
+            if (style >= 0 && dir[name] == 14 && !memcmp(key + 3, "_Font24.tgf", 11) &&
+                !art->digits[style].data && size >= 4 && size <= 36000) {
                 unsigned char *src = malloc(stored);
                 Layer glyph = {malloc(size), size};
                 if (src && glyph.data && !fseek(f, offset, SEEK_SET) &&
@@ -368,7 +374,7 @@ static bool unpack(FILE *f, long length, uint16_t *pair, Art *art)
                         (int)size &&
                     half(glyph.data) > 0 && half(glyph.data) <= 32 &&
                     draw_layer(&glyph, NULL, 0, 0, half(glyph.data), 360))
-                    art->digits = glyph;
+                    art->digits[style] = glyph;
                 else
                     free(glyph.data);
                 free(src);
@@ -380,8 +386,8 @@ static bool unpack(FILE *f, long length, uint16_t *pair, Art *art)
             int setup = dir[name] == 16 && !memcmp(key, "Setup_BG_Top.b15", 16)      ? 0
                         : dir[name] == 19 && !memcmp(key, "Setup_BG_Bottom.b15", 19) ? 1
                                                                                      : -1;
-            if (dir[name] == 10 && !memcmp(key, "SCN_BG.b15", 10))
-                setup = 2;
+            if (style >= 0 && dir[name] == 10 && !memcmp(key + 3, "_BG.b15", 7))
+                setup = 2 + style;
             if (setup >= 0) {
                 if (!art->setup[setup].data && stored <= 49152) {
                     unsigned char *data = malloc(stored);
@@ -505,9 +511,11 @@ void skin_transport(uint16_t *dst, unsigned seconds, unsigned total, unsigned vo
 }
 
 // The standard clock strip stores 0..9, colon, slash, A, P and M vertically.
-bool skin_clock(uint16_t *dst, unsigned hour, unsigned minute)
+bool skin_clock(uint16_t *dst, unsigned hour, unsigned minute, unsigned style)
 {
-    Layer *bg = &active.setup[2], *digits = &active.digits;
+    if (style > 2)
+        return false;
+    Layer *bg = &active.setup[2 + style], *digits = &active.digits[style];
     if (!bg->data || !digits->data || hour > 23 || minute > 59)
         return false;
     unsigned char *raw = malloc(RAW);

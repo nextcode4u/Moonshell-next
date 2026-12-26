@@ -4,6 +4,7 @@
 #include <string.h>
 #include "../source/wave.h"
 #include "../source/skin.h"
+#include "../source/calendar.h"
 #include "../source/settings.h"
 #include "../source/art.h"
 #define STBI_ONLY_PNG
@@ -116,10 +117,22 @@ int main(int argc, char **argv)
         assert(!skin_playing(bottom, 5, true));
         if (i > 2)
             skin_playing(bottom, 4, true);
-        bool clock = skin_clock(top, 23, 59);
+        bool clock = skin_clock(top, 23, 59, 0);
         if (strstr(argv[i], "fishell2/skins/default.skn"))
             assert(clock);
-        assert(!skin_clock(top, 24, 0));
+        assert(!skin_clock(top, 24, 0, 0) && !skin_clock(top, 0, 0, 3));
+        for (unsigned j = 1; j <= 2; j++) {
+            bool ok = skin_clock(top, 10, 35, j);
+            if (strstr(argv[i], "stable/moonshl2/internal/"))
+                assert(ok);
+        }
+        assert(calendar_days(1900, 2) == 28 && calendar_days(2000, 2) == 29);
+        assert(calendar_start(2000, 1) == 6 && calendar_start(2024, 2) == 4);
+        for (int m = 0; m < 4800; m++)
+            assert((calendar_start(2000 + m / 12, 1 + m % 12) +
+                    calendar_days(2000 + m / 12, 1 + m % 12)) %
+                       7 ==
+                   calendar_start(2000 + (m + 1) / 12, 1 + (m + 1) % 12));
         skin_options(top, false);
         skin_options(bottom, true);
         assert((top[0] & 0x8000) && (bottom[49151] & 0x8000));
