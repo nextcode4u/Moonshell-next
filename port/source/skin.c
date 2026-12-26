@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -104,6 +105,8 @@ static const struct {
 typedef struct {
     uint16_t text[3];
     Layer setup[WALL_COUNT];
+    unsigned offset[WALL_COUNT], cached;
+    char path[1024];
     Layer digits[3];
     Layer part[PARTS];
     Layer layers[2][8];
@@ -362,23 +365,50 @@ uint16_t skin_text(bool light, bool folder, bool selected)
     return light ? 0x8000 : 0xffff;
 }
 
+// Keep small panels resident within a shared budget. Large compressed walls
+// are read only on entry, never while streaming audio or drawing a list.
+static unsigned char *panel_data(unsigned id)
+{
+    const Layer *l = &active.setup[id];
+    if (!l->size)
+        return NULL;
+    unsigned char *packed = l->data;
+    if (!packed) {
+        FILE *f = fopen(active.path, "rb");
+        if (!f)
+            return NULL;
+        packed = malloc(l->size);
+        bool ok = packed && !fseek(f, active.offset[id], SEEK_SET) &&
+                  fread(packed, 1, l->size, f) == l->size;
+        fclose(f);
+        if (!ok) {
+            free(packed);
+            return NULL;
+        }
+    }
+    unsigned char *raw = malloc(RAW);
+    bool valid = raw && stbi_zlib_decode_buffer((char *)raw, RAW, (char *)packed, l->size) == RAW &&
+                 word(raw) == (256u | (192u << 16));
+    if (!l->data)
+        free(packed);
+    if (!valid) {
+        free(raw);
+        return NULL;
+    }
+    return raw;
+}
 // Keep infrequently used setup backgrounds compressed between visits.
 void skin_options(uint16_t *dst, bool sub) { skin_panel(dst, sub); }
 void skin_panel(uint16_t *dst, unsigned panel)
 {
     if (panel >= WALL_COUNT)
         return;
-    Layer *l = &active.setup[panel];
-    if (l->data) {
-        unsigned char *raw = malloc(RAW);
-        if (raw && stbi_zlib_decode_buffer((char *)raw, RAW, (char *)l->data, l->size) == RAW &&
-            word(raw) == (256u | (192u << 16))) {
-            for (unsigned i = 0; i < PIXELS; i++)
-                dst[i] = 0x8000 | ((half(raw + 8 + 2 * i) & 0x739c) >> 2);
-            free(raw);
-            return;
-        }
+    unsigned char *raw = panel_data(panel);
+    if (raw) {
+        for (unsigned i = 0; i < PIXELS; i++)
+            dst[i] = 0x8000 | ((half(raw + 8 + 2 * i) & 0x739c) >> 2);
         free(raw);
+        return;
     }
     skin_draw(dst, panel != PAGE_WALL && panel != 0, -1);
 }
@@ -445,12 +475,18 @@ static bool unpack(FILE *f, long length, uint16_t *pair, Art *art)
                 if (dir[name] == strlen(walls[j]) && !memcmp(key, walls[j], dir[name]))
                     setup = PAGE_WALL + j;
             if (setup >= 0) {
-                if (!art->setup[setup].data && stored <= 49152) {
-                    unsigned char *data = malloc(stored);
-                    if (data && !fseek(f, offset, SEEK_SET) && fread(data, 1, stored, f) == stored)
-                        art->setup[setup] = (Layer){data, stored};
-                    else
-                        free(data);
+                if (!art->setup[setup].size) {
+                    art->offset[setup] = offset;
+                    art->setup[setup].size = stored;
+                    if (stored <= 49152 && stored <= 131072 - art->cached) {
+                        unsigned char *data = malloc(stored);
+                        if (data && !fseek(f, offset, SEEK_SET) &&
+                            fread(data, 1, stored, f) == stored) {
+                            art->setup[setup].data = data;
+                            art->cached += stored;
+                        } else
+                            free(data);
+                    }
                 }
                 continue;
             }
@@ -483,6 +519,17 @@ bool skin_load(const char *path)
         return false;
     uint16_t *pair = malloc(2 * PIXELS * sizeof(uint16_t));
     Art art = {0};
+    if (*path == '/' || strchr(path, ':'))
+        snprintf(art.path, sizeof art.path, "%s", path);
+    else if (getcwd(art.path, sizeof art.path)) {
+        size_t used = strlen(art.path);
+        if (used && art.path[used - 1] != '/' && used + 1 < sizeof art.path)
+            art.path[used++] = '/';
+        if (used + strlen(path) < sizeof art.path)
+            strcpy(art.path + used, path);
+        else
+            art.path[0] = 0;
+    }
     bool ok = false;
     if (pair && !fseek(f, 0, SEEK_END)) {
         long size = ftell(f);
@@ -571,17 +618,14 @@ bool skin_clock(uint16_t *dst, unsigned hour, unsigned minute, unsigned style)
 {
     if (style > 2)
         return false;
-    Layer *bg = &active.setup[2 + style], *digits = &active.digits[style];
-    if (!bg->data || !digits->data || hour > 23 || minute > 59)
+    Layer *digits = &active.digits[style];
+    if (!digits->data || hour > 23 || minute > 59)
         return false;
-    unsigned char *raw = malloc(RAW);
-    bool ok = raw && stbi_zlib_decode_buffer((char *)raw, RAW, (char *)bg->data, bg->size) == RAW &&
-              word(raw) == (256u | (192u << 16));
-    if (ok)
-        memcpy(dst, raw + 8, PIXELS * 2);
+    unsigned char *raw = panel_data(2 + style);
+    if (!raw)
+        return false;
+    memcpy(dst, raw + 8, PIXELS * 2);
     free(raw);
-    if (!ok)
-        return false;
     int w = half(digits->data), x = (256 - 5 * w) / 2;
     int values[] = {hour / 10, hour % 10, 10, minute / 10, minute % 10};
     for (int j = 0; j < 5; j++) {
