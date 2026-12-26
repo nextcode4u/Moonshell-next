@@ -11,7 +11,7 @@ def ffmpeg(*args):
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", *map(str, args)], check=True)
 
 
-def samples(root):
+def samples(root, long_test=False):
     root.mkdir()
     wav = root / "01 Left and right.wav"
     # A quiet calibration pulse pans between the speakers every two seconds.
@@ -40,6 +40,22 @@ def samples(root):
         header = struct.pack("<4s8I", b"DPG0", 240, 10 * 256, 32000, 0,
                              36, len(a), 36 + len(a), len(v))
         (root / "04 Channel sync.dpg").write_bytes(header + a + v)
+        if long_test:
+            # 36 s spans exactly 1000 stereo MP2 frames and nine pulse cycles.
+            # Repeat elementary streams, keeping the DPG clock continuous.
+            ffmpeg("-y", "-f", "lavfi", "-i", signal.replace("d=24", "d=36"),
+                   "-c:a", "mp2", "-b:a", "96k", audio)
+            ffmpeg("-y", "-f", "lavfi", "-i", pattern.replace("d=9.6", "d=14.4"),
+                   "-an", "-c:v", "mpeg1video", "-bf", 0, "-g", 10, "-f", "mpeg1video", video)
+            a, v = audio.read_bytes(), video.read_bytes()
+            if len(a) != 432000 or v.count(b"\0\0\1\0") != 360:
+                raise ValueError("Unexpected FFmpeg frame count")
+            with (root / "07 Long sync.dpg").open("xb") as output:
+                output.write(struct.pack("<4s8I", b"DPG0", 18000, 2560, 32000, 0,
+                                         36, len(a)*50, 36+len(a)*50, len(v)*50))
+                for stream in (a, v):
+                    for _ in range(50):
+                        output.write(stream)
     lines = [f"Line {n:03} / bookmark test" for n in range(1, 90)]
     (root / "05 Bookmark.txt").write_text("\n".join(lines), encoding="ascii")
     (root / "06 Unicode.txt").write_text("東京 / café\n" + "\n".join(lines),
@@ -49,10 +65,11 @@ def samples(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--long", action="store_true", help="include a 30-minute DPG")
     args = parser.parse_args()
     with TemporaryDirectory() as tmp:
         root = Path(tmp) / "Moon tests"
-        samples(root)
+        samples(root, args.long)
         with ZipFile(args.output, "x", ZIP_DEFLATED) as target:
             for sample in sorted(root.iterdir()):
                 target.write(sample, f"{root.name}/{sample.name}")

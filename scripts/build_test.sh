@@ -56,8 +56,10 @@ unzip -q "$kit/player-source.zip" -d "$tmp/src"
     head -38 port/tsf/tml.h > "$kit/licenses/TinyMidiLoader.txt"
     tail -55 port/dr_libs/dr_flac.h > "$kit/licenses/dr_flac.txt"
     echo "$revision" > "$kit/commit.txt"
-    if [[ ${HARDWARE_SAMPLES:-0} == 1 ]]; then
-        python3 scripts/hardware_samples.py "$tmp/samples.zip"
+    if [[ ${HARDWARE_SAMPLES:-0} == 1 || ${HARDWARE_SAMPLES:-0} == long ]]; then
+        sample_flags=()
+        if [[ $HARDWARE_SAMPLES == long ]]; then sample_flags+=(--long); fi
+        python3 scripts/hardware_samples.py "${sample_flags[@]}" "$tmp/samples.zip"
         unzip -q "$tmp/samples.zip" -d "$kit"
     fi
     cd "$kit"
