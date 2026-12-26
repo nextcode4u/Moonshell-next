@@ -88,3 +88,76 @@ bool split_media_path(const char *path, char folder[MEDIA_PATH], const char **na
     folder[n] = 0;
     return true;
 }
+
+static bool wide(u16 *out, const char *src)
+{
+    size_t n = 0;
+    const unsigned char *p = (const unsigned char *)src;
+    while (*p) {
+        unsigned c = *p++, extra = 0, min = 0;
+        if (c >= 0xf0 && c <= 0xf4) {
+            extra = 3;
+            c &= 7;
+            min = 65536;
+        } else if (c >= 0xe0 && c <= 0xef) {
+            extra = 2;
+            c &= 15;
+            min = 2048;
+        } else if (c >= 0xc2 && c <= 0xdf) {
+            extra = 1;
+            c &= 31;
+            min = 128;
+        } else if (c >= 128 || c < 32)
+            return false;
+        while (extra--) {
+            if ((*p & 192) != 128)
+                return false;
+            c = (c << 6) | (*p++ & 63);
+        }
+        if (c < min || c > 0x10ffff || (c >= 0xd800 && c <= 0xdfff))
+            return false;
+        if (c >= 65536) {
+            if (n >= 254)
+                return false;
+            c -= 65536;
+            out[n++] = 0xd800 + (c >> 10);
+            c = 0xdc00 + (c & 1023);
+        }
+        if (n >= 255)
+            return false;
+        out[n++] = c;
+    }
+    out[n] = 0;
+    return n != 0;
+}
+static bool path_fields(const char *path, const char *alias, char *af, char *ad, char *an, u16 *wf,
+                        u16 *wd, u16 *wn)
+{
+    char folder[MEDIA_PATH];
+    const char *name;
+    const char *full = strchr(path, '/');
+    if (!full || !split_media_path(full, folder, &name) || !wide(wf, full) || !wide(wd, folder) ||
+        !wide(wn, name))
+        return false;
+    if (strlen(alias) >= 256 || *alias != '/' || !split_media_path(alias, folder, &name))
+        return false;
+    strcpy(af, alias);
+    strcpy(ad, folder);
+    strcpy(an, name);
+    return true;
+}
+bool ext0_write(FILE *f, const char *app, const char *file, const char *a, const char *b)
+{
+    TExtLinkBody *r = calloc(1, sizeof *r);
+    if (!r)
+        return false;
+    r->ID = ExtLinkBody_ID;
+    bool ok =
+        path_fields(app, a, r->NDSFullPathFilenameAlias, r->NDSPathAlias, r->NDSFilenameAlias,
+                    r->NDSFullPathFilenameUnicode, r->NDSPathUnicode, r->NDSFilenameUnicode) &&
+        path_fields(file, b, r->DataFullPathFilenameAlias, r->DataPathAlias, r->DataFilenameAlias,
+                    r->DataFullPathFilenameUnicode, r->DataPathUnicode, r->DataFilenameUnicode) &&
+        fwrite(r, 1, sizeof *r, f) == sizeof *r && !ferror(f);
+    free(r);
+    return ok;
+}

@@ -75,3 +75,4 @@ LABEL(UI_MAP,29,"Table missing or invalid","Tabla no valida","Table absente ou i
 LABEL(UI_RECENT,10,"Recent","Recientes","Recents","Zuletzt","Recenti","Recentes","Recent","Viimeiset")
 LABEL(UI_CLEAR,12,"Clear list","Borrar lista","Vider","Liste leeren","Cancella","Limpar lista","Lijst wissen","Tyhjenna")
 LABEL(UI_RECENT_ERROR,29,"Recent list unavailable","Lista no disponible","Liste indisponible","Liste nicht verfuegbar","Lista non disponibile","Lista indisponivel","Lijst niet beschikbaar","Lista ei ole saatavilla")
+LABEL(UI_APPS,20,"Accessories","Accesorios","Accessoires","Zubehoer","Accessori","Acessorios","Accessoires","Lisavarusteet")

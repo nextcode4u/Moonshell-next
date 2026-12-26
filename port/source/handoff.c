@@ -1,6 +1,7 @@
 // ARM9 handoff adapted from Gloam Shell NDX launch_platform.c (GPL-3.0).
 #include "handoff.h"
 #include "launch.h"
+#include "accessories.h"
 #include <stdint.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -90,6 +91,12 @@ const char *handoff(const char *application, const char *media)
     memcpy((char *)image + offset, application, first);
     if (media)
         memcpy((char *)image + offset + first, media, args - first);
+    const char *root = strchr(application, '/');
+    if (media && root && !strncmp(root, "/moonshl2/extlink/", 18) &&
+        !publish_ext0(application, media)) {
+        free(image);
+        return "Cannot prepare extlink.dat";
+    }
     DC_FlushAll();
     irqDisable(IRQ_ALL);
     VRAM_C_CR = VRAM_ENABLE | VRAM_C_LCD;

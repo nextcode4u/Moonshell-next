@@ -24,7 +24,7 @@ Modified by Chishm:
 --------------------------------------------------------------------------*/
 void __attribute__ ((long_call)) __attribute__((naked)) __attribute__((noreturn)) resetMemory2_ARM9 (void)
 {
- 	register int i;
+	register int i;
 
 	//clear out ARM9 DMA channels
 	for (i=0; i<4; i++) {

@@ -32,6 +32,7 @@ static const char *tr(Label key) { return translated(prefs.language, key); }
 #include "bookmark.h"
 #include "launch.h"
 #include "handoff.h"
+#include "accessories.h"
 
 enum Kind { FOLDER, MUSIC, IMAGE, TEXT, VIDEO, SKIN, APP, EXTERNAL, OTHER };
 typedef struct {
@@ -88,6 +89,8 @@ static enum Kind kind(const char *path)
         return OTHER;
     if (!strcasecmp(e, ".nds"))
         return plugins.children ? OTHER : APP;
+    if (!plugins.children && handler_for(path))
+        return EXTERNAL;
     if (!strcasecmp(e, ".skn"))
         return SKIN;
     if (!strcasecmp(e, ".dpg"))
@@ -409,6 +412,10 @@ static void draw(void)
                 printf("%s\n X %s: %s  START %s\n SELECT %s  Y %s:%s\n", tr(UI_OPEN), tr(UI_HID),
                        tr(prefs.show_hidden ? UI_ON : UI_OFF), tr(UI_EXIT), tr(UI_OPTIONS),
                        tr(UI_SYS), tr(prefs.hide_system ? UI_OFF : UI_ON));
+            if (!plugins.children) {
+                consoleSetCursor(&top, 1, 19);
+                printf("R+SELECT %s", tr(UI_APPS));
+            }
             if (notice) {
                 consoleSetCursor(&top, 1, 21);
                 consoleSetColor(&top, CONSOLE_YELLOW);
@@ -626,6 +633,7 @@ static void back(void)
 
 static void confirm_app(const char *application, const char *media)
 {
+    skin_draw(sub,true,-1); selected_row=-2;
     header(&bottom, "Launch homebrew?");
     printf("\n ");
     label(application, 89);
@@ -655,6 +663,62 @@ static bool absolute_item(const char *name, char path[MEDIA_PATH])
                      folder[strlen(folder) - 1] == '/' ? "" : "/", name);
     return n > 0 && n < MEDIA_PATH;
 }
+static void launch_app(const char *path, const char *media)
+{
+    char app[MEDIA_PATH], cwd[MEDIA_PATH];
+    if (!getcwd(cwd, sizeof cwd) || !strchr(cwd, '/')) {
+        notice = "Storage unavailable";
+        return;
+    }
+    *strchr(cwd, '/') = 0;
+    int n = snprintf(app, sizeof app, "%s%s", cwd, path);
+    if (n <= 0 || n >= MEDIA_PATH) {
+        notice = "Path too long";
+        return;
+    }
+    confirm_app(app, media);
+}
+static void accessories(void)
+{
+    int current = 0;
+    for (;;) {
+        header(&bottom, tr(UI_APPS));
+        if (!accessory(0))
+            printf(" %s", tr(UI_NONE));
+        for (int i = 0; accessory(i); i++) {
+            consoleSetCursor(&bottom, 1, 3 + i);
+            consoleSetColor(&bottom, i == current ? CONSOLE_YELLOW : CONSOLE_WHITE);
+            label(strrchr(accessory(i), '/') + 1, 29);
+        }
+        consoleSetCursor(&bottom, 1, 21);
+        printf("A Launch  B %s", tr(UI_BACK));
+        unsigned k;
+        do {
+            swiWaitForVBlank();
+            scanKeys();
+            k = keysDown() | (keysDownRepeat() & (KEY_UP | KEY_DOWN));
+        } while (!k);
+        if (k & KEY_B)
+            return;
+        if (k & KEY_TOUCH) {
+            touchPosition p;
+            touchRead(&p);
+            int i = p.py / 8 - 3;
+            if (i < 0 || !accessory(i))
+                return;
+            current = i;
+            k = KEY_A;
+        }
+        if (k & KEY_UP && current)
+            current--;
+        if (k & KEY_DOWN && accessory(current + 1))
+            current++;
+        if (k & KEY_A && accessory(current)) {
+            launch_app(accessory(current), NULL);
+            return;
+        }
+    }
+}
 static void open_item(void)
 {
     if (!count)
@@ -665,6 +729,15 @@ static void open_item(void)
             notice = "Cannot open folder";
         else
             scan(NULL);
+        return;
+    }
+    if (item.kind == EXTERNAL) {
+        char data[MEDIA_PATH];
+        const char *app = handler_for(item.name);
+        if (!app || !absolute_item(item.name, data))
+            notice = "Handler unavailable";
+        else
+            launch_app(app, data);
         return;
     }
     if (item.kind == APP) {
@@ -1088,6 +1161,10 @@ static bool pen(unsigned keys)
         update_rows();
         return true;
     }
+    if (y >= 16 && y < 32 && !plugins.children) {
+        accessories();
+        return true;
+    }
     if (y < 32)
         return false;
     int r = (y - 32) / (rows == PLAIN_ROWS ? 8 : large ? 32 : 16);
@@ -1276,7 +1353,9 @@ static void browser(unsigned keys)
         if (name && name[1] && !chdir(".."))
             scan(name + 1);
     } else if (keys & KEY_SELECT) {
-        if (keysHeld() & KEY_L)
+        if (keysHeld() & KEY_R)
+            accessories();
+        else if (keysHeld() & KEY_L)
             recents();
         else {
             options();
@@ -1377,6 +1456,8 @@ int main(int argc, char **argv)
     else {
         settings_load();
         plugins_load();
+        if (!plugins.children)
+            discover_apps();
         if (plugins.children) {
             prefs.show_hidden = false;
             prefs.hide_system = true;

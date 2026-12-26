@@ -20,6 +20,8 @@ cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DROOT="recent"'
 sh tests/tta.sh "$dir"
 cc -std=c11 -DHOST_CHECK -fsanitize=undefined tests/handoff.c source/handoff.c -o "$dir/handoff"
 "$dir/handoff"
+cc -std=c11 -D_DEFAULT_SOURCE -DHOST_CHECK -DCLASSIC_ROOT=\"classic\" -DNEXT_ROOT=\"next\" -DAPP_ROOT=\"apps\" -fsanitize=address,undefined -no-pie tests/accessories.c source/accessories.c source/launch.c -o "$dir/handlers"
+(cd "$dir" && ./handlers)
 sh tests/wma.sh "$dir"
 sh tests/tracker.sh
 sh tests/aac.sh
