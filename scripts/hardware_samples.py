@@ -40,6 +40,13 @@ def samples(root, long_test=False):
         header = struct.pack("<4s8I", b"DPG0", 240, 10 * 256, 32000, 0,
                              36, len(a), 36 + len(a), len(v))
         (root / "04 Channel sync.dpg").write_bytes(header + a + v)
+        ffmpeg("-i", wav, "-c:a", "tta", root / "08 Lossless.tta")
+        ogg = Path(tmp) / "test.ogg"
+        ffmpeg("-i", wav, "-c:a", "libvorbis", "-q:a", 2, ogg)
+        vorbis = ogg.read_bytes()
+        header = struct.pack("<4s8I", b"DPG0", 240, 10 * 256, 32000, 2,
+                             36, len(vorbis), 36 + len(vorbis), len(v))
+        (root / "09 Vorbis sync.dpg").write_bytes(header + vorbis + v)
         if long_test:
             # 36 s spans exactly 1000 stereo MP2 frames and nine pulse cycles.
             # Repeat elementary streams, keeping the DPG clock continuous.

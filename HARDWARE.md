@@ -12,6 +12,8 @@ Physical results are still pending. These checks use a separate folder and leave
 
 | File | What to check |
 |---|---|
+| 08 Lossless | Compare stereo playback with file 01. Seek both directions, pause and resume. |
+| 09 Vorbis sync | Repeat the channel and seek checks from file 04. |
 | 01 Left and right | Sound should start on the left and switch sides every two seconds. Pause with A, press Right once, resume with A and stop with B. The same file should stay selected. |
 | 02 Test pattern | Press A twice. Check that the original view returns without leftover pixels. |
 | 03 Stereo | Check the cover and title. Listen for skips. Press Y, move through the list and press B. The track should keep playing. |
@@ -42,3 +44,8 @@ Allow 24 MiB extra on the card. Run it twice on each console.
 3. After each run, open **SELECT → START**. Record the longest service gap, late gaps, skipped draws and peak lag. These counters measure scheduling and drawing. Use the left/right signal to judge sound alignment.
 
 Try the same controls with your own MoonShell skin and without it. Check both row sizes, drag the right edge to each end, open Clock, then tap to return. Test the song list with Y and return with B.
+
+
+## Companion checks
+
+Use a disposable card to run X in the storage probe. Cancel one scan with B and finish another. Compare the totals with the card contents. In the morning timer, set a time two minutes ahead. Keep the lid open, listen at low volume and check snooze and cancel.
