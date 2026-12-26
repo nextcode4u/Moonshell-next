@@ -46,7 +46,7 @@ static uint16_t *canvas;
 static void render(const char *buf, int length, int cursor, const char *message)
 {
     consoleClear();
-    dmaFillHalfWords(0x9ca2, canvas + 32 * 256, 144 * 256 * 2);
+    dmaFillHalfWords(0x9ca2, canvas + 24 * 256, 144 * 256 * 2);
     printf(" %s %d/%d\n", ui(UI_SAVE_COPY), cursor, length);
     printf(" START %s  B %s\n\n", ui(UI_SAVE_COPY), ui(UI_BACK_OUT));
     int start = edit_line_start(buf, cursor);
@@ -84,7 +84,7 @@ static void render(const char *buf, int length, int cursor, const char *message)
             int next = edit_next(buf, i, length);
             char ch[5] = {0};
             memcpy(ch, buf + i, next - i);
-            putchar(reader_cell(canvas, col * 8, (4 + line) * 8, ch) ? ' ' : '?');
+            putchar(reader_cell(canvas, col * 8, (3 + line) * 8, ch) ? ' ' : '?');
             i = next - 1;
         } else
             putchar(buf[i] == '\t' ? ' ' : buf[i]);
