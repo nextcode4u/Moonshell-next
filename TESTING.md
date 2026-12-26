@@ -130,3 +130,13 @@ Run each test on melonDS in both modes, then on a DS flashcart and a DSi SD card
 - Repeat with owned tagged audio, malformed covers and truncated files. Verify a bad file leaves the browser usable. Compare independent volume levels after restarting.
 - Play DPG samples for 30 minutes. Check synchronization at the start, after seeking and at the end. Test EOF, playlist advance, sleep and return.
 - Exercise skins, language switching, image zoom, text encodings, bookmarks and editor limits using expendable copies. Check originals remain intact on write failure.
+
+### DPG end-of-file regression
+
+With the long diagnostic kit, start a file from the beginning and let it finish
+without seeking. Open **SELECT → START** after returning to the browser.
+Expect 240 pictures for file 04 and 18,000 for file 07. Record skipped draws
+separately. The generated raw MPEG-1 stream ends in a slice. The first long
+DS emulation run counted 17,998 pictures because the decoder needed a sequence
+end marker. The player now supplies that marker once when the stream runs out.
+The 24-second retest counted all 240 pictures.
