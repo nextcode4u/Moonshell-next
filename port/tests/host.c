@@ -64,12 +64,12 @@ static void artwork_tests(void)
         for (unsigned i = 0; i <= sizeof(tag); i++) {
             FILE *f = tmpfile();
             assert(f && fwrite(tag, 1, i, f) == i);
-            long start;
-            unsigned len;
-            bool success = id3_cover(f, &start, &len);
+            TrackInfo info;
+            id3_scan(f, &info, true);
+            bool success = info.bytes > 0;
             assert(success == (i == sizeof(tag)));
             if (success)
-                assert(start == 33 && len == 4);
+                assert(info.offset == 33 && info.bytes == 4);
             fclose(f);
         }
     }
@@ -78,6 +78,15 @@ static void artwork_tests(void)
 int main(int argc, char **argv)
 {
     assert(argc >= 2);
+    unsigned char tags[] = {'I', 'D', '3', 4, 0, 0, 0, 0, 0,   29,  'T', 'I',  'T',
+                            '2', 0,   0,   0, 4, 0, 0, 0, 'A', 27,  'B', 'T',  'P',
+                            'E', '1', 0,   0, 0, 5, 0, 0, 1,   255, 254, 0xe5, 0x65};
+    FILE *song = tmpfile();
+    assert(song && fwrite(tags, 1, sizeof(tags), song) == sizeof(tags));
+    TrackInfo info;
+    id3_scan(song, &info, false);
+    assert(!strcmp(info.title, "A B") && !strcmp(info.artist, "日") && info.bytes == 0);
+    fclose(song);
     artwork_tests();
     puts("PASS ID3v2.3/2.4 artwork offsets and truncation");
     wave_tests();

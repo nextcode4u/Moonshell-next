@@ -110,21 +110,23 @@ static bool thumbnail(FILE *f, unsigned bytes, uint16_t *dst)
     return true;
 }
 
-bool art_show(const char *path, uint16_t *dst)
+bool art_show(const char *path, uint16_t *dst, TrackInfo *info, bool show_cover)
 {
+    *info = (TrackInfo){0};
     const char *ext = strrchr(path, '.');
     if (ext && !strcasecmp(ext, ".mp3")) {
         FILE *f = fopen(path, "rb");
         if (f) {
-            long offset;
-            unsigned len;
-            bool ok = id3_cover(f, &offset, &len) && !fseek(f, offset, SEEK_SET) &&
-                      thumbnail(f, len, dst);
+            id3_scan(f, info, show_cover);
+            bool ok =
+                info->bytes && !fseek(f, info->offset, SEEK_SET) && thumbnail(f, info->bytes, dst);
             fclose(f);
             if (ok)
                 return true;
         }
     }
+    if (!show_cover)
+        return false;
     const char *names[] = {"jacket.bmp", "cover.jpg", "cover.png"};
     for (unsigned i = 0; i < 3; i++) {
         FILE *f = fopen(names[i], "rb");

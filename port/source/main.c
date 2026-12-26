@@ -32,6 +32,7 @@ static int count, cursor, capacity;
 static PrintConsole top, bottom;
 static u16 *sub, *wall;
 static bool cover, rescan;
+static TrackInfo current;
 static int selected_row = -2;
 
 static void restore_top(void)
@@ -281,10 +282,17 @@ static void draw(void)
             skin_draw(wall, false, -1);
         painted = false;
         if (count) {
+            const char *name =
+                mode == MUSIC && current.title[0] ? current.title : items[cursor].name;
             printf("\n ");
-            painted = label_bitmap(wall, 8, 24, 12, 2, 0xffff, items[cursor].name);
+            painted = label_bitmap(wall, 8, 24, 12, 2, 0xffff, name);
             if (!painted)
-                label(items[cursor].name, 90);
+                label(name, mode == MUSIC ? 60 : 90);
+            if (mode == MUSIC && current.artist[0]) {
+                consoleSetCursor(&top, 1, 6);
+                if (!label_bitmap(wall, 8, 48, 12, 1, 0xffff, current.artist))
+                    label(current.artist, 30);
+            }
         }
         if (mode == MUSIC) {
             if (tracks) {
@@ -442,7 +450,7 @@ static void open_item(void)
     }
     if (item.kind == MUSIC) {
         skin_draw(wall, false, -1);
-        cover = !prefs.hide_covers && art_show(item.name, wall);
+        cover = art_show(item.name, wall, &current, !prefs.hide_covers);
         if (!audio_open(item.name)) {
             if (cover)
                 skin_draw(wall, false, -1);
