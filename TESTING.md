@@ -13,6 +13,21 @@ sh port/tests/run.sh
 
 The host tests need Linux, Python 3 and C/C++ compilers with AddressSanitizer and UndefinedBehaviorSanitizer. Pass an absolute path to a skin as an optional argument. The tests create temporary files.
 
+## Local test kit
+
+Run `bash scripts/build_test.sh` in a complete Git checkout with BlocksDS 2.1.0, GCC, Python 3, zip and unzip. The script exports HEAD, runs the host suite, rebuilds all three targets and compares the compiled ARM7 with the SDK core. It keeps link maps and the diagnostic outside the installable ZIP. Uncommitted changes are excluded.
+
+## December 25, 2026
+
+The checks below span several commits on next. All console checks used melonDS 1.1. Physical testing remains open.
+
+- **Build**. The source-built ARM7 matched the packaged Maxmod core byte for byte. The clean player build matched the development binary. The host suite has 12 test groups.
+- **Launch**. Gloam 1.7.0-rc.1 opened `sd:/Music/星 Test File.wav` from a quoted shortcut and from an explicit EXT0 record. A missing target displayed an error. The first short lid sequence stalled. Two slower runs resumed and accepted input, including pause and seek.
+- **Browser**. Compared the original FishShell2 executable from 9173b12 and MoonShell 2.10 Stable with the same 32 kHz stereo WAV on disposable DLDI images. Both showed playback in their browser. Next uses a separate track list. Tested 10 single and five double rows, including tapping the lowest double row.
+- **Settings**. Recovered a temporary file after an interrupted save, switched row sizes across three boots and toggled the empty-file filter without losing selection. Checked all seven languages in Options and Spanish playback. Run `python3 scripts/check_languages.py /path/to/Moonshell210Stable.zip` to audit the reference messages and font pairs. A mapped glyph does not guarantee correct shaping.
+- **Media**. Verified that fit, zoom and fit again restored the same pixels. MP3 title, artist and cover appeared together. Holding Right for 0.9 seconds during paused DPG playback advanced the counter by five seconds. Holding Left reversed it.
+- **Sync**. Compared video flashes against the nearest matching tone transitions in 48 kHz stereo SDL captures of a generated 90-second DPG0. Both runs matched 46 transitions. Sound ranged from 66 ms early to 51 ms late in one run and 74 ms early to 45 ms late in the other. Both captures had brief gaps. Host scheduling, emulator buffering and screen sampling affect these figures. The separate 30-minute run used dummy audio and only checked continuity and exit.
+
 ## Local results, December 24, 2026
 
 These checks cover several development builds. No physical console results are implied.
