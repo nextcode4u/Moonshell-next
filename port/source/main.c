@@ -1536,6 +1536,7 @@ static void options(void)
                 failed = true;
                 continue;
             }
+            reader_language(prefs.language);
             notice = tr(UI_SAVED);
             if (saved.show_hidden != prefs.show_hidden || saved.hide_system != prefs.hide_system ||
                 saved.hide_empty != prefs.hide_empty || saved.hide_archive != prefs.hide_archive ||
@@ -1733,6 +1734,7 @@ int main(int argc, char **argv)
         if (argc > 0)
             return_target(argv[0]);
         settings_load();
+        reader_language(prefs.language);
         plugins_load();
         if (!plugins.children)
             discover_apps();

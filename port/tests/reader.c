@@ -29,6 +29,11 @@ int main(void)
     chars(CP1252, (unsigned char *)"\x80!", 2, 0x20ac, 33);
     assert(reader_select(UTF8));
     reader_close();
+    reader_language(11);
+    assert(reader_advance(0x661f, 10) == 12 && reader_advance('i', 3) == 6 &&
+           reader_advance(0xff66, 4) == 6);
+    reader_language(10);
+    assert(reader_advance('i', 3) == 3);
     const char *name = "星é🌙\xe0!";
     assert(label_char(&name) == 0x661f && label_char(&name) == 233);
     assert(label_char(&name) == '?' && label_char(&name) == '?');

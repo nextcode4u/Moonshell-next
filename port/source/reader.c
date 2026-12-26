@@ -166,6 +166,24 @@ static bool font(const char *path)
 }
 
 static bool missing;
+static unsigned profile;
+void reader_language(unsigned language)
+{
+    if (profile == language || file)
+        return;
+    free(glyphs);
+    free(widths);
+    glyphs = widths = NULL;
+    missing = false;
+    profile = language;
+}
+unsigned reader_advance(unsigned code, unsigned original)
+{
+    if (profile != 11)
+        return original ? original : 8;
+    // The fixed Japanese profile uses one half-cell for ASCII and halfwidth kana.
+    return code < 128 || (code >= 0xff61 && code <= 0xff9f) ? 6 : 12;
+}
 
 static bool reader_font(void)
 {
@@ -173,7 +191,20 @@ static bool reader_font(void)
         return true;
     if (missing)
         return false;
-    if (!font("/moonshell-next/font12.glf") && !font("/moonshl2/tfontjpn/font12.glf"))
+    if (font("/moonshell-next/font12.glf"))
+        return true;
+    const char *family = profile == 13                    ? "tfontkor"
+                         : profile == 12 || profile == 14 ? "tfontchn"
+                         : profile == 10 || profile == 11 ? "tfontjpn"
+                                                          : "tfonteng";
+    const char *roots[] = {"/moonshl2", "/fishell2"};
+    for (unsigned i = 0; i < 2; i++) {
+        char path[80];
+        snprintf(path, sizeof path, "%s/%s/font12.glf", roots[i], family);
+        if (font(path))
+            return true;
+    }
+    if (strcmp(family, "tfontjpn") && !font("/moonshl2/tfontjpn/font12.glf"))
         font("/fishell2/tfontjpn/font12.glf");
     missing = !glyphs;
     return glyphs != NULL;
@@ -239,7 +270,7 @@ bool label_bitmap(uint16_t *screen, unsigned x, unsigned y, unsigned height, uns
             for (unsigned col = 0; col < 16; col++)
                 if (g[row * 12 / height] & (1u << col))
                     screen[(y + row) * 256 + x + col] = color;
-        x += widths[ch] ? widths[ch] : 8;
+        x += reader_advance(ch, widths[ch]);
     }
     return true;
 }
@@ -340,7 +371,7 @@ void reader_render(uint16_t *screen)
         } else {
             if (ch > 65535 || !glyphs[ch] || !widths[ch])
                 ch = '?';
-            int w = widths[ch] ? widths[ch] : 8;
+            int w = reader_advance(ch, widths[ch]);
             const uint16_t *g = glyph(ch);
             for (int row = 0; row < 12; row++)
                 for (int col = 0; col < 16; col++)
@@ -366,7 +397,7 @@ uint32_t reader_layout(void)
         return 0;
     uint32_t hash = 2166136261u;
     for (unsigned i = 0; i < 65536; i++)
-        hash = (hash ^ widths[i]) * 16777619u;
+        hash = (hash ^ (profile == 11 ? reader_advance(i, widths[i]) : widths[i])) * 16777619u;
     return hash;
 }
 

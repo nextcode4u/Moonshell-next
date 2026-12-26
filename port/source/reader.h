@@ -35,3 +35,5 @@ unsigned label_char(const char **text);
 bool label_bitmap(uint16_t *screen, unsigned x, unsigned y, unsigned height, unsigned lines,
                   uint16_t color, const char *text);
 bool reader_cell(uint16_t *screen, unsigned x, unsigned y, const char *text);
+void reader_language(unsigned language);
+unsigned reader_advance(unsigned code, unsigned original);
