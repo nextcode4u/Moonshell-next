@@ -5,7 +5,7 @@
 #include <sys/stat.h>
 #include "settings.h"
 
-Preferences prefs = {.music = 96, .movie = 96, .hide_system = true};
+Preferences prefs = {.music = 96, .movie = 96, .hide_system = true, .hide_empty = true};
 #ifndef ROOT
 #define ROOT "/moonshell-next"
 #endif
@@ -63,6 +63,14 @@ static bool load(const char *path, bool apply)
             tmp.show_hidden = value;
         else if (!strcmp(line, "hide_system") && value <= 1)
             tmp.hide_system = value;
+        else if (!strcmp(line, "hide_empty") && value <= 1)
+            tmp.hide_empty = value;
+        else if (!strcmp(line, "hide_readonly") && value <= 1)
+            tmp.hide_readonly = value;
+        else if (!strcmp(line, "hide_archive") && value <= 1)
+            tmp.hide_archive = value;
+        else if (!strcmp(line, "hide_covers") && value <= 1)
+            tmp.hide_covers = value;
         else if (!strcmp(line, "double_rows") && value <= 1)
             tmp.double_rows = value;
         else
@@ -114,14 +122,15 @@ bool settings_save(void)
 {
     if (mkdir(ROOT, 0777) && errno != EEXIST)
         return false;
-    static char text[1280];
-    int n =
-        snprintf(text, sizeof(text),
-                 "; Moonshell-next "
-                 "1\nmusic_volume=%u\nmovie_volume=%u\nautoplay=%d\nshow_hidden=%d\nhide_system=%"
-                 "d\ndouble_rows=%d\nskin=%s\n; end\n",
-                 prefs.music, prefs.movie, prefs.autoplay, prefs.show_hidden, prefs.hide_system,
-                 prefs.double_rows, prefs.skin);
+    static char text[1536];
+    int n = snprintf(text, sizeof(text),
+                     "; Moonshell-next "
+                     "1\nmusic_volume=%u\nmovie_volume=%u\nautoplay=%d\nshow_hidden=%d\nhide_"
+                     "system=%d\ndouble_rows=%d\nhide_empty=%d\nhide_readonly=%d\nhide_archive=%"
+                     "d\nhide_covers=%d\nskin=%s\n; end\n",
+                     prefs.music, prefs.movie, prefs.autoplay, prefs.show_hidden, prefs.hide_system,
+                     prefs.double_rows, prefs.hide_empty, prefs.hide_readonly, prefs.hide_archive,
+                     prefs.hide_covers, prefs.skin);
     if (n < 0 || (size_t)n >= sizeof(text) || strpbrk(prefs.skin, "\r\n"))
         return false;
     FILE *f = fopen(CFG, "rb");

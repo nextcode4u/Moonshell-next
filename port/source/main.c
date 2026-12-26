@@ -85,7 +85,7 @@ static int compare(const void *a, const void *b)
     return strcasecmp(x->name, y->name);
 }
 
-static void scan(const char *select)
+static void scan_folder(const char *select, bool explicit_target)
 {
     void *dir = folder_open();
     for (int i = 0; i < count; i++)
@@ -106,17 +106,19 @@ static void scan(const char *select)
             break;
         }
         const char *name = info.name;
-        if (!strcmp(name, ".") || !strcmp(name, "..") ||
-            ((!select || strcasecmp(select, name)) && !prefs.show_hidden && *name == '.'))
+        bool direct = explicit_target && select && !strcasecmp(name, select);
+        if (!strcmp(name, ".") || !strcmp(name, ".."))
             continue;
-        if (root && !prefs.show_hidden && !strcasecmp(name, "moonshell-next") &&
-            (!select || strcasecmp(name, select)))
+        if (!direct && !prefs.show_hidden &&
+            (*name == '.' || (root && !strcasecmp(name, "moonshell-next"))))
             continue;
         enum Kind k = info.folder ? FOLDER : kind(name);
         if (k == OTHER)
             continue;
-        if ((!select || strcasecmp(select, name)) &&
-            ((!prefs.show_hidden && info.hidden) || (prefs.hide_system && info.system)))
+        if (!direct && ((!prefs.show_hidden && info.hidden) || (prefs.hide_system && info.system) ||
+                        (!info.folder && ((prefs.hide_readonly && info.readonly) ||
+                                          (prefs.hide_archive && info.archive) ||
+                                          (prefs.hide_empty && info.empty)))))
             continue;
         if (count == capacity) {
             if (capacity >= (isDSiMode() ? 32768 : 4096)) {
@@ -148,6 +150,17 @@ static void scan(const char *select)
                 cursor = i;
                 break;
             }
+}
+
+static void scan(const char *select) { scan_folder(select, false); }
+static void refresh(void)
+{
+    int old = cursor;
+    char *name = count ? strdup(items[cursor].name) : NULL;
+    scan(name);
+    if (name && count && strcasecmp(name, items[cursor].name))
+        cursor = old < count ? old : count - 1;
+    free(name);
 }
 
 static void header(PrintConsole *screen, const char *title)
@@ -305,9 +318,9 @@ static void draw(void)
         }
         consoleSetCursor(&bottom, 0, 19);
         consoleSetColor(&bottom, CONSOLE_LIGHT_CYAN);
-        printf(
-            " A Open   B Up   L/R Page\n X Hidden: %s   START Exit\n SELECT Save   Y System: %s\n",
-            prefs.show_hidden ? "on" : "off", prefs.hide_system ? "off" : "on");
+        printf(" A Open   B Up   L/R Page\n X Hidden: %s   START Exit\n SELECT Options  Y System: "
+               "%s\n",
+               prefs.show_hidden ? "on" : "off", prefs.hide_system ? "off" : "on");
         if (notice)
             printf(" %.30s", notice);
     } else if (mode == MUSIC || mode == VIDEO)
@@ -384,7 +397,7 @@ static void open_item(void)
             prefs.skin[0] = 0;
             notice = "Skin path too long to save";
         } else
-            notice = "Skin applied. SELECT to save";
+            notice = "Skin applied. SELECT options";
         return;
     }
     volume = item.kind == VIDEO ? prefs.movie : prefs.music;
@@ -402,7 +415,7 @@ static void open_item(void)
         }
     }
     if (item.kind == MUSIC) {
-        cover = art_show(item.name, wall);
+        cover = !prefs.hide_covers && art_show(item.name, wall);
         if (!audio_open(item.name)) {
             if (cover)
                 skin_draw(wall, false, -1);
@@ -504,6 +517,79 @@ static bool pen(unsigned keys)
     return true;
 }
 
+static void options(void)
+{
+    static Preferences draft;
+    draft = prefs;
+    const char *names[] = {"Play folder",      "Show cover art", "Show hidden", "Show system",
+                           "Show empty files", "Show read-only", "Show archive"};
+    bool *values[] = {&draft.autoplay,    &draft.hide_covers, &draft.show_hidden,
+                      &draft.hide_system, &draft.hide_empty,  &draft.hide_readonly,
+                      &draft.hide_archive};
+    const bool inverted[] = {false, true, false, true, true, true, true};
+    const int total = sizeof(names) / sizeof(names[0]);
+    int current = 0;
+    bool redraw = true, failed = false;
+    skin_draw(sub, true, -1);
+    selected_row = -2;
+    for (;;) {
+        if (redraw) {
+            header(&bottom, "Options");
+            for (int i = 0; i < total; i++) {
+                consoleSetCursor(&bottom, 1, 3 + 2 * i);
+                consoleSetColor(&bottom, current == i ? CONSOLE_YELLOW : CONSOLE_WHITE);
+                printf("%c %-19s %s", i == current ? '>' : ' ', names[i],
+                       *values[i] != inverted[i] ? "On" : "Off");
+            }
+            consoleSetColor(&bottom, CONSOLE_LIGHT_CYAN);
+            consoleSetCursor(&bottom, 1, 18);
+            printf("A Change   B Cancel\n SELECT Save settings");
+            if (failed)
+                printf("\n Save failed. SELECT retries.");
+            redraw = false;
+        }
+        swiWaitForVBlank();
+        scanKeys();
+        unsigned k = keysDown() | (keysDownRepeat() & (KEY_UP | KEY_DOWN));
+        if (!k)
+            continue;
+        redraw = true;
+        if (k & KEY_B)
+            return;
+        if (k & KEY_TOUCH) {
+            touchPosition p;
+            touchRead(&p);
+            if (p.py >= 148 && p.py < 170)
+                k = KEY_SELECT;
+            else if (p.py >= 20 && p.py < 20 + 16 * total) {
+                current = (p.py - 20) / 16;
+                k = KEY_A;
+            }
+        }
+        if (k & KEY_SELECT) {
+            Preferences saved = prefs;
+            prefs = draft;
+            if (!settings_save()) {
+                prefs = saved;
+                failed = true;
+                continue;
+            }
+            notice = "Settings saved";
+            if (saved.show_hidden != prefs.show_hidden || saved.hide_system != prefs.hide_system ||
+                saved.hide_empty != prefs.hide_empty || saved.hide_archive != prefs.hide_archive ||
+                saved.hide_readonly != prefs.hide_readonly)
+                refresh();
+            return;
+        }
+        if (k & KEY_UP)
+            current = (current + total - 1) % total;
+        if (k & KEY_DOWN)
+            current = (current + 1) % total;
+        if (k & (KEY_A | KEY_LEFT | KEY_RIGHT))
+            *values[current] = !*values[current];
+    }
+}
+
 static void browser(unsigned keys)
 {
     if (keys & KEY_B) {
@@ -514,13 +600,13 @@ static void browser(unsigned keys)
         if (name && name[1] && !chdir(".."))
             scan(name + 1);
     } else if (keys & KEY_SELECT) {
-        notice = settings_save() ? "Settings saved" : "Settings save failed";
+        options();
     } else if (keys & KEY_Y) {
         prefs.hide_system = !prefs.hide_system;
-        scan(NULL);
+        refresh();
     } else if (keys & KEY_X) {
         prefs.show_hidden = !prefs.show_hidden;
-        scan(NULL);
+        refresh();
     } else if (count) {
         if (keys & KEY_A) {
             open_item();
@@ -571,7 +657,7 @@ static void launch_path(const char *path)
         scan(NULL);
         return;
     }
-    scan(name);
+    scan_folder(name, true);
     if (count && items[cursor].kind != FOLDER && !strcasecmp(items[cursor].name, name))
         open_item();
     else

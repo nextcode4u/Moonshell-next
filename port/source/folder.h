@@ -2,7 +2,7 @@
 #include <stdbool.h>
 typedef struct {
     const char *name;
-    bool folder, hidden, system;
+    bool folder, hidden, system, readonly, archive, empty;
 } FileInfo;
 void *folder_open(void);
 int folder_next(void *dir, FileInfo *entry);

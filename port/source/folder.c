@@ -36,8 +36,13 @@ int folder_next(void *dir, FileInfo *entry)
         return -1;
     if (!info->fname[0])
         return 0;
-    *entry = (FileInfo){info->fname, info->fattrib & AM_DIR, info->fattrib & AM_HID,
-                        info->fattrib & AM_SYS};
+    *entry = (FileInfo){info->fname,
+                        info->fattrib & AM_DIR,
+                        info->fattrib & AM_HID,
+                        info->fattrib & AM_SYS,
+                        info->fattrib & AM_RDO,
+                        info->fattrib & AM_ARC,
+                        !info->fsize};
     return 1;
 }
 
@@ -60,9 +65,9 @@ int folder_next(void *dir, FileInfo *entry)
     struct dirent *d = readdir(dir);
     if (!d || !d->d_name[0])
         return errno ? -1 : 0;
+    struct stat st;
     bool folder = d->d_type == DT_DIR;
-    if (d->d_type == DT_UNKNOWN) {
-        struct stat st;
+    if (!folder) {
         if (stat(d->d_name, &st))
             return -1;
         folder = S_ISDIR(st.st_mode);
@@ -70,7 +75,13 @@ int folder_next(void *dir, FileInfo *entry)
     int attr = FAT_getAttr(d->d_name);
     if (attr < 0)
         attr = 0;
-    *entry = (FileInfo){d->d_name, folder, attr & ATTR_HIDDEN, attr & ATTR_SYSTEM};
+    *entry = (FileInfo){d->d_name,
+                        folder,
+                        attr & ATTR_HIDDEN,
+                        attr & ATTR_SYSTEM,
+                        attr & ATTR_READONLY,
+                        attr & ATTR_ARCHIVE,
+                        !folder && st.st_size == 0};
     return 1;
 }
 
