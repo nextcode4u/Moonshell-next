@@ -4,18 +4,19 @@
 
 Copy `apps/Moonshell-next` from the test kit to the same place on your SD card. Launch `moonshell-next.nds`. No extra files are required for basic playback.
 
-To update, back up the two NDS files and replace them. To roll back, restore those copies. Keep `/moonshell-next/` for your preferences and bookmarks. The player does not replace your launcher or an existing MoonShell installation.
+To update, back up the app files you use and replace them. To roll back, restore those copies. Keep `/moonshell-next/` for your preferences and bookmarks. The player does not replace your launcher or an existing MoonShell installation.
 
 ## Browse
 
 - Move with Up/Down and change pages with Left/Right or L/R. A opens your selection and B goes up a folder.
-- Tap **Clock** in the header for the time. Tap again or press a button to return.
+- Tap **Clock** in the header for the time. Use L/R to change the style, Left/Right to browse months, A for today and B to return.
+- Tap **Recent** or hold L and press SELECT. X turns history on or off and saves the current settings. History starts off. When enabled it remembers up to eight files as you close them. Press Y twice to clear the list. Turning it off keeps the saved list.
 - Drag the right edge to jump through a long folder. Tap its arrows to move one item. In the song list, tap the bar to jump.
 - Drag the list to scroll. Tap an item to select it and tap it again to open it.
 - X toggles hidden files. Y toggles system files. START exits to the environment provided by your launcher.
 - Press SELECT for **Options**. Use Up/Down to choose a setting and A or Left/Right to change it. Press SELECT again to save, or B to cancel.
 
-Options include language, cover art, folder playback and file filters. **Bottom light** turns off the lower screen during playback after 5, 10 or 15 seconds. The default is off. Tap once to wake the controls. The language picker covers common controls in English, Spanish, French, German, Italian, Portuguese and Dutch. Some notices and companion screens remain in English.
+Options include language, cover art, folder playback and file filters. **Bottom light** turns off the lower screen during playback after 5, 10 or 15 seconds. The default is off. Tap once to wake the controls. The language picker covers common controls in English, Spanish, French, German, Italian, Portuguese, Dutch and Finnish. Some notices and companion screens remain in English.
 
 ## Music and video
 
@@ -25,15 +26,17 @@ Options include language, cover art, folder playback and file filters. **Bottom 
 | Left / Right | Seek about five seconds |
 | Up / Down | Adjust volume |
 | L / R | Previous or next track |
-| X | Toggle folder playback for music |
+| X | Cycle music playback modes |
 | Y | Browse audio in this folder while the current track plays |
 | SELECT | Cycle the playback timer through 5, 15, 30, 60, 90 minutes and off |
 
 Tap the playback bar to seek. In the track list, a skin icon or `*` marks the playing file. Press A to switch tracks or B to return to the controls. The timer stops playback and returns to the browser. It never powers off the console.
 
-With a compatible skin, the music buttons run from previous, pause or resume, next, to stop. The middle button below them changes folder playback. In video, the arrows jump five seconds. Tap the vertical volume bar to set the level and the bottom strip to change the timer.
+With a compatible skin, the music buttons run from previous, pause or resume, next, to stop. The middle button below them changes the play mode. In video, the arrows jump five seconds. Tap the vertical volume bar to set the level and the bottom strip to change the timer.
 
-Try WAV, MP2, MP3, Ogg Vorbis, FLAC, AAC-LC in M4A or MP4, and DPG with MP2 sound. MP4 plays audio only. Protected files and HE-AAC are unsupported. MPEG seeking and duration are approximate. Mono and stereo sample rates from 8 to 48 kHz are supported. Rates above 32,768 Hz are halved for output.
+**Once** stops at the end of the track. **Folder** continues to the last song. **Repeat 1** repeats the current track. **Loop all** wraps around the folder. **Shuffle** chooses another song when possible. Save your choice in Options.
+
+Try WAV, MP2, MP3, Ogg Vorbis, FLAC, 16-bit mono or stereo TTA1, AAC-LC in M4A or MP4, and DPG with MP2 or embedded Ogg Vorbis sound. MP4 plays audio only. Protected files and HE-AAC are unsupported. MPEG seeking and duration are approximate. Mono and stereo sample rates from 8 to 48 kHz are supported. Rates above 32,768 Hz are halved for output.
 
 MP3 and M4A can display the title, artist and an embedded JPEG or PNG. MP3 uses ID3v2.3 or v2.4 tags. Folder pictures can use `jacket.bmp`, `cover.jpg` or `cover.png`.
 
@@ -52,19 +55,25 @@ The player checks `/moonshell-next/moonshl2.ini` first, then `/moonshl2/moonshl2
 Ext3GPisProcessedAsM4A=1
 ```
 
+The player also reads key repeat, game music track limits and MIDI voice and volume settings. MIDI voices are capped at six on DS and twelve on DSi.
+
+For a simpler interface, add `ChildrenMode=1` under `[System]`. This hides Options, recent files, hidden and system file toggles, skin files, row switching and copy editing. Bookmarks, playback and launcher shortcuts remain available. It provides no access control.
+
 ### Checking a playback problem
 
 After stopping the file, press SELECT and then START. Photograph **Playback checks** before starting another file. See [hardware checks](HARDWARE.md) for the optional test kit.
 
 ## Pictures and skins
 
-Open a JPEG, PNG, BMP or still GIF. Press A to switch between fit and original size. Use the D-pad to pan.
+Open a JPEG, PNG, BMP or still GIF. Press A to switch between fit and original size. Use the D-pad to pan or tap to zoom and drag to pan. JPEGs follow EXIF orientation. Leave a JPEG highlighted for a moment to see its embedded thumbnail if present. If the full image exceeds memory limits, **Embedded preview only** identifies the smaller picture.
 
 Open a compatible `.skn` to try its backgrounds, row graphics and icons. Skins can also supply list text colors, the scrollbar, music and video buttons, setup backgrounds and the clock. Missing controls use the built-in layout. Tap Single or Double in the header to change row size. Press SELECT twice to save. The fallback skin paths are `/moonshell-next/default.skn`, `/fishell2/skins/default.skn` and `/moonshl2/internal/default.skn`.
 
 ## Text and bookmarks
 
-Open a TXT, MD or LOG file. Left/Right turns pages. X switches between UTF-8, UTF-16 LE, UTF-16 BE and Latin-1 and returns to page one.
+Open a TXT, MD or LOG file. Swipe or tap either half of the bottom screen to turn pages. Left/Right also works. Press X to choose the encoding. A applies a change and returns to page one. B cancels.
+
+UTF-8, UTF-16 LE, UTF-16 BE and Latin-1 work without tables. For older files, use your own MoonShell `unicode` folder under `/moonshell-next/`, `/moonshl2/` or `/fishell2/`. Supported tables are cp1252, cp437, cp850, cp932, cp933, cp936, cp949 and cp950. Install the appropriate font pair as well.
 
 For multilingual filenames and text, supply matching MoonShell `font12.glf` and `font12.glw` files in `/moonshell-next/`. The reader also checks existing Japanese font folders in MoonShell and FishShell. Unsupported characters appear as question marks.
 
@@ -75,6 +84,12 @@ Press A to edit a copy of an ASCII file up to 128 KiB. Type on the touch keyboar
 ## Voice recorder
 
 Open `moonshell-recorder.nds`. Press A to record up to 30 seconds, A to stop, then A to save or B to discard. Clips go in `/Recordings` as numbered WAV files. START exits while idle.
+
+## Morning timer and storage check
+
+Open `moonshell-alarm.nds`. Set the hour with Left/Right and minutes with Up/Down. Press A to arm the next occurrence. A snoozes for five minutes while ringing. B cancels. Leave the console powered on with the lid open.
+
+Open `moonshell-probe.nds` and press X to read every accessible file from the root. Hold B to stop. START exits the overview or report. This test checks readable file lengths and reports the first problem. It does no repairs or free-space testing. Paths longer than 1,023 bytes or more than 31 folders deep count as errors.
 
 ## Launcher shortcuts
 
