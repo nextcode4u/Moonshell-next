@@ -11,11 +11,29 @@ make -C port PROBE=1
 sh port/tests/run.sh
 ```
 
-The host tests need Linux, Python 3 and C/C++ compilers with AddressSanitizer and UndefinedBehaviorSanitizer. Pass an absolute path to a skin as an optional argument. The tests create temporary files.
+The host tests need Linux, FFmpeg, Python 3 and C/C++ compilers with AddressSanitizer and UndefinedBehaviorSanitizer. Pass an absolute path to a skin as an optional argument. The tests create temporary files.
 
 ## Local test kit
 
 Run `bash scripts/build_test.sh` in a complete Git checkout with BlocksDS 2.1.0, GCC, Python 3, zip and unzip. The script exports HEAD, runs the host suite, rebuilds all three targets and compares the compiled ARM7 with the SDK core. It keeps link maps and the diagnostic outside the installable ZIP. Uncommitted changes are excluded.
+
+## Audio and hardware test pass
+
+Run `HARDWARE_SAMPLES=1 bash scripts/build_test.sh` in the full checkout to include generated diagnostic files and a Gloam shortcut. The [hardware guide](HARDWARE.md) explains the checks. No physical results have been recorded.
+
+The following melonDS 1.1 results cover development builds during this pass. The counters compare the interval between audio updates with one buffer duration. They do not measure audible dropouts or device battery life.
+
+| Sample | DS longest gap | DSi longest gap | Buffer |
+|---|---:|---:|---:|
+| Stereo AAC-LC | 33 ms | 16 ms | 127 ms |
+| DPG channel test | 117 ms | 66 ms | 127 ms |
+
+All four runs had zero late updates. The DPG result on DS leaves little margin. Retest with longer media, sleep and a slower card. An earlier AAC run had 14 late updates out of 14. Moving decoder workspaces out of the stack reduced average time per 1,024-sample stereo block from 30.6 ms to 10.9 ms at 32 kHz in a separate 64-block test. The player runs one AAC decoder at a time.
+
+- **Tracker and game audio**. Silent MOD, XM, IT and S3M test files opened in both modes. Host tests cover end of loop, restart and seeking. A silent SPC ran at 32 kHz with a 30-second duration override.
+- **Backlight**. The five-second timeout blanked the lower display in DS emulation. Touch woke the controls without stopping audio. Physical backlight operation remains unchecked.
+- **Settings**. The player reads the two M4A extension switches, artwork background color, module voice limit, interpolation, surround, high-quality mixing, channel count, frequency and SPC duration. Host tests cover parsing and bounds. In DSi emulation the reference INI enabled MP4, hid 3GP and selected 32,768 Hz for modules. The DS mixer caps voices at 16. High-quality mixing uses spline interpolation. FLAC uses native sample seeking and ignores the reference setting `AcculacySeeking`.
+- **Reference companions**. Stable includes the disk checker, image viewer, language selector, morning alarm and recorder. Its handlers include the editor, IPK, NES and two large-file loaders. Next handles pictures, language selection and editing inside the player, and recording in a separate app. The probe only lists files. Use the launcher for homebrew and NES emulation. No disk repair, IPK handler or morning alarm is included.
 
 ## December 25, 2026
 

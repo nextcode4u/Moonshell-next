@@ -6,7 +6,8 @@
 - Tested browsing, playback, seeking and returning to the selected file in melonDS.
 - Classic skins can supply backgrounds, file icons and two row sizes.
 - The reader supports several encodings, manual bookmarks and editing ASCII copies.
-- MIDI and game music have passed silent tests. Audible playback still needs validation.
+- AAC-LC playback, covers and seeking worked on the diagnostic M4A. MP4 playback is audio only.
+- MOD, XM, S3M, IT, MIDI, NSF and SPC have passed silent tests. Audible playback still needs validation.
 
 See the [player guide](PLAYER.md) and [test results](TESTING.md).
 
@@ -27,7 +28,8 @@ See the [player guide](PLAYER.md) and [test results](TESTING.md).
 ## 2. Port the player to BlocksDS
 
 - [x] Build ARM7 and ARM9 with the pinned 2.1.0 test script. Save link maps and static memory totals.
-- [ ] Measure runtime heap, stack and VRAM use during heavy playback.
+- [x] Report sampled heap growth room, audio service timing and per-function stack sizes.
+- [ ] Measure actual peak stack and VRAM use during heavy playback on hardware.
 - [ ] Review [IPC6](source/ipc6.h), ARM7 timers, audio buffers, touch, lid and wake handling. Check for collisions with libnds services. Verify repeated start, stop and wake cycles without dropped input.
 - [ ] Adapt [legacy FAT calls](source/arm9/source/gba_nds_fat) to mounted filesystems. Start read-only. Exercise DLDI and native DSi SD independently. Test long Unicode paths, fragmented files and missing assets before enabling writes.
 - [x] Restore file browsing, bitmap fonts, classic row graphics, touch controls and isolated settings.
@@ -55,8 +57,11 @@ Run the [inventory comparison](TESTING.md) after changes. Settings and filenames
 
 - [x] Audit 15 Stable language files and two FishShell files for missing keys and glyphs.
 - [ ] Extend the current 57 core labels in seven languages to the remaining screens and locales.
-- [ ] Test the 11 reference-only INI keys for M4A, FLAC, SPC and MikMod. Check decoder availability independently. Preserve the fork’s children mode and ARM7 log options where supported.
-- [ ] Compare five launch tools and five external handlers against one of each. Track the editor, viewer, language picker, morning timer, recorder, large homebrew loaders and NES handler separately. Document compatible alternatives for unavailable tools.
+- [x] Test parsing the three M4A, six MikMod and one SPC settings. See [differences](TESTING.md).
+- [ ] Compare the legacy FLAC seeking option with the current decoder. Review children mode and ARM7 logging.
+- [ ] Close remaining format gaps including WMA, TTA and DPG variants with other audio encodings.
+- [x] Inventory the companion tools and file handlers in the reference package.
+- [ ] Assess the missing morning alarm, standalone disk check and external launch tools on hardware.
 - [ ] Exercise existing [cover and filter settings](source/arm9/source/libs/procstate.h), [audio screen code](source/arm9/source/procbody/proc_AudioPlay) and [encoding UI](source/arm9/source/procbody/proc_FileList/proc_FileList_SelEnc_ui.h) before rewriting them.
 
 ## 4. Integration and release checks

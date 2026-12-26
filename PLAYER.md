@@ -13,7 +13,7 @@ To update, back up the two NDS files and replace them. To roll back, restore tho
 - X toggles hidden files. Y toggles system files. START exits to the environment provided by your launcher.
 - Press SELECT for **Options**. Use Up/Down to choose a setting and A or Left/Right to change it. Press SELECT again to save, or B to cancel.
 
-Options include language, cover art, folder playback and file filters. The language picker covers common controls in English, Spanish, French, German, Italian, Portuguese and Dutch. Some notices and companion screens remain in English.
+Options include language, cover art, folder playback and file filters. **Bottom light** turns off the lower screen during playback after 5, 10 or 15 seconds. The default is off. Tap once to wake the controls. The language picker covers common controls in English, Spanish, French, German, Italian, Portuguese and Dutch. Some notices and companion screens remain in English.
 
 ## Music and video
 
@@ -29,13 +29,28 @@ Options include language, cover art, folder playback and file filters. The langu
 
 Tap the playback bar to seek. In the track list, `*` marks the playing file. Press A to switch tracks or B to return to the controls. The timer stops playback and returns to the browser. It never powers off the console.
 
-Try WAV, MP2, MP3, Ogg Vorbis, FLAC and DPG with MP2 sound. MPEG seeking and duration are approximate. Mono and stereo sample rates from 8 to 48 kHz are supported. Rates above 32,768 Hz are halved for output.
+Try WAV, MP2, MP3, Ogg Vorbis, FLAC, AAC-LC in M4A or MP4, and DPG with MP2 sound. MP4 plays audio only. Protected files and HE-AAC are unsupported. MPEG seeking and duration are approximate. Mono and stereo sample rates from 8 to 48 kHz are supported. Rates above 32,768 Hz are halved for output.
 
-MP3 titles, artists and small pictures are read from ID3v2.3 or v2.4 tags. Folder pictures can use `jacket.bmp`, `cover.jpg` or `cover.png`.
+MP3 and M4A can display the title, artist and an embedded JPEG or PNG. MP3 uses ID3v2.3 or v2.4 tags. Folder pictures can use `jacket.bmp`, `cover.jpg` or `cover.png`.
 
 **MIDI** needs a user-supplied `/moonshell-next/bank.sf2`. Try a small SoundFont up to 768 KiB on DS or 4 MiB on DSi. Seeking skips notes already in progress.
 
-**Game music** uses the inherited AY, GBS, HES, KSS, NSF and SAP decoders. L/R changes tracks within a file first. Each track runs for up to three minutes. MIDI and NSF have only had silent tests.
+**Tracker modules** can be MOD, XM, S3M or IT. The file limit is 512 KiB on DS and 4 MiB on DSi. Playback stops at the first loop.
+
+**Game music** supports AY, GBS, HES, KSS, NSF, SAP and SPC. L/R changes tracks within a file first. The default track limit is three minutes. Tests for modules, MIDI, NSF and SPC used silent fixtures.
+
+### Optional 2.10 settings
+
+The player checks `/moonshell-next/moonshl2.ini` first, then `/moonshl2/moonshl2.ini`. It never writes either file. MP4 is visible by default. To show AAC-LC in 3GP files, add the following to your own INI file.
+
+```ini
+[M4APlugin]
+Ext3GPisProcessedAsM4A=1
+```
+
+### Checking a playback problem
+
+After stopping the file, press SELECT and then START. Photograph **Playback checks** before starting another file. See [hardware checks](HARDWARE.md) for the optional test kit.
 
 ## Pictures and skins
 
