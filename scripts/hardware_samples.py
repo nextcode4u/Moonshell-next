@@ -51,6 +51,14 @@ def samples(root, long_test=False):
                root / "10 Mono.wma")
         ffmpeg("-i", wav, "-ar", 44100, "-ac", 2, "-c:a", "wmav2", "-b:a", "128k",
                root / "11 Stereo.wma")
+        # Embedded preview and bounded PCM segment share the same timeline.
+        preview = b"THM0" + (struct.pack("<H", 0x83e0) * 128 +
+                              struct.pack("<H", 0xfc00) * 128) * 192
+        pcm = wav.read_bytes()
+        offset = 48 + len(preview)
+        header = struct.pack("<4s11I", b"DPG4", 240, 10 * 256, 32000, 0,
+                             offset, len(pcm), offset + len(pcm), len(v), 0, 0, 3)
+        (root / "12 Preview and PCM.dpg").write_bytes(header + preview + pcm + v)
         if long_test:
             # 36 s spans exactly 1000 stereo MP2 frames and nine pulse cycles.
             # Repeat elementary streams, keeping the DPG clock continuous.

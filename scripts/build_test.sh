@@ -22,7 +22,7 @@ kit=$tmp/kit
 mkdir -p "$kit/apps/Moonshell-next" "$kit/licenses" "$tmp/src" "$tmp/maps"
 git archive --format=zip --prefix=Moonshell-next/ -o "$kit/player-source.zip" "$revision" \
     README.md PLAYER.md ROADMAP.md TESTING.md HARDWARE.md port source/license.txt \
-    scripts/check_languages.py scripts/compare_reference.py scripts/hardware_samples.py \
+    scripts/check_languages.py scripts/compare_reference.py scripts/hardware_samples.py scripts/storage_fixture.py \
     source/arm9/source/{extlink_filestruct.h,plugin/{Sound/libmp3,Sound/libgme,Sound/libogg,Video/libmpeg2}}
 unzip -q "$kit/player-source.zip" -d "$tmp/src"
 (

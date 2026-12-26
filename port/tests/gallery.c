@@ -39,5 +39,21 @@ int main(void)
     assert(p && w == 512 && h == 256 && p[0] == 255 && p[(h - 1) * w * 3 + 2] == 255);
     free(p);
     fclose(f);
+    static uint16_t small[64 * 48], row[256];
+    f = tmpfile();
+    unsigned header[13] = {0x34475044, 0, 0, 0, 0, 98356, 0, 0, 0, 0, 0, 0, 0x304d4854};
+    assert(f && fwrite(header, 1, 52, f) == 52);
+    rewind(f);
+    assert(!gallery_movie(f, small));
+    fseek(f, 0, SEEK_END);
+    for (int i = 0; i < 192; i++) {
+        row[2] = i;
+        assert(fwrite(row, 1, 512, f) == 512);
+    }
+    rewind(f);
+    assert(gallery_movie(f, small));
+    assert(small[0] == 0x8002 && small[47 * 64] == (0x8000 | 190));
+    fclose(f);
+    puts("PASS DPG4 thumbnail offsets, truncation and downsampling");
     puts("PASS IPK direct and indexed color previews, bad offsets and large BMP sampling");
 }

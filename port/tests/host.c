@@ -167,6 +167,24 @@ int main(int argc, char **argv)
         assert(pair[0] == (int)(k * 256 + k - 1) && pair[1] == (int)(n * 256 + n - 1));
         fclose(w);
     }
+    unsigned char ext[] = {'R', 'I', 'F', 'F', 64, 0,   0,   0,   'W', 'A', 'V', 'E', 'f', 'm', 't',
+                           ' ', 40,  0,   0,   0,  254, 255, 1,   0,   64,  31,  0,   0,   0,   125,
+                           0,   0,   4,   0,   32, 0,   22,  0,   24,  0,   4,   0,   0,   0,   1,
+                           0,   0,   0,   0,   0,  16,  0,   128, 0,   0,   170, 0,   56,  155, 113,
+                           'd', 'a', 't', 'a', 4,  0,   0,   0,   0,   0,   255, 127};
+    for (int subtype = 1; subtype <= 3; subtype += 2) {
+        ext[44] = subtype;
+        FILE *input = tmpfile();
+        Wave range;
+        int16_t pair[2];
+        assert(input && fwrite(ext, 1, sizeof ext, input) == sizeof ext);
+        assert(wave_open(input, &range) == (subtype == 1));
+        if (subtype == 1)
+            assert(wave_read(input, &range, 0, pair, 1) == 1 && pair[0] == 32767 &&
+                   pair[1] == 32767);
+        fclose(input);
+    }
+    puts("PASS extensible PCM with 24 valid bits and unsupported subtype rejection");
     puts("PASS PCM chunks, padding, short reads, lengths and stereo conversion");
     for (int i = 1; i < argc; i++) {
         assert(skin_load(argv[i]));
