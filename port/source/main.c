@@ -864,6 +864,9 @@ static void restore_bottom(void)
 
 int main(int argc, char **argv)
 {
+    // The AAC filter bank alone needs 8 KiB. Leave main RAM below the
+    // DTCM stack free before the filesystem and decoder heaps can grow.
+    bool stack_room = reduceHeapSize(64 * 1024) == 0;
     videoSetMode(MODE_0_2D);
     videoSetModeSub(MODE_5_2D);
     vramSetBankA(VRAM_A_MAIN_BG);
@@ -871,7 +874,9 @@ int main(int argc, char **argv)
     restore_bottom();
     header(&bottom, "Opening storage");
     mm_ds_system sys = {.fifo_channel = FIFO_MAXMOD};
-    if (!fatInitDefault())
+    if (!stack_room)
+        printf(" Cannot reserve stack space");
+    else if (!fatInitDefault())
         printf(" No FAT volume mounted");
     else if (!mmInit(&sys))
         printf(" Audio startup failed");

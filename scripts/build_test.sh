@@ -33,6 +33,7 @@ unzip -q "$kit/player-source.zip" -d "$tmp/src"
     make -C port PROBE=1
     arm-none-eabi-size port/build/*.elf | tee "$tmp/maps/memory.txt"
     cp port/build/*.map port/build/arm7/maxmod.map "$tmp/maps/"
+    find port/build -name "*.su" -exec cat {} + | LC_ALL=C sort -k2,2nr > "$tmp/maps/stack-frames.tsv"
     arm-none-eabi-objcopy -O binary port/build/arm7_maxmod.elf "$tmp/source.bin"
     arm-none-eabi-objcopy -O binary "$sdk/sys/arm7/main_core/arm7_maxmod.elf" "$tmp/sdk.bin"
     cmp "$tmp/source.bin" "$tmp/sdk.bin"

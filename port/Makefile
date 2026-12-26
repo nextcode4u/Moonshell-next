@@ -25,10 +25,10 @@ GME := ../source/arm9/source/plugin/Sound/libgme
 GME_DIRS := $(GME) $(wildcard $(GME)/format_*)
 SOURCES_CPP += $(foreach dir,$(GME_DIRS),$(wildcard $(dir)/*.cpp))
 INCLUDEDIRS += $(GME_DIRS)
-CXXFLAGS := -fno-exceptions -fno-rtti -marm -O2
+CXXFLAGS := -fstack-usage -fno-exceptions -fno-rtti -marm -O2
 LIBS := -lmm9 -lnds9 -lm
 LIBDIRS := $(BLOCKSDS)/libs/maxmod $(BLOCKSDS)/libs/version
-CFLAGS := -marm -O3
+CFLAGS := -marm -O3 -fstack-usage
 include codecs/Makefile.inc
 endif
 # Rebuild the matching Maxmod ARM7 on the supported toolchain. Other SDKs
