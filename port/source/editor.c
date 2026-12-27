@@ -109,8 +109,15 @@ const char *edit_copy(const char *name, bool *saved_copy, uint16_t *screen)
         fclose(f);
         return ui(UI_MEMORY);
     }
-    int n = fread(buf, 1, LIMIT + 1, f);
-    bool failed = ferror(f);
+    int n = fread(buf, 1, 2, f);
+    if (n == 2 && (!memcmp(buf, "\xff\xfe", 2) || !memcmp(buf, "\xfe\xff", 2))) {
+        bool be = (unsigned char)buf[0] == 0xfe;
+        memcpy(buf, "\xef\xbb\xbf", 3);
+        int bytes = edit_utf16(f, be, buf + 3, LIMIT - 3);
+        n = bytes == -2 ? LIMIT + 1 : bytes < 0 ? -1 : bytes + 3;
+    } else if (n == 2)
+        n += fread(buf + n, 1, LIMIT + 1 - n, f);
+    bool failed = n < 0 || ferror(f);
     fclose(f);
     if (failed || n > LIMIT) {
         free(buf);

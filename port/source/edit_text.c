@@ -83,3 +83,43 @@ int edit_move_line(const char *buf, int pos, int length, int step)
         start = edit_next(buf, start, end);
     return start;
 }
+
+// Read a BOM-marked UTF-16 document into the editor's existing UTF-8 buffer.
+// The caller saves a separate UTF-8 copy. Never replace invalid code units.
+static int unit16(FILE *f, bool be)
+{
+    int a = fgetc(f);
+    if (a == EOF)
+        return -1;
+    int b = fgetc(f);
+    if (b == EOF)
+        return -2;
+    return be ? a * 256 + b : b * 256 + a;
+}
+
+int edit_utf16(FILE *f, bool be, char *dst, int limit)
+{
+    int used = 0;
+    for (;;) {
+        int c = unit16(f, be);
+        if (c == -1)
+            return ferror(f) ? -1 : used;
+        if (c < 0 || (c >= 0xdc00 && c <= 0xdfff))
+            return -1;
+        if (c >= 0xd800 && c <= 0xdbff) {
+            int d = unit16(f, be);
+            if (d < 0xdc00 || d > 0xdfff)
+                return -1;
+            c = 65536 + (c - 0xd800) * 1024 + (d - 0xdc00);
+        }
+        int n = c < 128 ? 1 : c < 2048 ? 2 : c < 65536 ? 3 : 4;
+        if (n > limit - used)
+            return -2;
+        for (int i = n - 1; i > 0; i--) {
+            dst[used+i] = 128 | (c & 63);
+            c >>= 6;
+        }
+        dst[used] = c | (int[]){0, 0, 192, 224, 240}[n];
+        used += n;
+    }
+}

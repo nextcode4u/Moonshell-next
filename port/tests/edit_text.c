@@ -16,5 +16,24 @@ int main(void)
         assert(edit_normalize(bad[i], strlen(bad[i])) < 0);
     char nul[] = {1, 0, 2};
     assert(edit_normalize(nul, 3) < 0);
+    for (int be = 0; be <= 1; be++) {
+        FILE *f = tmpfile();
+        unsigned words[] = {65, 0xe9, 0x661f, 0xd83c, 0xdf19};
+        assert(f);
+        for (int i = 0; i < 5; i++) {
+            fputc(be ? words[i] >> 8 : words[i] & 255, f);
+            fputc(be ? words[i] & 255 : words[i] >> 8, f);
+        }
+        rewind(f);
+        char converted[10];
+        assert(edit_utf16(f,be,converted,9)==-2);
+        rewind(f);
+        assert(edit_utf16(f,be,converted,10)==10 && !memcmp(converted,"Aé星🌙",10));
+        fseek(f,8,SEEK_SET);
+        assert(edit_utf16(f,be,converted,10)==-1);
+        fseek(f,9,SEEK_SET);
+        assert(edit_utf16(f,be,converted,10)==-1);
+        fclose(f);
+    }
     puts("PASS UTF-8 editing, multibyte cursor and invalid sequences");
 }
