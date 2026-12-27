@@ -104,7 +104,7 @@ static enum Kind kind(const char *path)
     if (!strcasecmp(e, ".dpg"))
         return VIDEO;
     if (plugin_extension(e) || tracker_file(e) || !strcasecmp(e, ".mid") ||
-        !strcasecmp(e, ".midi") || game_extension(e) || !strcasecmp(e, ".wma") ||
+        !strcasecmp(e, ".midi") || game_extension(e) || !strcasecmp(e, ".wma") || !strcasecmp(e, ".asf") ||
         !strcasecmp(e, ".tta") || !strcasecmp(e, ".flac") || !strcasecmp(e, ".ogg") ||
         !strcasecmp(e, ".wav") || !strcasecmp(e, ".mp3") || !strcasecmp(e, ".mp2"))
         return MUSIC;

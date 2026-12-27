@@ -383,7 +383,7 @@ bool audio_open(const char *path)
     } else if (game_extension(ext)) {
         if (!open_game(file, ext))
             goto fail;
-    } else if (ext && !strcasecmp(ext, ".wma")) {
+    } else if (ext && (!strcasecmp(ext, ".wma") || !strcasecmp(ext, ".asf"))) {
         if (!wma_open(file, &rate, &decoded_frames)) {
             audio_error = "Unsupported WMA stream";
             goto fail;

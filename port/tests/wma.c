@@ -6,6 +6,11 @@ int main(int argc, char **argv)
     assert(argc == 4);
     FILE *f = fopen(argv[1], "rb");
     unsigned rate, count;
+    if (atoi(argv[2]) == 0) {
+        assert(f && !wma_open(f, &rate, &count));
+        fclose(f);
+        return 0;
+    }
     assert(f && wma_open(f, &rate, &count));
     assert(rate == (unsigned)atoi(argv[2]) && count >= rate * 6);
     int16_t out[1024];

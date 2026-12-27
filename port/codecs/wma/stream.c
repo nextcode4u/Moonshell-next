@@ -1,4 +1,4 @@
-// Single-stream, fixed-packet ASF reader for the Rockbox WMA decoder.
+// Fixed-packet ASF reader for the Rockbox WMA decoder.
 // The caller owns the file. All offsets are confined to the ASF Data object.
 #include "stream.h"
 #include "wmadec.h"
@@ -10,7 +10,7 @@ typedef struct {
     WMADecodeContext codec;
     unsigned stamp, packet, start, count, next, stream, left, pos, limit, props, width;
     unsigned ready, index, frames, used, group_end;
-    bool error;
+    bool error, declared[128];
     uint8_t block[MAX_CODED_SUPERFRAME_SIZE + 16];
     uint8_t data[];
 } Player;
@@ -53,6 +53,7 @@ bool wma_open(FILE *f, unsigned *rate, unsigned *frames)
     unsigned header = u32le(b + 16), objects = u32le(b + 24), at = 30, packet = 0, stream = 0;
     uint64_t ms = 0;
     asf_waveformatex_t fmt = {0};
+    bool declared[128] = {false};
     if (objects > 256)
         return false;
     for (unsigned i = 0; i < objects; i++) {
@@ -71,20 +72,36 @@ bool wma_open(FILE *f, unsigned *rate, unsigned *frames)
                 return false;
             ms = play - preroll;
         } else if (id == 0xb7dc0791) {
-            if (stream || len < 96 || !read_at(f, at, b, 96) || u32le(b + 24) != 0xf8699e40 ||
-                (b[73] & 128))
+            if (len < 78 || !read_at(f, at, b, 78) || (b[73] & 128))
                 return false;
-            stream = b[72] & 127;
+            unsigned number = b[72] & 127, type_size = u32le(b + 64);
+            if (!number || declared[number] || type_size > len - 78 ||
+                u32le(b + 68) > len - 78 - type_size)
+                return false;
+            declared[number] = true;
+            // Select one classic audio stream and retain the other IDs so
+            // interleaved packets can skip only declared foreign payloads.
+            if (stream || u32le(b + 24) != 0xf8699e40 || type_size < 18) {
+                at += len;
+                continue;
+            }
+            if (!read_at(f, at + 78, b + 78, 18))
+                return false;
             fmt.codec_id = u16le(b + 78);
+            if (fmt.codec_id != 0x160 && fmt.codec_id != 0x161) {
+                at += len;
+                continue;
+            }
+            stream = number;
             fmt.channels = u16le(b + 80);
             fmt.rate = u32le(b + 82);
             fmt.blockalign = u16le(b + 90);
             fmt.datalen = u16le(b + 94);
-            if (!stream || (fmt.codec_id != 0x160 && fmt.codec_id != 0x161) || fmt.channels < 1 ||
+            if (fmt.channels < 1 ||
                 fmt.channels > 2 || fmt.rate < 8000 || fmt.rate > 48000 || u32le(b + 86) < 500 ||
                 u32le(b + 86) > 64000 || fmt.blockalign < 8 ||
                 fmt.blockalign > MAX_CODED_SUPERFRAME_SIZE || fmt.datalen > sizeof fmt.data ||
-                fmt.datalen < (fmt.codec_id == 0x160 ? 4 : 6) || len - 96 < fmt.datalen ||
+                fmt.datalen < (fmt.codec_id == 0x160 ? 4 : 6) || type_size - 18 < fmt.datalen ||
                 !read_at(f, at + 96, fmt.data, fmt.datalen))
                 return false;
             fmt.bitrate = u32le(b + 86) * 8;
@@ -103,6 +120,7 @@ bool wma_open(FILE *f, unsigned *rate, unsigned *frames)
     s->packet = packet;
     s->count = u32le(b + 40);
     s->stream = stream;
+    memcpy(s->declared, declared, sizeof declared);
     s->start = header + 50;
     if (!reset(0)) {
         wma_close();
@@ -181,12 +199,16 @@ static bool block(void)
             unsigned stream = field(s->props >> 6) & 127;
             field(s->props >> 4);
             unsigned offset = field(s->props >> 2), extra = field(s->props);
-            if (s->error || stream != s->stream || extra > s->limit - s->pos)
+            if (s->error || !s->declared[stream] || extra > s->limit - s->pos)
                 break;
             s->pos += extra;
             unsigned n = s->width ? field(s->width) : s->limit - s->pos;
             if (s->error || !n || n > s->limit - s->pos)
                 break;
+            if (stream != s->stream) {
+                s->pos += n;
+                continue;
+            }
             if (extra == 1) {
                 if (s->used)
                     break;
