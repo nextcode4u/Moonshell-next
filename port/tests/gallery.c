@@ -47,6 +47,21 @@ static void check_body(void)
         ipk_close(p);
     }
     fclose(f);
+    IpkBody *body;
+    int w, h;
+    f = fopen("fit.ipk", "rb");
+    assert(f);
+    uint8_t *fit = gallery_open_page(f, 0, &w, &h, &body);
+    assert(fit && w == 67 && h == 64 && fit[1] == 248 && fit[67*64*3-1] == 248);
+    assert(ipk_set_pool(body, pool, ipk_pool_size()));
+    assert(ipk_draw(body, screen, 100, 0, 0));
+    assert(screen[64*256+94] == 0x83e0 && screen[127*256+160] == 0xfc00);
+    ipk_close(body);
+    free(fit);
+    fclose(f);
+    f = fopen("bad-index.ipk", "rb");
+    assert(f && !gallery_open_page(f, 0, &w, &h, &body) && !body);
+    fclose(f);
     free(pool);
     puts("PASS native IPK tiles, DCT coefficients, panning, zoom, corruption and page bounds");
 }

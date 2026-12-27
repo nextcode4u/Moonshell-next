@@ -31,7 +31,7 @@ IpkBody *ipk_open(FILE *f, unsigned at, unsigned limit)
         return NULL;
     unsigned w = word(b), h = word(b + 4), cols = word(b + 8), rows = half(b + 12),
              mode = half(b + 14);
-    if (!w || !h || w > 8192 || h > 8192 || cols != (w + 63) / 64 || rows != (h + 63) / 64 ||
+    if (!w || !h || w > 10000 || h > 10000 || cols != (w + 63) / 64 || rows != (h + 63) / 64 ||
         mode > 1)
         return NULL;
     at += 16;
@@ -129,13 +129,33 @@ static unsigned component(int value)
 {
     return value < 0 ? 0 : value > 1023 ? 31 : (unsigned)value >> 5;
 }
-static bool decode(IpkBody *p, unsigned bytes, uint16_t *dst)
+static bool decode(IpkBody *p, unsigned id, unsigned bytes, uint16_t *dst)
 {
     if (!p->mode) {
-        if (bytes != 8192)
+        unsigned w = p->w - id % p->columns * SIDE, h = p->h - id / p->columns * SIDE;
+        if (w > SIDE)
+            w = SIDE;
+        if (h > SIDE)
+            h = SIDE;
+        // Full padded tiles take precedence. Compact edges have no row padding.
+        unsigned colors = bytes >= 2 ? half(p->raw) : 0;
+        unsigned table = colors && colors <= 256 ? 2 + 2 * colors : 0;
+        if (bytes == 8192 || (table && bytes == table + 4096))
+            w = h = SIDE;
+        bool indexed = bytes != 2 * w * h;
+        if (indexed && (!table || bytes != table + w * h))
             return false;
-        for (unsigned i = 0; i < 4096; i++)
-            dst[i] = 0x8000 | half(p->raw + 2 * i);
+        for (unsigned y = 0; y < h; y++)
+            for (unsigned x = 0; x < w; x++) {
+                unsigned i = y * w + x;
+                if (indexed) {
+                    i = p->raw[table + i];
+                    if (i >= colors)
+                        return false;
+                    i++;
+                }
+                dst[y * SIDE + x] = 0x8000 | half(p->raw + 2 * i);
+            }
         return true;
     }
     if (bytes < 576)
@@ -166,7 +186,7 @@ static bool decode(IpkBody *p, unsigned bytes, uint16_t *dst)
     return pos == bytes;
 }
 
-static Tile *fetch(IpkBody *p, unsigned id)
+static Tile *fetch(IpkBody *p, unsigned id, Tile *scratch)
 {
     if (id >= p->rows * p->columns)
         return NULL;
@@ -201,6 +221,8 @@ static Tile *fetch(IpkBody *p, unsigned id)
     if (fread(p->input, 1, packed, p->file) != packed ||
         stbi_zlib_decode_buffer((char *)p->raw, raw, (char *)p->input, packed) != (int)raw)
         return NULL;
+    if (scratch)
+        return decode(p, id, raw, scratch->pixels) ? scratch : NULL;
     if (!*slot)
         *slot = malloc(sizeof(Tile));
     if (!*slot)
@@ -212,7 +234,7 @@ static Tile *fetch(IpkBody *p, unsigned id)
     Tile *t = *slot;
     t->id = 0;
     t->stamp = ++p->clock;
-    if (!decode(p, raw, t->pixels))
+    if (!decode(p, id, raw, t->pixels))
         return NULL;
     t->id = id + 1;
     return t;
@@ -243,7 +265,7 @@ bool ipk_draw(IpkBody *p, uint16_t *screen, unsigned zoom, unsigned left, unsign
                 right = 256;
             if (right > w)
                 right = w;
-            Tile *tile = fetch(p, ty * p->columns + tx);
+            Tile *tile = fetch(p, ty * p->columns + tx, NULL);
             if (!tile)
                 return false;
             for (unsigned j = y; j < bottom; j++) {
@@ -256,4 +278,53 @@ bool ipk_draw(IpkBody *p, uint16_t *screen, unsigned zoom, unsigned left, unsign
         y = bottom;
     }
     return true;
+}
+
+// Use one temporary tile so a later zoom can still attach the expansion pool.
+// Sample in tile order, even when the page is wider than the cache.
+uint8_t *ipk_fit(IpkBody *p, int *width, int *height)
+{
+    if (!p)
+        return NULL;
+    unsigned w = p->w, h = p->h;
+    if (w > 256 || h > 192) {
+        if (w * 192 >= h * 256) {
+            h = (h * 256 + w - 1) / w;
+            w = 256;
+        } else {
+            w = (w * 192 + h - 1) / h;
+            h = 192;
+        }
+    }
+    uint8_t *rgb = malloc(3 * w * h);
+    Tile *scratch = malloc(sizeof *scratch);
+    if (!rgb || !scratch)
+        goto fail;
+    for (unsigned y = 0; y < h;) {
+        unsigned ty = y * p->h / h / SIDE;
+        unsigned end_y = ((ty + 1) * SIDE * h + p->h - 1) / p->h;
+        for (unsigned x = 0; x < w;) {
+            unsigned tx = x * p->w / w / SIDE;
+            unsigned end_x = ((tx + 1) * SIDE * w + p->w - 1) / p->w;
+            Tile *t = fetch(p, ty * p->columns + tx, scratch);
+            if (!t)
+                goto fail;
+            for (unsigned j = y; j < end_y && j < h; j++)
+                for (unsigned i = x; i < end_x && i < w; i++) {
+                    unsigned c = t->pixels[(j * p->h / h % SIDE) * SIDE + i * p->w / w % SIDE];
+                    for (unsigned k = 0; k < 3; k++)
+                        rgb[3 * (j * w + i) + k] = ((c >> (5 * k)) & 31) * 8;
+                }
+            x = end_x;
+        }
+        y = end_y;
+    }
+    free(scratch);
+    *width = w;
+    *height = h;
+    return rgb;
+fail:
+    free(scratch);
+    free(rgb);
+    return NULL;
 }

@@ -41,3 +41,13 @@ for page in pages:
     table.extend(pack('<I', offset))
     offset += len(page)
 Path('tiles.ipk').write_bytes(prefix+pack('<I',len(pages))+table+b''.join(pages))
+
+# Missing previews, one padded indexed tile, and a narrow unpadded edge.
+def previewless(name, index):
+    body = pack('<4I', 67, 64, 2, 1)
+    body += tile(pack('<3H', 2, 31, 992) + bytes([index])*4096)
+    body += tile(pack('<H', 31744)*3*64)
+    Path(name).write_bytes(prefix+pack('<II', 1, 520)+bytes(84)+body)
+
+previewless('fit.ipk', 1)
+previewless('bad-index.ipk', 2)

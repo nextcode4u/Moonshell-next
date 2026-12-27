@@ -12,3 +12,4 @@ void ipk_close(IpkBody *page);
 int ipk_width(const IpkBody *page);
 int ipk_height(const IpkBody *page);
 bool ipk_draw(IpkBody *page, uint16_t *screen, unsigned zoom, unsigned left, unsigned top);
+uint8_t *ipk_fit(IpkBody *page, int *width, int *height);

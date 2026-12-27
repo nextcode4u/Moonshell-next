@@ -114,7 +114,13 @@ uint8_t *gallery_open_page(FILE *f, unsigned page, int *width, int *height, IpkB
             return pixels;
         }
     }
-    return NULL;
+    IpkBody *native = ipk_open(f, at, limit);
+    uint8_t *fit = ipk_fit(native, width, height);
+    if (body && fit)
+        *body = native;
+    else
+        ipk_close(native);
+    return fit;
 }
 
 // Bounded scanline path for uncompressed 24/32 bit bitmaps above the normal
