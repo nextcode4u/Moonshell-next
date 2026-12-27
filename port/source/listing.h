@@ -12,3 +12,4 @@ typedef struct {
     int speed, carry;
 } Flick;
 int flick_step(Flick *motion, int height);
+void folder_tail(char out[121], const char *path);

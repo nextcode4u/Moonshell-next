@@ -45,6 +45,7 @@ typedef struct {
 } Entry;
 static Entry *items;
 static Names names_pool;
+static char folder_caption[121];
 static Flick motion;
 static int count, cursor, capacity;
 // A queue stores indices into the current listing. It never duplicates paths.
@@ -131,6 +132,7 @@ static void scan_folder(const char *select, bool explicit_target)
     uint64_t scan_start = systemCounterGetTicks();
     void *dir = folder_open();
     motion = (Flick){0};
+    folder_caption[0] = 0;
     names_clear(&names_pool);
     if (capacity > 256) {
         free(items);
@@ -144,7 +146,12 @@ static void scan_folder(const char *select, bool explicit_target)
         return;
     }
     char cwd[1024];
-    bool root = getcwd(cwd, sizeof(cwd)) && strchr(cwd, '/') && !strchr(cwd, '/')[1];
+    bool root = false;
+    if (getcwd(cwd, sizeof cwd)) {
+        const char *slash = strchr(cwd, '/');
+        root = slash && !slash[1];
+        folder_tail(folder_caption, cwd);
+    }
     for (;;) {
         FileInfo info;
         int result = folder_next(dir, &info);
@@ -160,13 +167,13 @@ static void scan_folder(const char *select, bool explicit_target)
         if (!direct && !prefs.show_hidden &&
             (*name == '.' || (root && !strcasecmp(name, "moonshell-next"))))
             continue;
-        enum Kind k = info.folder ? FOLDER : kind(name);
-        if (k == OTHER || (plugins.children && k == SKIN))
-            continue;
         if (!direct && ((!prefs.show_hidden && info.hidden) || (prefs.hide_system && info.system) ||
                         (!info.folder && ((prefs.hide_readonly && info.readonly) ||
                                           (prefs.hide_archive && info.archive) ||
                                           (prefs.hide_empty && info.empty)))))
+            continue;
+        enum Kind k = info.folder ? FOLDER : kind(name);
+        if (k == OTHER || (plugins.children && k == SKIN))
             continue;
         if (count == capacity) {
             if (capacity >= (isDSiMode() ? 32768 : 4096)) {
@@ -547,7 +554,6 @@ static void draw(void)
             printf("[%s]", large ? tr(UI_DOUBLE) : tr(UI_SINGLE));
             consoleSetCursor(&bottom, 0, 2);
         }
-        char path[1024];
         if (rows == DOUBLE_ROWS) {
             consoleSetCursor(&bottom, 0, 1);
             printf("                               ");
@@ -555,8 +561,8 @@ static void draw(void)
         consoleSetCursor(&bottom, queue ? 1 : 0, rows == DOUBLE_ROWS ? 1 : 2);
         if (queue) {
             printf("X %s  B %s", tr(queue_all ? UI_SONGS : UI_FILE_FOLDER), tr(UI_BACK));
-        } else if (getcwd(path, sizeof(path)))
-            label(path + (strlen(path) > 30 ? strlen(path) - 30 : 0), 30);
+        } else
+            label(folder_caption, 30);
         if (!length)
             printf("\n\n %s", tr(UI_NONE));
         for (int i = selection / rows * rows; i < length && i < selection / rows * rows + rows;

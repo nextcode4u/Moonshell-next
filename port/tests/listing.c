@@ -33,7 +33,18 @@ int main(void)
         assert(names_add(&pool, "one"));
         names_clear(&pool);
     }
-    for (int height = 8; height <= 32; height *= 2) {
+    char out[121], long_path[256] = "sd:/";
+    for (int i = 0; i < 35; i++)
+        strcat(long_path, "🌙");
+    folder_tail(out, long_path);
+    assert(strlen(out) == 120 && !strcmp(out,long_path+24));
+    folder_tail(out, "sd:/本");
+    assert(!strcmp(out, "sd:/本"));
+    folder_tail(out, "");
+    assert(!*out);
+    const int pitches[] = {8,18,34};
+    for (int h = 0; h < 3; h++) {
+        int height = pitches[h];
         Flick up = {200}, down = {-200};
         int sum = 0;
         for (int i = 0; i < 40; i++) {

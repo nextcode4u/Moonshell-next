@@ -82,3 +82,19 @@ int flick_step(Flick *motion, int height)
     motion->speed = motion->speed * 7 / 8;
     return steps;
 }
+
+// A console cell consumes up to four UTF-8 bytes. Cache only the visible
+// suffix at scan time so moving the cursor never asks FAT for the path.
+void folder_tail(char out[121], const char *path)
+{
+    const char *end = path + strlen(path), *start = end;
+    for (unsigned cells = 0; cells < 30 && start > path; cells++) {
+        const char *p = start - 1;
+        while (p > path && (*p & 0xc0) == 0x80)
+            p--;
+        if (end - p > 120)
+            break;
+        start = p;
+    }
+    memcpy(out, start, end - start + 1);
+}
