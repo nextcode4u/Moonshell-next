@@ -23,6 +23,8 @@ Physical results are still pending. These checks use a separate folder and leave
 | 04 Channel sync | The cyan half should match the active speaker. Check the beginning, after seeking and near the end. Wait for the browser to return. |
 | 05 Bookmark | Turn a page, press Y, reopen and press SELECT. Check that the same page returns. |
 | 06 Unicode | With a compatible Japanese bitmap font, check the first line for 東京 and café. Without one, expect fallback characters. |
+| 08 Large photo | Open the color pattern, zoom with X and pan. B should return to the same file. |
+| 09 Two streams | Start at low volume. Listen for a steady tone on the first track, then seek. The second track is silent. |
 
 After a playback test, press **B** to stop, **SELECT** for Options, then **START** for Playback checks. Photograph that screen before starting another track. The longest service gap measures how long the player went between audio updates. A late gap is a warning, not proof of an audible dropout.
 
