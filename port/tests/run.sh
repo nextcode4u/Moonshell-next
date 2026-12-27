@@ -82,6 +82,23 @@ key+=bytes(len(key)%2)
 header=pack("<10I",2,2,0,40,49152,len(key)//2,1,40+len(key),3,2)
 for filename,skip in (("test.ani",2),("bad.ani",3)):
     Path(filename).write_bytes(header+key+pack("<2H",skip,0xffee))
+# Two literal pixels, then overlapping back-references in groups of 32.
+def palette_frame(a,b):
+    data=bytearray(pack('<IHHI',2,a,b,(49152<<8)|0xf0))
+    tokens=[0x0100]+[0xf001]*2730+[0x7001]
+    for start in range(0,len(tokens),32):
+        data.extend(pack('<I',0xffffffff if start else 0x7fffffff))
+        for v in tokens[start:start+32]:
+            data.extend(pack('<H',v))
+    return data
+a,b=palette_frame(0x801f,0x83e0),palette_frame(0xfc00,0x801f)
+head=pack('<10I',0,2,0,40,len(a),0,1,40+len(a),len(b),0)
+Path('palette.ani').write_bytes(head+a+b)
+Path('short.ani').write_bytes((head+a+b)[:-1])
+for name,offset,v in [('color',16,2),('distance',18,0x0fff),('overrun',len(a)-2,0xf001)]:
+    bad=a.copy()
+    bad[offset:offset+2]=pack('<H',v)
+    Path(name+'.ani').write_bytes(head+bad+b)
 names = [b'FL_BG_Top.b15', b'FL_BG_Bottom.b15',
          b'FL_Single_ItemBG_Select.tgf', b'FL_Single_ItemBG_Clear.tgf',
          b'FL_Single_Icon_Text.tgf',b'colortbl.ini']

@@ -98,7 +98,7 @@ Use the D-pad to pan or tap to zoom and drag to pan. JPEGs follow EXIF orientati
 
 Open a compatible `.skn` to try its backgrounds, row graphics and icons. Skins can also supply list text colors, the scrollbar, music and video buttons, setup backgrounds and the clock. Missing controls use the built-in layout. Tap Single or Double in the header to change row size. Press SELECT twice to save. The fallback skin paths are `/moonshell-next/default.skn`, `/fishell2/skins/default.skn` and `/moonshl2/internal/default.skn`.
 
-For an optional startup animation, put your own zlib-based MoonShell `splash.ani` in `/moonshell-next/`. Next also checks the two original internal folders. Hold a button to skip it. Direct file launches skip the splash.
+For an optional startup animation, put your own zlib or palette LZSS16 MoonShell `splash.ani` in `/moonshell-next/`. Next also checks the two original internal folders. Hold a button to skip it. Direct file launches skip the splash.
 
 ## Text and bookmarks
 

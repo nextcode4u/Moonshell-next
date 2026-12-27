@@ -129,6 +129,14 @@ int main(int argc, char **argv)
     assert(splash_play("test.ani", splash, NULL) && splash[0] == 0x8001 && splash[2] == 0xffee);
     assert(!splash_play("test.ani", splash, stop_splash));
     assert(!splash_play("bad.ani", splash, NULL));
+    assert(!splash_play("palette.ani", splash, stop_splash));
+    assert(splash[0] == 0x801f && splash[49151] == 0x83e0);
+    assert(splash_play("palette.ani", splash, NULL));
+    assert(splash[0] == 0xfc00 && splash[49151] == 0x801f);
+    assert(!splash_play("short.ani", splash, NULL));
+    assert(!splash_play("color.ani", splash, NULL));
+    assert(!splash_play("distance.ani", splash, NULL));
+    assert(!splash_play("overrun.ani", splash, NULL));
     if (getenv("TEST_SPLASH"))
         assert(splash_play(getenv("TEST_SPLASH"), splash, NULL));
     puts("PASS startup key frame, sparse updates, cancel and bounds");

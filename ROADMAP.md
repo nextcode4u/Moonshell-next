@@ -22,7 +22,7 @@ once the full behavior inventory is available. Keep hardware results separate.
 | Area | Checked locally | Still open |
 |---|---|---|
 | Browser | Flick scrolling, natural ordering, screenshots, 1,000 files on fragmented images | Slow physical card latency and larger real libraries |
-| Theme | Clocks, pressed scrollbar, reader, bookmark, setup, accessory and media panels, zlib splash | Other splash encodings, remaining dialogs, color matching and pixel comparison |
+| Theme | Clocks, pressed scrollbar, reader, bookmark, setup, accessory and media panels, zlib and palette LZSS16 splash | Real palette files, remaining dialogs, color matching and pixel comparison |
 | Playback | Common audio, TTA1 8/16/24-bit input, WMAv1/2 including grouped payloads and play order | Other ASF layouts and physical listening tests |
 | Movies | MP2, Vorbis and PCM WAV in DPG, THM0 previews | Remaining encodings and real-time sync on hardware |
 | Images | EXIF, 50/100/200% zoom, large BMP and IPK previews | Large JPEGs without previews and full-resolution IPK bodies |
