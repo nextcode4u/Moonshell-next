@@ -22,14 +22,14 @@ once the full behavior inventory is available. Keep hardware results separate.
 | Area | Checked locally | Still open |
 |---|---|---|
 | Browser | Flick scrolling, natural ordering, screenshots, 1,000 files on fragmented images | Slow physical card latency and larger real libraries |
-| Theme | Clocks, pressed scrollbar, reader, bookmark, setup, accessory and media panels, checkboxes and launch confirmation, zlib and palette LZSS16 splash | Real palette files, remaining dialogs, color matching and pixel comparison |
+| Theme | Clocks, pressed scrollbar, reader, bookmark, setup, accessory and media panels, checkboxes and launch confirmation, zlib and palette LZSS16 splash | Real palette files, remaining dialogs and whole-screen comparison beyond folder rows |
 | Playback | Common audio, TTA1 8/16/24-bit input, WMAv1/2 including grouped and interleaved payloads, play order | Variable-size ASF packets and physical listening tests |
 | Movies | MP2, Vorbis and PCM WAV in DPG, THM0 previews | Remaining encodings and real-time sync on hardware |
-| Images | EXIF, 50/100/200% zoom, large BMP, baseline and progressive JPEG previews, native IPK tile zoom and panning | Other IPK variants, exact decoder comparison and non-interleaved progressive DC scans |
+| Images | EXIF, 50/100/200% zoom, large BMP, baseline and progressive JPEG previews, separate DC scans, Adobe CMYK, IPK zoom and preview recovery | More independent IPK samples and exact decoder comparison |
 | Reader | Encoding picker, CP932, touch paging and four bookmarks | More real documents, missing glyphs and editor coverage |
 | Languages | 133 labels across all 15 choices | Untranslated strings, Arabic layout and native review |
 | Preferences | Key repeat, game audio, MIDI, simplified ChildrenMode, optional startup buttons and slow-card buffering | Original password format, cache behavior, logging and other expansion accessories |
-| Utilities | Recorder preview, WAV alarm, accessories, volume report and read-only file scan | Real mic and speaker checks, original disk checks and external tools |
+| Utilities | Recorder preview, WAV alarm, accessories, volume report and read-only file scan | Real mic and speaker checks, physical disk checks and original Image Viewer 1.2 startup |
 | Launcher | Direct NDS, argv, EXT0, cooperative return, 3 MiB ARM9 and 8 MiB NitroFS samples in melonDS | Physical cards, large ARM7 sections and nonstandard exits |
 | Devices | DS and DSi emulation, optional Slot-2 RAM cache | Physical RAM packs, DLDI and DSi SD, lid, memory and sustained playback |
 
