@@ -18,6 +18,8 @@ To update, back up the app files you use and replace them. To roll back, restore
 - X toggles hidden files. Y toggles system files. START exits to the environment provided by your launcher.
 - Press SELECT for **Options**. Use Up/Down to choose a setting and A or Left/Right to change it. Press SELECT again to save, or B to cancel.
 
+If a folder looks empty, check the lower screen. **Filtered items** lists the settings that hid supported files. Press **A** or tap **Show once** to reveal them until the next scan. For a lasting change, press **SELECT**, turn on **Show archive** and press **SELECT** again. The archive attribute is common on copied MP3s and other ordinary files. **Show once** is unavailable in ChildrenMode. If the card could not be read, A retries the scan.
+
 Options include language, cover art, folder playback and file filters. **Bottom light** turns off the lower screen during playback after 5, 10 or 15 seconds. The default is off. Tap once to wake the controls. The language picker has 15 choices. Arabic, Russian, both Japanese profiles, Simplified Chinese, Traditional Chinese and Korean have built-in control fonts. The Japanese entries share menu glyphs. Fixed Japanese uses half and full cells for reader text and bitmap filenames. Next looks for a matching installed Japanese, Korean, Chinese or Western font pair when a custom pair is absent. Save the selection with SELECT before opening the separate tools. Some startup errors and technical details remain English.
 
 ## Accessories and homebrew
@@ -44,6 +46,8 @@ Next checks that folder before `/moonshl2/extlink/`. A plain extension name take
 | Y | Browse audio in this folder while the current track plays |
 | SELECT | Cycle the playback timer through 5, 15, 30, 60, 90 minutes and off |
 
+Open an M3U or M3U8 file to browse its songs in playlist order, including repeats. Select a track and press A to play. Choose **Folder** to continue in order. Press B to stop and B again to return to the playlist file. Hold B to cancel a long playlist scan. Save playlists in UTF-8 and use relative paths or absolute paths on the same card. Missing files, nested playlists, external handlers and URLs are skipped.
+
 Tap the playback bar to seek. Press X in the track list to show the entire current folder, then X again to filter to tracks. Audio continues while you browse. Opening another item stops the current file. In the track list, a skin icon or `*` marks the playing file. Press A to switch tracks or B to return to the controls. The timer stops playback and returns to the browser. It never powers off the console.
 
 With a compatible skin, the music buttons run from previous, pause or resume, next, to stop. The middle button below them changes the play mode. In video, the arrows jump five seconds. Tap the vertical volume bar to set the level and the bottom strip to change the timer.
@@ -52,7 +56,7 @@ With a compatible skin, the music buttons run from previous, pause or resume, ne
 
 Try PCM WAV (8, 16, 24 or 32 bits, including extensible PCM), 32-bit float WAV, MP2, MP3, Ogg Vorbis, FLAC, 8-, 16- or 24-bit mono or stereo TTA1, AAC-LC in M4A or MP4, and DPG with MP2, embedded Ogg Vorbis or a complete PCM or float WAV stream. DPG files with a THM0 thumbnail show it after a short pause. MP4 plays audio only. MoonShell plays the first classic WMAv1 or WMAv2 track in fixed or variable packet `.wma` and `.asf` files with declared packet sizes. Other streams, including video, are skipped. Grouped payloads with complete blocks are supported. Seeking is approximate. WMA Pro, Lossless, Voice, protected files and HE-AAC are unsupported. MPEG seeking and duration are approximate. Mono and stereo sample rates from 8 to 48 kHz are supported. Rates above 32,768 Hz are halved for output.
 
-MP3 and M4A can display the title, artist and an embedded JPEG or PNG. MP3 uses ID3v2.3 or v2.4 tags. Folder pictures can use `jacket.bmp`, `cover.jpg` or `cover.png`.
+MP3 and M4A can display the title, artist and an embedded JPEG or PNG. MP3 reads ID3v2.2, v2.3 and v2.4 tags. Supported JPEG covers up to 1536 pixels per side and 512 KiB use reduced decoding when large. Xing and Info headers improve MP3 duration and seek estimates. Folder pictures can use `jacket.bmp`, `cover.jpg` or `cover.png`.
 
 **MIDI** needs a user-supplied `/moonshell-next/bank.sf2`. Try a small SoundFont up to 768 KiB on DS or 4 MiB on DSi. Seeking restarts held notes, including pedal-held notes, using the current program. A restarted note can sound different from its original attack.
 
@@ -79,6 +83,10 @@ Other optional switches belong in their own sections of the same INI file. Leave
 |---|---|---|
 | DiskAdapter | `SlowDiskAccess=1` | Doubles the playback buffer to 8,192 output frames. This uses extra memory and can increase control latency. |
 | PlayList | `IgnorePlayMode_AlwaysOne_FromUserRequest=1` | Manual previous and next use folder order even during shuffle. |
+| FileList | `SwapTopBottomDisplay=1` | Put the file list on top. Tap once to move it to the touch screen. Directional navigation moves it back up. |
+| FileList | `PowerOffTimerWhileNoInput=3600` | **Powers off the console** after one idle hour in the browser. Set seconds from 1 to 86400 or 0 to disable. Only enabled by an explicit setting in `/moonshell-next/moonshl2.ini`. Playback and dialog time do not count. |
+| GMEPlugin | `SimpleLPF=1` | Game music filter. Use 0 for off, 1 for light or 2 for heavy. |
+| GMEPlugin | `ReverbLevel=64` | Set echo depth from 0 to 128 for supported game music formats. |
 | FileList | `WhenMusicShowMP3Cnt=0` | Start audio with the folder visible. Use 1 for the control screen. |
 | TextPlugin | `AlwayUseTextEditor=1` | Open the copy editor when a text file opens. The spelling is intentional. ChildrenMode disables editing. |
 | System | `UseInternalIPK=1` | Use the built-in picture book viewer even with an IPK handler installed. |

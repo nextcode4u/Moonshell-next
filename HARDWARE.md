@@ -86,3 +86,10 @@ Record the card and launcher, then run the same track with SlowDiskAccess disabl
 - Open file 20 and try seeking forward and backward. Listen for a steady tone.
 - On file 21, use Right to advance several pages, save a bookmark, leave and reopen it. Continue beyond page 512 and repeat.
 - With a launch prompt displayed, slide the stylus off Launch before releasing it. The app should stay in the player.
+
+### Music folder
+
+- Open 22 Stereo.mp3. Look for the test pattern. Check the left and right channels, seek and resume.
+- Compare the duration of 23 Variable.mp3 with file 22. Both should be about 24 seconds.
+- Open 24 Music.m3u8. Check for file 23, then 22, then 23 again. The missing path should be skipped.
+- In a folder containing only copied MP3s with the archive attribute, disable **Show archive**. Confirm the filter message and press A to reveal the tracks. Leave the folder and return to confirm the filter remains active. Restore **Show archive** and save.

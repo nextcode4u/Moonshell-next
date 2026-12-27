@@ -58,7 +58,7 @@ Tested 29 skin files from 28 entries in the [Kernel Themes collection](https://t
 
 - An authored NDS probe launched from both a DLDI image and DSi SD in melonDS. A separate TXT handler received two arguments, read the file with a space in its name and found the short alias in the generated EXT0 record. A second player launched by full path opened the storage probe and returned to the player on START in both modes.
 - Tested accessory paging with six entries, including touch selection. The Japanese menu launched the alarm in Japanese. The reader saved page five in the second slot, moved away and restored it. The host skin tests include the original FishShell default, six Stable skins and synthetic partial packs. The original zlib startup file decoded in the host suite.
-- The host label checks cover 138 entries in 15 profiles. The controls use eight-pixel tiles. Screenshot checks included both Chinese variants, Japanese, Korean, Russian and Arabic. These checks do not establish native translation quality.
+- The host label checks cover 141 entries in 15 profiles. The controls use eight-pixel tiles. Screenshot checks included both Chinese variants, Japanese, Korean, Russian and Arabic. These checks do not establish native translation quality.
 - Four WMAv1/2 fixtures cover mono at 22,050 Hz and 32 kbps and stereo at 44,100 Hz and 128 kbps. Tests check output length, channel duplication, tone frequency, seeking and truncated input. DS emulation ran mono WMAv1 and stereo WMAv2 without late service intervals in the short samples. These tests do not verify audible quality.
 - TTA tests now cover 24 combinations of bit depth, sample rate and channel count. They compare the 16-bit output with FFmpeg including ten seeks per input.
 
@@ -208,3 +208,10 @@ card timing still need verification.
 - Host checks cover alternating 16/32-bit ASF packet lengths, seeking both ways, malformed lengths, float WAV clipping and invalid samples, thumbnail offsets for DPG0 through DPG4 and 24 clock and buffer combinations. DS emulation displayed playback progress for the variable ASF and a 250 × 138 DPG with float WAV audio.
 - DS emulation displayed the classic encoding picker, Arabic options and the exported storage report. The host checks cover UTF-16 conversion, invalid surrogate pairs, the last bookmark slot at the new page limit, font offsets and layout hashes.
 - Direct boot of unmodified Image Viewer 1.2 still stopped at the same log line using the local melonDS build based on a94381e4. The built-in IPK viewer remains available.
+
+## Music library checks
+
+- FFmpeg decoded all 183 local MP3s to a null output. The host MP3 index reader validated frame counts and monotonic seek offsets in all 183. The cover reader decoded all 183 embedded JPEGs. No personal files are bundled.
+- The earlier player listed all 183 under default settings. Disabling **Show archive** reproduced the empty listing. A DSi emulation run on a FAT32 copy showed the filter reason, revealed 183 entries and played the first two tracks. This reproduction does not establish the settings on another card.
+- DS emulation covered a 640 × 640 MP3 cover, playback, seeking, skipping, ordered playlist duplicates and returning to the original file. Audio output levels were measured on selected tracks. This was not a listening test of the whole library.
+- Upper-screen browsing, the first touch, D-pad navigation and normal bottom-screen settings were checked in melonDS. Idle expiration, range checks and both GME filter strengths have host coverage. Actual power-off and listening checks remain for hardware.

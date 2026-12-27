@@ -137,6 +137,21 @@ def samples(root, long_test=False):
     with (root / '21 Long document.txt').open('w', encoding='ascii') as long_text:
         for i in range(14000):
             long_text.write(f'Line {i + 1:05} / bookmark test\n')
+    # A diagnostic signal with a large cover reproduces the browser test
+    # without including any files from a personal library.
+    with TemporaryDirectory() as folder:
+        cover = Path(folder) / "cover.jpg"
+        ffmpeg("-f", "lavfi", "-i", "testsrc2=s=640x640", "-frames:v", 1,
+               "-threads", 1, cover)
+        ffmpeg("-i", wav, "-i", cover, "-map", "0:a", "-map", "1:v", "-ar", "48000",
+               "-c:a", "libmp3lame", "-b:a", "128k", "-c:v", "copy", "-id3v2_version", "3",
+               "-metadata", "title=Stereo check", "-metadata", "artist=Moonshell-next",
+               root / "22 Stereo.mp3")
+    ffmpeg("-i", wav, "-ar", "44100", "-c:a", "libmp3lame", "-q:a", "4",
+           "-metadata", "title=Variable rate", root / "23 Variable.mp3")
+    (root / "24 Music.m3u8").write_text(
+        "#EXTM3U\n23 Variable.mp3\n22 Stereo.mp3\nmissing.mp3\n23 Variable.mp3\n",
+        encoding="utf-8-sig")
     lines = [f"Line {n:03} / bookmark test" for n in range(1, 90)]
     (root / "05 Bookmark.txt").write_text("\n".join(lines), encoding="ascii")
     (root / "06 Unicode.txt").write_text("東京 / café\n" + "\n".join(lines),
