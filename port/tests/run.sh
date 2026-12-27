@@ -4,6 +4,8 @@ cd "$(dirname "$0")/.."
 base=$PWD
 dir=$(mktemp -d)
 trap 'rm -r "$dir"' EXIT
+cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DROOT="reports"' tests/report.c source/report.c -o "$dir/report"
+(cd "$dir" && ./report)
 cc -std=c11 -Wall -Wextra -fsanitize=undefined tests/schedule.c -o "$dir/schedule"
 TZ=UTC "$dir/schedule"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/tone.c alarm/tone.c source/wave.c -o "$dir/tone"

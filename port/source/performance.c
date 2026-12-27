@@ -3,6 +3,7 @@
 #include <nds/system_counter.h>
 #include <stdio.h>
 #include "performance.h"
+#include "report.h"
 
 StreamStats timing;
 static unsigned smallest = ~0u, stack_high, folder_ms, files, chunks;
@@ -37,7 +38,7 @@ void heap_sample(void)
 
 static unsigned milliseconds(uint64_t ticks) { return ticks * 1000 / (BUS_CLOCK / 64); }
 
-void performance_view(void)
+void performance_view(PrintConsole *screen)
 {
     heap_sample();
     consoleClear();
@@ -56,9 +57,23 @@ void performance_view(void)
                timing.skipped, ui(UI_LAG), timing.max_lag);
     printf("\n ARM9 SP* %u B\n VRAM A+C 256 KiB\n %s %u / %u ms\n RAM %u x 4 KiB\n", stack_high,
            ui(UI_FILES), files, folder_ms, chunks);
-    printf(" B %s", ui(UI_BACK));
-    do {
+    consoleSetCursor(screen, 1, 21);
+    printf("X %s\n B %s", ui(UI_DIAG_SAVE), ui(UI_BACK));
+    for (;;) {
         swiWaitForVBlank();
         scanKeys();
-    } while (!(keysDown() & (KEY_B | KEY_START)));
+        if (keysDown() & (KEY_B | KEY_START))
+            return;
+        if (keysDown() & KEY_X) {
+            char name[16];
+            Report report = {isDSiMode(), smallest, stack_high, folder_ms, files, chunks,
+                             milliseconds(timing.budget), milliseconds(timing.longest), timing};
+            bool saved = report_save(&report, name);
+            consoleSetCursor(screen, 1, 21);
+            printf("                             ");
+            consoleSetCursor(screen, 1, 21);
+            printf("%s %s",
+                   saved ? ui(UI_SAVED_OK) : ui(UI_FAILED), saved ? name : "");
+        }
+    }
 }

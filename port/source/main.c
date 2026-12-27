@@ -1592,7 +1592,7 @@ static void options(void)
             continue;
         redraw = true;
         if (k & KEY_START) {
-            performance_view();
+            performance_view(&bottom);
             continue;
         }
         if (k & KEY_B)
@@ -1601,7 +1601,7 @@ static void options(void)
             touchPosition p;
             touchRead(&p);
             if (p.py >= 176 && !failed) {
-                performance_view();
+                performance_view(&bottom);
                 continue;
             }
             if (p.py >= 168 && p.py < 176)
