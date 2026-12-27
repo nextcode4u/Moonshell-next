@@ -9,6 +9,7 @@
 #include "folder.h"
 #include "filters.h"
 #include "listing.h"
+#include "playlist.h"
 #include "capture.h"
 #include <unistd.h>
 #include <errno.h>
@@ -47,6 +48,14 @@ typedef struct {
 static Entry *items;
 static Names names_pool;
 static char folder_caption[121];
+static char playlist_name[MEDIA_PATH];
+
+static const char *display_name(const char *name)
+{
+    const char *slash = strrchr(name, '/');
+    return slash ? slash + 1 : name;
+}
+
 static unsigned hidden_count, hidden_reasons, total_entries;
 static bool scan_failed;
 static Flick motion;
@@ -105,6 +114,8 @@ static enum Kind kind(const char *path)
         return IMAGE;
     if (!plugins.children && handler_for(path))
         return EXTERNAL;
+    if (!plugins.children && playlist_file(path))
+        return MUSIC;
     if (!strcasecmp(e, ".skn"))
         return SKIN;
     if (!strcasecmp(e, ".dpg"))
@@ -130,12 +141,38 @@ static int compare(const void *a, const void *b)
     return file_order(x->name, y->name);
 }
 
+static bool append_item(const char *name, enum Kind k, unsigned bytes)
+{
+    if (count == capacity) {
+        if (capacity >= (isDSiMode() ? 32768 : 4096)) {
+            notice = tr(UI_FULL);
+            return false;
+        }
+        int n = capacity ? capacity * 2 : 64;
+        Entry *p = realloc(items, n * sizeof(*items));
+        if (!p) {
+            notice = tr(UI_FULL);
+            return false;
+        }
+        items = p;
+        capacity = n;
+    }
+    char *copy = names_add(&names_pool, name);
+    if (!copy) {
+        notice = tr(UI_FULL);
+        return false;
+    }
+    items[count++] = (Entry){copy, k, bytes};
+    return true;
+}
+
 static void scan_folder(const char *select, bool explicit_target, bool reveal)
 {
     uint64_t scan_start = systemCounterGetTicks();
     void *dir = folder_open();
     motion = (Flick){0};
     folder_caption[0] = 0;
+    playlist_name[0] = 0;
     names_clear(&names_pool);
     if (capacity > 256) {
         free(items);
@@ -184,26 +221,8 @@ static void scan_folder(const char *select, bool explicit_target, bool reveal)
             hidden_reasons |= mask;
             continue;
         }
-        if (count == capacity) {
-            if (capacity >= (isDSiMode() ? 32768 : 4096)) {
-                notice = tr(UI_FULL);
-                break;
-            }
-            int n = capacity ? capacity * 2 : 64;
-            Entry *p = realloc(items, n * sizeof(*items));
-            if (!p) {
-                notice = tr(UI_FULL);
-                break;
-            }
-            items = p;
-            capacity = n;
-        }
-        char *copy = names_add(&names_pool, name);
-        if (!copy) {
-            notice = tr(UI_FULL);
+        if (!append_item(name, k, info.bytes))
             break;
-        }
-        items[count++] = (Entry){copy, k, info.bytes};
     }
     folder_close(dir);
     if (count)
@@ -227,8 +246,52 @@ static bool recover_folder(void)
     return true;
 }
 
+// A playlist is an ordered view of audio files. Stay in its parent directory
+// so Back can restore the list selection without changing the working drive.
+static void open_playlist(const char *name)
+{
+    char cwd[MEDIA_PATH], path[MEDIA_PATH];
+    if (strlen(name) >= sizeof playlist_name || !getcwd(cwd, sizeof cwd)) {
+        notice = tr(UI_BAD_PATH);
+        return;
+    }
+    FILE *f = fopen(name,"rb");
+    if (!f) {
+        notice = tr(UI_READ_ERROR);
+        return;
+    }
+    uint64_t start = systemCounterGetTicks();
+    strcpy(playlist_name,name);
+    names_clear(&names_pool);
+    count = cursor = 0;
+    hidden_count = hidden_reasons = total_entries = 0;
+    scan_failed = false;
+    folder_tail(folder_caption,playlist_name);
+    motion = (Flick){0};
+    int result;
+    while ((result=playlist_next(f,cwd,path)) > 0) {
+        struct stat st;
+        if (kind(path) != MUSIC || stat(path,&st) || !S_ISREG(st.st_mode) || st.st_size <= 0)
+            continue;
+        if (!append_item(path,MUSIC,st.st_size))
+            break;
+    }
+    fclose(f);
+    if (!count || result < 0) {
+        char original[MEDIA_PATH];
+        strcpy(original,playlist_name);
+        scan(original);
+        notice = tr(result < 0 ? UI_READ_ERROR : UI_NONE);
+    } else {
+        total_entries = count;
+        folder_profile(start,count,names_pool.blocks);
+    }
+}
+
 static void refresh(void)
 {
+    if (*playlist_name)
+        return;
     int old = cursor;
     char *name = count ? strdup(items[cursor].name) : NULL;
     scan(name);
@@ -489,7 +552,7 @@ static void draw(void)
         painted = false;
         if (count) {
             const char *name =
-                mode == MUSIC && current.title[0] ? current.title : items[cursor].name;
+                mode == MUSIC && current.title[0] ? current.title : display_name(items[cursor].name);
             printf("\n ");
             painted = label_bitmap(wall, 8, 24, 12, 2, 0xffff, name);
             if (!painted)
@@ -527,7 +590,7 @@ static void draw(void)
                    (count + rows - 1) / rows);
             consoleSetCursor(&top, 1, 16);
             consoleSetColor(&top, CONSOLE_LIGHT_CYAN);
-            if (plugins.children)
+            if (plugins.children || *playlist_name)
                 printf("%s\n START %s", tr(UI_OPEN), tr(UI_EXIT));
             else
                 printf("%s\n X %s: %s  START %s\n SELECT %s  Y %s:%s\n", tr(UI_OPEN), tr(UI_HID),
@@ -612,8 +675,8 @@ static void draw(void)
                 int line = (y + (large ? 8 : 5) + 4) / 8;
                 consoleSetCursor(&bottom, large ? 5 : 3, line);
                 if (!label_bitmap(sub, large ? 40 : 24, y + (large ? 5 : 3), 12,
-                                  1, color, items[item].name))
-                    label(items[item].name, large ? 24 : 26);
+                                  1, color, display_name(items[item].name)))
+                    label(display_name(items[item].name), large ? 24 : 26);
                 if (queue && item == cursor && !marked) {
                     consoleSetCursor(&bottom, 29, line);
                     printf("*");
@@ -637,8 +700,8 @@ static void draw(void)
                    (const char *[]){"DIR", "MUS", "IMG", "TXT", "DPG", "SKN", "NDS",
                                     "EXT"}[items[item].kind]);
             if (!label_bitmap(sub, 48, 32 + (i % rows) * 8, 8, 1, i == selection ? 0x83ff : 0xffff,
-                              items[item].name))
-                label(items[item].name, 23);
+                              display_name(items[item].name)))
+                label(display_name(items[item].name), 23);
         }
         skin_scroll(sub, length, rows, selection);
     } else if (mode == MUSIC || mode == VIDEO)
@@ -679,6 +742,11 @@ static void close_queue(void)
     selected_row = -2;
 }
 
+static bool is_song(int i)
+{
+    return items[i].kind == MUSIC && !playlist_file(items[i].name);
+}
+
 static void browse_music(bool all)
 {
     if (!queue) {
@@ -691,7 +759,7 @@ static void browse_music(bool all)
     queue_all = all;
     queue_count = 0;
     for (int i = 0; i < count; i++) {
-        if (!all && items[i].kind != MUSIC)
+        if (!all && !is_song(i))
             continue;
         if (i == cursor)
             queue_cursor = queue_count;
@@ -754,8 +822,9 @@ static void back(void)
         char cwd[MEDIA_PATH], path[MEDIA_PATH];
         const char *root = getcwd(cwd, sizeof cwd) ? strchr(cwd, '/') : NULL;
         if (root) {
-            int n = snprintf(path, sizeof path, "%s%s%s", root,
-                             root[strlen(root) - 1] == '/' ? "" : "/", items[cursor].name);
+            int n = *playlist_name ? snprintf(path, sizeof path, "%s", items[cursor].name)
+                                   : snprintf(path, sizeof path, "%s%s%s", root,
+                                              root[strlen(root) - 1] == '/' ? "" : "/", items[cursor].name);
             if (n < 0 || n >= (int)sizeof path || !history_add(path))
                 notice = tr(UI_RECENT_ERROR);
         }
@@ -956,6 +1025,10 @@ static void open_item(void)
     if (!count)
         return;
     Entry item = items[cursor];
+    if (item.kind == MUSIC && playlist_file(item.name)) {
+        open_playlist(item.name);
+        return;
+    }
     if (item.kind == FOLDER) {
         if (chdir(item.name))
             notice = tr(UI_BAD_DIR);
@@ -1111,7 +1184,6 @@ static void queue_input(unsigned k)
     queue_dirty = true;
 }
 
-static bool is_song(int i) { return items[i].kind == MUSIC; }
 static void skip(int step, bool manual)
 {
     if (!manual && prefs.order == REPEAT_ONE && tracks && game_step(0))
@@ -1726,7 +1798,12 @@ static void browser(unsigned keys)
     if (plugins.children)
         keys &= ~(KEY_X | KEY_Y | KEY_SELECT);
     if (keys & KEY_B) {
-        char path[1024];
+        char path[MEDIA_PATH];
+        if (*playlist_name) {
+            strcpy(path,playlist_name);
+            scan(path);
+            return;
+        }
         if (!getcwd(path, sizeof(path)))
             return;
         char *name = strrchr(path, '/');
@@ -1741,6 +1818,8 @@ static void browser(unsigned keys)
             options();
             skin_draw(wall, false, -1);
         }
+    } else if (*playlist_name && (keys & (KEY_X | KEY_Y))) {
+        return;
     } else if (keys & KEY_Y) {
         prefs.hide_system = !prefs.hide_system;
         refresh();
