@@ -36,5 +36,17 @@ int main(void)
     assert(!check(b));
     b[112] = 2048;
     assert(check(b));
+    b[116] = 2112;
+    b[118] = 0x0240003c;
+    b[119] = 64;
+    assert(!check(b));
+    b[118] += 4;
+    assert(check(b));
+    b[14] = b[13] = 0x020001fc;
+    assert(!check(b));
+    b[14] = b[13] = 0x02000200;
+    assert(check(b));
+    b[114] = b[14];
+    assert(!check(b));
     puts("PASS homebrew section ranges and entry point checks");
 }

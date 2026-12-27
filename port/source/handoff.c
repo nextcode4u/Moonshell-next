@@ -32,10 +32,24 @@ bool homebrew_header(FILE *f, bool dsi)
         !(region(h + 12, size, 0x02000000, 0x02400000, false) ||
           region(h + 12, size, 0x037f0000, 0x03810000, false)))
         return false;
-    if (dsi && (h[4] & (1 << 17))) {
+    bool enhanced = dsi && (h[4] & (1 << 17));
+    if (enhanced) {
         if (size < 4096 || !region(h + 112, size, 0x02000000, 0x02ff4000, true) ||
             !region(h + 116, size, 0x02000000, 0x03000000, true))
             return false;
+    }
+    // All executable sections are loaded before either CPU starts. Reject a
+    // later section clobbering a live image, including the DSi extensions.
+    const uint32_t *sections[] = {h + 8, h + 12, h + 112, h + 116};
+    for (int i = 0; i < (enhanced ? 4 : 2); i++) {
+        const uint32_t *a = sections[i];
+        if (!a[3])
+            continue;
+        for (int j = 0; j < i; j++) {
+            const uint32_t *b = sections[j];
+            if (b[3] && a[2] < b[2] + b[3] && b[2] < a[2] + a[3])
+                return false;
+        }
     }
     return true;
 }
