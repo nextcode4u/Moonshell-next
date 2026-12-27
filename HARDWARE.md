@@ -54,6 +54,8 @@ Allow 24 MiB extra on the card. Run it twice on each console.
 2. Tap halfway along the seek bar, then near the beginning and finally near the end. Pause, seek five seconds and resume. Check that playback ends in the same folder with the file selected.
 3. After each run, open **SELECT → START**. Record the longest service gap, late gaps, skipped draws and peak lag. These counters measure scheduling and drawing. Use the left/right signal to judge sound alignment.
 
+Press X on the playback checks screen to save the counters before starting another file. Keep each report with the console, card and test number.
+
 Try the same controls with your own MoonShell skin and without it. Check both row sizes, drag the right edge to each end, open Clock, then tap to return. Test the song list with Y and return with B.
 
 
@@ -76,3 +78,11 @@ Launch the player by full path, then hold R and press SELECT. Open the storage p
 ## Slow cards
 
 Record the card and launcher, then run the same track with SlowDiskAccess disabled and enabled. Photograph Playback checks after each run. Note any audible skip or delayed button response separately. Repeat after closing and reopening the lid. Use expendable copies for the editor and verify the original survives. Test the default album view and a skin with larger panels.
+
+
+### Additional checks
+
+- On file 06, press A, edit text, then START. Check that the new UTF-8 copy opens and that the UTF-16 original remains intact.
+- Open file 20 and try seeking forward and backward. Listen for a steady tone.
+- On file 21, use Right to advance several pages, save a bookmark, leave and reopen it. Continue beyond page 512 and repeat.
+- With a launch prompt displayed, slide the stylus off Launch before releasing it. The app should stay in the player.

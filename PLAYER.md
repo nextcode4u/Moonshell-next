@@ -50,7 +50,7 @@ With a compatible skin, the music buttons run from previous, pause or resume, ne
 
 **Once** stops at the end of the track. **Folder** continues to the last song. **Repeat 1** repeats the current track. **Loop all** wraps around the folder. **Shuffle** chooses another song when possible. Save your choice in Options.
 
-Try PCM WAV (8, 16, 24 or 32 bits, including extensible PCM), MP2, MP3, Ogg Vorbis, FLAC, 8-, 16- or 24-bit mono or stereo TTA1, AAC-LC in M4A or MP4, and DPG with MP2, embedded Ogg Vorbis or a complete PCM WAV stream. DPG files with a THM0 thumbnail show it after a short pause. MP4 plays audio only. MoonShell plays the first classic WMAv1 or WMAv2 track in fixed-packet `.wma` and `.asf` files. Other streams, including video, are skipped. Grouped payloads with complete blocks are supported. Seeking is approximate. WMA Pro, Lossless, Voice, protected files and HE-AAC are unsupported. MPEG seeking and duration are approximate. Mono and stereo sample rates from 8 to 48 kHz are supported. Rates above 32,768 Hz are halved for output.
+Try PCM WAV (8, 16, 24 or 32 bits, including extensible PCM), 32-bit float WAV, MP2, MP3, Ogg Vorbis, FLAC, 8-, 16- or 24-bit mono or stereo TTA1, AAC-LC in M4A or MP4, and DPG with MP2, embedded Ogg Vorbis or a complete PCM or float WAV stream. DPG files with a THM0 thumbnail show it after a short pause. MP4 plays audio only. MoonShell plays the first classic WMAv1 or WMAv2 track in fixed or variable packet `.wma` and `.asf` files with declared packet sizes. Other streams, including video, are skipped. Grouped payloads with complete blocks are supported. Seeking is approximate. WMA Pro, Lossless, Voice, protected files and HE-AAC are unsupported. MPEG seeking and duration are approximate. Mono and stereo sample rates from 8 to 48 kHz are supported. Rates above 32,768 Hz are halved for output.
 
 MP3 and M4A can display the title, artist and an embedded JPEG or PNG. MP3 uses ID3v2.3 or v2.4 tags. Folder pictures can use `jacket.bmp`, `cover.jpg` or `cover.png`.
 
@@ -71,7 +71,7 @@ Ext3GPisProcessedAsM4A=1
 
 The player also reads key repeat, game music track limits and MIDI voice and volume settings. MIDI voices are capped at six on DS and twelve on DSi.
 
-For a simpler interface, add `ChildrenMode=1` under `[System]`. This hides Options, recent files, hidden and system file toggles, skin files, row switching copy editing, external handlers and NDS launching. Bookmarks, playback and launcher shortcuts remain available. It provides no access control.
+For a simpler interface, add `ChildrenMode=1` under `[System]`. This hides Options, recent files, hidden and system file toggles, skin files, row switching, copy editing, external handlers and NDS launching. Bookmarks, playback and launcher shortcuts remain available. It provides no access control.
 
 Other optional switches belong in their own sections of the same INI file. Leave a key out to retain the default.
 
@@ -89,13 +89,13 @@ The optional startup sequence is visible in the INI file. Anyone with access to 
 
 ### Checking a playback problem
 
-After stopping the file, press SELECT and then START. Photograph **Playback checks** before starting another file. See [hardware checks](HARDWARE.md) for the optional test kit. ARM9 SP* shows the deepest stack sample observed at instrumented points. VRAM A+C shows the fixed bank allocation. The Files line reports the last scan size and elapsed milliseconds. RAM counts 4 KiB filename blocks.
+After stopping the file, press SELECT and then START. Press **X** in **Playback checks** to save the counters to `/moonshell-next/report001.txt` before playing another file. Reports use the next free number up to 999 and exclude filenames. No report is written during playback. See [hardware checks](HARDWARE.md) for the optional test kit. ARM9 SP* shows the deepest stack sample observed at instrumented points. VRAM A+C shows the fixed bank allocation. The Files line reports the last scan size and elapsed milliseconds. RAM counts 4 KiB filename blocks.
 
 ## Pictures and skins
 
 Open a JPEG, PNG, BMP or still GIF. Press A for original size and again to fit. Y selects 50% and X selects 200%. L/R steps through pictures in this folder. Oversized uncompressed 24- and 32-bit BMPs can open as reduced previews.
 
-For PackedImages01 IPK books, L/R changes pages. Fit uses the embedded preview or builds one from supported tiles if the previews are missing or unreadable. Building one can take longer on large pages. A, X and Y load the visible part of the full picture for supported 64-pixel tiles. Pan with the D-pad or drag the image. **Preview only** means the original detail is unavailable. When prompted to launch an external IPK viewer, press **X** to open this book in MoonShell-next once. A launches the configured app. Set `UseInternalIPK=1` to use the built-in viewer every time.
+Pause on a built-in IPK entry for a cover or first-page thumbnail. Books without thumbnails wait until you open them. For PackedImages01 IPK books, L/R changes pages. Fit uses the embedded preview or builds one from supported tiles if the previews are missing or unreadable. Building one can take longer on large pages. A, X and Y load the visible part of the full picture for supported 64-pixel tiles. Pan with the D-pad or drag the image. **Preview only** means the original detail is unavailable. When prompted to launch an external IPK viewer, press **X** to open this book in MoonShell-next once. A launches the configured app. Set `UseInternalIPK=1` to use the built-in viewer every time.
 
 The normal cache holds up to 24 tiles. With `UseSlot2RAM` enabled, a compatible expansion increases it to 64. Look for **Slot-2** beside the page number. Keep the pack inserted until power-off. DSi mode, Slot-2 storage drivers and unidentified storage buses skip this feature.
 
@@ -107,15 +107,15 @@ For an optional startup animation, put your own zlib or palette LZSS16 MoonShell
 
 ## Text and bookmarks
 
-Open a TXT, MD or LOG file. Swipe or tap either half of the bottom screen to turn pages. Left/Right also works. Press X to choose the encoding. A applies a change and returns to page one. B cancels.
+Open a TXT, MD or LOG file. Swipe or tap either half of the bottom screen to turn pages. Left/Right also works. Press X to choose the encoding. The filled radio button marks the current encoding. Left/Right changes columns. Tap an entry to apply it. A applies a change and returns to page one. B cancels.
 
 UTF-8, UTF-16 LE, UTF-16 BE and Latin-1 work without tables. For older files, use your own MoonShell `unicode` folder under `/moonshell-next/`, `/moonshl2/` or `/fishell2/`. Supported tables are cp1252, cp437, cp850, cp932, cp933, cp936, cp949 and cp950. Install the appropriate font pair as well.
 
 For multilingual filenames and text, supply matching MoonShell `font12.glf` and `font12.glw` files in `/moonshell-next/`. The reader also checks existing Japanese font folders in MoonShell and FishShell. Unsupported characters appear as question marks.
 
-Press L to save to one of four slots. R opens the load screen. Use Up/Down and A, or tap a row to select and again to confirm. B cancels. Y saves directly to slot one and SELECT reloads it. Existing Next bookmarks occupy slot one. Use the same font layout. The limit is 512 pages per document.
+Press L to save to one of four slots. R opens the load screen. Use Up/Down and A, or tap a row to select and again to confirm. B cancels. Y saves directly to slot one and SELECT reloads it. Existing Next bookmarks occupy slot one. Use the same font layout. The reader indexes up to 16,384 pages as you read, subject to free memory. Earlier bookmarks still load.
 
-Press A to edit a copy of an ASCII or UTF-8 file up to 128 KiB. The cursor and backspace move by code point. The on-screen keyboard inserts ASCII. UTF-8 byte-order marks are preserved. Use the keyboard and move with the D-pad. L/R jumps to the beginning or end. START writes a numbered copy in the same folder with LF line endings. B cancels.
+Press A to edit an ASCII, UTF-8 or BOM-marked UTF-16 document. UTF-16 opens as a UTF-8 copy. The converted copy must fit in 128 KiB. The cursor and backspace move by code point. The on-screen keyboard inserts ASCII. UTF-8 byte-order marks are preserved. Use the keyboard and move with the D-pad. L/R jumps to the beginning or end. START writes a numbered copy in the same folder with LF line endings. B cancels.
 
 ## Voice recorder
 

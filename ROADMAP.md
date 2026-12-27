@@ -5,7 +5,7 @@
 - BlocksDS player, storage probe and voice recorder build separately.
 - Tested browsing, playback, seeking and returning to the selected file in melonDS.
 - Classic skins can supply backgrounds, list colors, two row sizes, scrollbars, the clock and music and movie controls.
-- The reader supports several encodings, manual bookmarks and editing ASCII and UTF-8 copies.
+- The reader supports several encodings, manual bookmarks and editing ASCII, UTF-8 and BOM-marked UTF-16 copies.
 - AAC-LC playback, covers and seeking worked on the diagnostic M4A. MP4 playback is audio only.
 - MOD, XM, S3M, IT, MIDI, NSF and SPC have passed silent tests. Audible playback still needs validation.
 
@@ -22,15 +22,15 @@ once the full behavior inventory is available. Keep hardware results separate.
 | Area | Checked locally | Still open |
 |---|---|---|
 | Browser | Flick scrolling, natural ordering, screenshots, 1,000 files on fragmented images | Slow physical card latency and larger real libraries |
-| Theme | Clocks, pressed scrollbar, reader, bookmark, setup, accessory and media panels, checkboxes and launch confirmation, zlib and palette LZSS16 splash | Real palette files, remaining dialogs and whole-screen comparison beyond folder rows |
-| Playback | Common audio, TTA1 8/16/24-bit input, WMAv1/2 including grouped and interleaved payloads, play order | Variable-size ASF packets and physical listening tests |
-| Movies | MP2, Vorbis and PCM WAV in DPG, THM0 previews | Remaining encodings and real-time sync on hardware |
+| Theme | Clocks, pressed scrollbar, reader, bookmark, setup, accessory and media panels, checkboxes and launch confirmation, zlib and palette LZSS16 splash | Real palette files, remaining dialogs and whole-screen reference comparison |
+| Playback | Common audio, TTA1 8/16/24-bit input, WMAv1/2 including variable packets, grouped and interleaved payloads, play order | More independent ASF encoders and physical listening tests |
+| Movies | MP2, Vorbis and PCM/float WAV in DPG, DPG0–4 THM0 previews | Remaining encodings and real-time sync on hardware |
 | Images | EXIF, 50/100/200% zoom, large BMP, baseline and progressive JPEG previews, separate DC scans, Adobe CMYK, IPK zoom and preview recovery | More independent IPK samples and exact decoder comparison |
-| Reader | Encoding picker, CP932, touch paging and four bookmarks | More real documents, missing glyphs and editor coverage |
-| Languages | 133 labels across all 15 choices | Untranslated strings, Arabic layout and native review |
+| Reader | Encoding picker, CP932, 16,384-page limit, touch paging and four bookmarks | More real documents, missing glyphs and editor coverage |
+| Languages | 138 labels across all 15 choices and mirrored Arabic settings | Untranslated strings, Arabic layout and native review |
 | Preferences | Key repeat, game audio, MIDI, simplified ChildrenMode, optional startup buttons and slow-card buffering | Original password format, cache behavior, logging and other expansion accessories |
-| Utilities | Recorder preview, WAV alarm, accessories, volume report and read-only file scan | Real mic and speaker checks, physical disk checks and original Image Viewer 1.2 startup |
-| Launcher | Direct NDS, argv, EXT0, cooperative return, 3 MiB ARM9 and 8 MiB NitroFS samples in melonDS | Physical cards, large ARM7 sections and nonstandard exits |
+| Utilities | Recorder preview, WAV alarm, counter reports and read-only file scan | Real mic and speaker checks, physical disk checks and original Image Viewer 1.2 startup |
+| Launcher | Direct NDS, argv, EXT0, cooperative return, 3 MiB ARM9, 192 KiB ARM7 and 8 MiB NitroFS samples in melonDS | Physical cards, more memory layouts and nonstandard exits |
 | Devices | DS and DSi emulation, optional Slot-2 RAM cache | Physical RAM packs, DLDI and DSi SD, lid, memory and sustained playback |
 
 ## Next checks
@@ -93,3 +93,21 @@ Run the [inventory comparison](TESTING.md) after changes. Settings and filenames
 - [ ] Complete the [local and hardware matrix](TESTING.md). Log remaining differences, including optional accessories and desktop tools. Track each as verified, missing, deferred or untested.
 - [x] Build a local kit with source, checksums, install and rollback instructions. Leave existing Gloam handlers alone.
 - [ ] Complete the remaining resource review before public distribution.
+
+## Remaining reference checks
+
+Use these IDs in test reports. One successful sample does not establish complete coverage.
+
+| ID | Evidence needed |
+|---|---|
+| 01 | Compare complete screens, pressed states, text placement and palette animations with reference captures. |
+| 02 | Compare independent variable ASF files, DPG encoders, MIDI banks and game music by ear. |
+| 03 | Verify CustomJPEG YUV411 tile layout with an independent encoder or original decoder. Keep preview fallback until verified. |
+| 04 | Check long documents, mixed-script filenames and editor copies with native readers of all 15 languages. |
+| 05 | Verify the original startup password file format and ChildrenMode restrictions against 2.10. |
+| 06 | Compare original Image Viewer 1.2 startup on a flashcart and direct emulation with matching storage. |
+| 07 | Measure storage stalls, channel balance, microphone, sleep and video drift on both consoles. |
+| 08 | Validate removable Slot-2 hardware, ROMEO2 routing and launcher-specific exit behavior. |
+| 09 | Review original assets, fonts and companion licenses before publishing. |
+
+The inherited source implements the legacy VRAM write-cache entry points as no-ops in `source/arm9/source/vramcache.s`. Next leaves the SDK memory configuration intact. Its FLAC decoder already seeks by PCM frame. The original logging interface and ARM7 logs differ from the opt-in player reports.

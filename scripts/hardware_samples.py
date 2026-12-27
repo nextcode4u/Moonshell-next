@@ -128,6 +128,15 @@ def samples(root, long_test=False):
     subprocess.run([sys.executable, fixture, root / '17 Split scans.jpg', 'split'], check=True)
     subprocess.run([sys.executable, fixture, root / '18 CMYK.jpg', 'cmyk'], check=True)
     (root / '19 No previews.ipk').write_bytes(picture_book(previews=False))
+    with TemporaryDirectory() as folder:
+        original = Path(folder) / 'fixed.wma'
+        ffmpeg('-f', 'lavfi', '-i', 'sine=f=600:d=30:r=22050',
+               '-c:a', 'wmav2', '-b:a', '32k', original)
+        subprocess.run([sys.executable, fixture.with_name('wma_variable.py'), original], check=True)
+        (root / '20 Variable packets.asf').write_bytes(original.with_suffix('.variable.asf').read_bytes())
+    with (root / '21 Long document.txt').open('w', encoding='ascii') as long_text:
+        for i in range(14000):
+            long_text.write(f'Line {i + 1:05} / bookmark test\n')
     lines = [f"Line {n:03} / bookmark test" for n in range(1, 90)]
     (root / "05 Bookmark.txt").write_text("\n".join(lines), encoding="ascii")
     (root / "06 Unicode.txt").write_text("東京 / café\n" + "\n".join(lines),
