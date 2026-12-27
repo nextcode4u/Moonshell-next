@@ -54,13 +54,14 @@ static void text_frame(char out[128], const unsigned char *buf, unsigned n)
 }
 
 static void picture_frame(TrackInfo *info, const unsigned char *prefix, unsigned n, unsigned len,
-                          long pos)
+                          long pos, bool v22)
 {
     if (!n || prefix[0] > 3)
         return;
-    unsigned p = 1;
-    while (p < n && prefix[p])
-        p++;
+    unsigned p = v22 ? 3 : 1;
+    if (!v22)
+        while (p < n && prefix[p])
+            p++;
     if (p + 2 >= n)
         return;
     unsigned type = prefix[p + 1];
@@ -84,31 +85,45 @@ void id3_scan(FILE *f, TrackInfo *info, bool read_cover)
     if (fseek(f, 0, SEEK_END))
         return;
     long size = ftell(f);
-    if (size < 20 || fseek(f, 0, SEEK_SET) || fread(head, 1, 10, f) != 10 ||
-        memcmp(head, "ID3", 3) || (head[3] != 3 && head[3] != 4) || head[5])
+    if (size < 16 || fseek(f, 0, SEEK_SET) || fread(head, 1, 10, f) != 10 ||
+        memcmp(head, "ID3", 3) || head[3] < 2 || head[3] > 4)
         return;
-    bool sync = head[3] == 4;
-    unsigned left = number(head + 6, true);
-    if (left > size - 10 || left > 16 * 1024 * 1024)
+    bool v22 = head[3] == 2, sync = head[3] == 4;
+    unsigned flags = head[5], left = number(head + 6, true);
+    if ((flags & 128) || (v22 && flags) || left > size - 10 || left > 16 * 1024 * 1024)
         return;
-    for (int i = 0; left >= 10 && i < 256; i++) {
-        if (fread(head, 1, 10, f) != 10 || head[0] == 0)
+    if (flags & 64) {
+        if (left < 4 || fread(head, 1, 4, f) != 4)
             return;
-        left -= 10;
-        unsigned len = number(head + 4, sync);
+        unsigned extra = number(head, sync);
+        // v2.3 excludes the size word, v2.4 counts it.
+        if (extra < 6 || extra > left - (sync ? 0 : 4))
+            return;
+        unsigned skip = sync ? extra - 4 : extra;
+        if (fseek(f, skip, SEEK_CUR))
+            return;
+        left -= 4 + skip;
+    }
+    unsigned header = v22 ? 6 : 10;
+    for (int i = 0; left >= header && i < 256; i++) {
+        if (fread(head, 1, header, f) != header || head[0] == 0)
+            return;
+        left -= header;
+        unsigned len =
+            v22 ? ((unsigned)head[3] << 16 | head[4] << 8 | head[5]) : number(head + 4, sync);
         if (len > left || !len)
             return;
-        bool art = read_cover && !memcmp(head, "APIC", 4);
-        bool title = !memcmp(head, "TIT2", 4);
-        bool artist = !memcmp(head, "TPE1", 4);
-        if ((art || title || artist) && !head[9]) {
+        bool art = read_cover && !(v22 ? memcmp(head, "PIC", 3) : memcmp(head, "APIC", 4));
+        bool title = !(v22 ? memcmp(head, "TT2", 3) : memcmp(head, "TIT2", 4));
+        bool artist = !(v22 ? memcmp(head, "TP1", 3) : memcmp(head, "TPE1", 4));
+        if ((art || title || artist) && (v22 || !head[9])) {
             unsigned char prefix[512];
             unsigned n = len > sizeof(prefix) ? sizeof(prefix) : len;
             long pos = ftell(f);
             if (pos < 0 || fread(prefix, 1, n, f) != n)
                 return;
             if (art)
-                picture_frame(info, prefix, n, len, pos);
+                picture_frame(info, prefix, n, len, pos, v22);
             else
                 text_frame(title ? info->title : info->artist, prefix, n);
             if (fseek(f, pos + len, SEEK_SET))

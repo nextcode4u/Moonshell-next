@@ -33,6 +33,8 @@ cc -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/edit_text.c source/
 "$dir/edit"
 cc -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/capture.c source/capture.c -o "$dir/capture"
 "$dir/capture"
+cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/id3.c source/art.c -o "$dir/id3"
+"$dir/id3"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/mp3_index.c source/mp3_index.c -o "$dir/mp3"
 "$dir/mp3"
 sh tests/jpeg.sh "$dir"
