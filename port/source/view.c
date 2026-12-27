@@ -34,19 +34,25 @@ static void close_body(void)
     if (expanded) {
         slot2_free(expanded);
         expanded = NULL;
+        peripheralSlot2Close();
     }
 }
 
 static void expand_body(void)
 {
-    if (!body || !plugins.expansion || !expansion_detect() ||
-        peripheralSlot2RamSize() < ipk_pool_size() + 4096)
+    if (!body || !plugins.expansion || !expansion_detect())
         return;
-    void *pool = slot2_malloc(ipk_pool_size());
-    if (pool && !ipk_set_pool(body, pool, ipk_pool_size()))
-        slot2_free(pool);
-    else
-        expanded = pool;
+    if (peripheralSlot2RamSize() >= ipk_pool_size() + 4096 &&
+        peripheralSlot2Open(SLOT2_PERIPHERAL_EXTRAM)) {
+        void *pool = slot2_malloc(ipk_pool_size());
+        if (pool && ipk_set_pool(body, pool, ipk_pool_size())) {
+            expanded = pool;
+            return;
+        }
+        if (pool)
+            slot2_free(pool);
+    }
+    peripheralSlot2Close();
 }
 unsigned picture_count, picture_index;
 static int last_w, last_h;

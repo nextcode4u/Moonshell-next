@@ -133,3 +133,4 @@ LABEL(UI_CHECK_LATE,29,"Late gaps can mean skips","Puede haber cortes","Coupures
 LABEL(UI_LISTEN,14,"Listen","Escuchar","Ecouter","Anhoeren","Ascolta","Ouvir","Beluisteren","Kuuntele")
 LABEL(UI_RINGTONE,15,"Alarm sound","Sonido","Sonnerie","Weckton","Suoneria","Som do alarme","Wekkergeluid","Heratysaani")
 LABEL(UI_TONE,12,"Beep","Pitido","Bip","Piepton","Bip","Bipe","Pieptoon","Piippaus")
+LABEL(UI_FREE,14,"Free","Libre","Libre","Frei","Libero","Livre","Vrij","Vapaana")

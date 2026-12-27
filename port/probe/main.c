@@ -7,6 +7,7 @@
 #include <nds.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <sys/statvfs.h>
 #include "verify.h"
 #include "../../source/arm9/source/extlink_filestruct.h"
 
@@ -42,6 +43,24 @@ static void check(void)
     printf("\nA %s   START %s", ui(UI_BACK), ui(UI_EXIT));
 }
 
+static void volume(void)
+{
+    struct statvfs v;
+    consoleClear();
+    printf("MoonShell / %s\n\n", ui(UI_STORAGE));
+    if (statvfs("/", &v) || !v.f_blocks || v.f_bfree > v.f_blocks ||
+        (!v.f_frsize && !v.f_bsize)) {
+        printf("%s\n", ui(UI_FAILED));
+    } else {
+        uint64_t unit = v.f_frsize ? v.f_frsize : v.f_bsize;
+        unsigned total = (unsigned)(v.f_blocks * unit >> 20);
+        unsigned available = (unsigned)(v.f_bfree * unit >> 20);
+        printf("%u / %u MiB %s\n", total - available, total, ui(UI_STORAGE));
+        printf("%u MiB %s\n", available, ui(UI_FREE));
+    }
+    printf("\nA %s    START %s", ui(UI_BACK), ui(UI_EXIT));
+}
+
 static void probe(void)
 {
     consoleClear();
@@ -70,7 +89,7 @@ static void probe(void)
     printf("A %s\nX %s\n", ui(UI_RESCAN), ui(UI_SCAN));
     if (!isDSiMode())
         printf("Y Slot-2 RAM\n");
-    printf("START %s\n", ui(UI_EXIT));
+    printf("SELECT %s\nSTART %s\n", ui(UI_STORAGE), ui(UI_EXIT));
 }
 
 int main(void)
@@ -85,12 +104,15 @@ int main(void)
             scanKeys();
             if (keysDown() & KEY_START)
                 return 0;
+            if (keysDown() & KEY_SELECT)
+                volume();
             if ((keysDown() & KEY_Y) && !isDSiMode()) {
                 consoleClear();
-                if (expansion_detect())
+                if (expansion_detect()) {
                     printf("Slot-2: %.23s\n%lu KiB\n", peripheralSlot2GetName(),
                            (unsigned long)peripheralSlot2RamSize() / 1024);
-                else
+                    peripheralSlot2Close();
+                } else
                     printf("Slot-2 RAM: %s\n", ui(UI_NONE));
                 printf("A %s\nSTART %s", ui(UI_BACK), ui(UI_EXIT));
             }
