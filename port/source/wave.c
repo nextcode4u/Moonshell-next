@@ -31,15 +31,21 @@ bool wave_open_range(FILE *file, Wave *out, unsigned base, unsigned bound)
         if (!memcmp(h, "fmt ", 4)) {
             if (len < 16 || fread(h, 1, 16, file) != 16)
                 return false;
-            if (le16(h) == 0xfffe) {
+            unsigned codec = le16(h);
+            if (codec == 0xfffe) {
                 uint8_t ext[24];
                 static const uint8_t pcm[] = {1,   0, 0, 0,   0, 0,  16,  0,
                                               128, 0, 0, 170, 0, 56, 155, 113};
                 if (len < 40 || fread(ext, 1, 24, file) != 24 || le16(ext) < 22 ||
                     le16(ext) > len - 18 || le16(ext + 2) > le16(h + 14) ||
-                    memcmp(ext + 8, pcm, 16))
+                    memcmp(ext + 10, pcm + 2, 14))
                     return false;
-            } else if (le16(h) != 1)
+                codec = le16(ext + 8);
+                if (codec == 3 && le16(ext + 2) != 32)
+                    return false;
+            }
+            w.floating = codec == 3;
+            if (w.floating ? le16(h + 14) != 32 : codec != 1)
                 return false;
             w.channels = le16(h + 2);
             w.rate = le32(h + 4);
@@ -66,6 +72,22 @@ bool wave_open_range(FILE *file, Wave *out, unsigned base, unsigned bound)
     return false;
 }
 
+// Convert normalized IEEE float samples without software floating point on ARM9.
+// Silence invalid samples and saturate over-range values.
+static int16_t sample(const uint8_t *p, unsigned step, bool floating)
+{
+    if (!floating)
+        return step == 1 ? (p[0] - 128) * 256 : (int16_t)le16(p + step - 2);
+    uint32_t word = le32(p);
+    unsigned exponent = word >> 23 & 255;
+    if (exponent == 255 || exponent < 112)
+        return 0;
+    if (exponent >= 127)
+        return word >> 31 ? -32768 : 32767;
+    int value = ((word & 0x7fffff) | 0x800000) >> (135 - exponent);
+    return word >> 31 ? -value : value;
+}
+
 unsigned wave_read(FILE *file, const Wave *w, uint32_t frame, int16_t *dst, unsigned count)
 {
     static uint8_t raw[2048];
@@ -84,11 +106,9 @@ unsigned wave_read(FILE *file, const Wave *w, uint32_t frame, int16_t *dst, unsi
             const uint8_t *p = raw + i * w->stride;
             // Extensible PCM stores the significant bits left aligned.
             unsigned step = w->bits / 8;
-            int16_t left = step == 1 ? (p[0] - 128) * 256 : (int16_t)le16(p + step - 2);
+            int16_t left = sample(p, step, w->floating);
             *dst++ = left;
-            *dst++ = w->channels == 1 ? left
-                     : step == 1      ? (p[1] - 128) * 256
-                                      : (int16_t)le16(p + 2 * step - 2);
+            *dst++ = w->channels == 1 ? left : sample(p + step, step, w->floating);
         }
         done += got;
         if (got < n)

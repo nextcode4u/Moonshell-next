@@ -6,6 +6,7 @@
 typedef struct {
     uint32_t start, bytes, rate;
     unsigned channels, bits, stride;
+    bool floating;
 } Wave;
 
 bool wave_open(FILE *file, Wave *out);

@@ -54,6 +54,21 @@ static void wave_tests(void)
     assert(wave_open(f, &w) && wave_read(f, &w, 0, pcm, 1) == 1);
     assert(pcm[0] == -32768 && pcm[1] == 16639);
     fclose(f);
+    // A bounded DPG audio segment, with one float sample in each test.
+    wav[30] = 3;
+    wav[32] = 1;
+    wav[44] = 32;
+    uint32_t samples[] = {0x3f000000, 0xbf000000, 0x40000000, 0xbf800000, 0x7fc00000, 0x7f800000};
+    int expected[] = {16384,-16384,32767,-32768,0,0};
+    for (unsigned i = 0; i < sizeof samples / sizeof *samples; i++) {
+        memcpy(wav+54, samples+i, 4);
+        f=tmpfile();
+        assert(f && fwrite("DPG0",1,4,f)==4 && fwrite(wav,1,sizeof wav,f)==sizeof wav);
+        assert(!wave_open_range(f,&w,4,sizeof wav-1));
+        assert(wave_open_range(f,&w,4,sizeof wav) && w.floating);
+        assert(wave_read(f,&w,0,pcm,1)==1 && pcm[0]==expected[i] && pcm[0]==pcm[1]);
+        fclose(f);
+    }
 }
 
 static void artwork_tests(void)
