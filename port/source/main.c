@@ -255,36 +255,42 @@ static void open_playlist(const char *name)
         notice = tr(UI_BAD_PATH);
         return;
     }
-    FILE *f = fopen(name,"rb");
+    FILE *f = fopen(name, "rb");
     if (!f) {
         notice = tr(UI_READ_ERROR);
         return;
     }
     uint64_t start = systemCounterGetTicks();
-    strcpy(playlist_name,name);
+    strcpy(playlist_name, name);
     names_clear(&names_pool);
     count = cursor = 0;
     hidden_count = hidden_reasons = total_entries = 0;
     scan_failed = false;
-    folder_tail(folder_caption,playlist_name);
+    folder_tail(folder_caption, playlist_name);
     motion = (Flick){0};
     int result;
-    while ((result=playlist_next(f,cwd,path)) > 0) {
+    unsigned checked = 0;
+    while ((result = playlist_next(f, cwd, path)) > 0) {
+        // Give slow cards a cancellable load without polling on every file.
+        if (!(++checked % 16) && !(REG_KEYINPUT & KEY_B)) {
+            result = -2;
+            break;
+        }
         struct stat st;
-        if (kind(path) != MUSIC || stat(path,&st) || !S_ISREG(st.st_mode) || st.st_size <= 0)
+        if (kind(path) != MUSIC || stat(path, &st) || !S_ISREG(st.st_mode) || st.st_size <= 0)
             continue;
-        if (!append_item(path,MUSIC,st.st_size))
+        if (!append_item(path, MUSIC, st.st_size))
             break;
     }
     fclose(f);
     if (!count || result < 0) {
         char original[MEDIA_PATH];
-        strcpy(original,playlist_name);
+        strcpy(original, playlist_name);
         scan(original);
-        notice = tr(result < 0 ? UI_READ_ERROR : UI_NONE);
+        notice = tr(result == -2 ? UI_CANCEL : result < 0 ? UI_READ_ERROR : UI_NONE);
     } else {
         total_entries = count;
-        folder_profile(start,count,names_pool.blocks);
+        folder_profile(start, count, names_pool.blocks);
     }
 }
 
@@ -1812,7 +1818,7 @@ static void browser(unsigned keys)
     if (keys & KEY_B) {
         char path[MEDIA_PATH];
         if (*playlist_name) {
-            strcpy(path,playlist_name);
+            strcpy(path, playlist_name);
             scan(path);
             return;
         }

@@ -4,6 +4,11 @@
 
 int main(void)
 {
+    char dest[32];
+    assert(art_path("song.mp3", "jacket.bmp", dest, sizeof dest) && !strcmp(dest,"jacket.bmp"));
+    assert(art_path("/a/sub/song.mp3", "cover.jpg", dest, sizeof dest));
+    assert(!strcmp(dest, "/a/sub/cover.jpg"));
+    assert(!art_path("/a/sub/song.mp3", "cover.jpg", dest, strlen(dest)));
     unsigned char tag[] = "ID3\002\0\0\0\0\0\041"
                           "TT2\0\0\003\0HiTP1\0\0\003\0Me"
                           "PIC\0\0\011\0JPG\003\0abc";

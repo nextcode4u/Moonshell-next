@@ -1,5 +1,6 @@
 #include <nds.h>
 #include "view.h"
+#include "launch.h"
 #include "expansion.h"
 #include "gallery.h"
 #include "photo.h"
@@ -333,7 +334,10 @@ bool art_show(const char *path, uint16_t *dst, TrackInfo *info, bool show_cover)
         return false;
     const char *names[] = {"jacket.bmp", "cover.jpg", "cover.png"};
     for (unsigned i = 0; i < 3; i++) {
-        FILE *f = fopen(names[i], "rb");
+        char cover_path[MEDIA_PATH];
+        if (!art_path(path, names[i], cover_path, sizeof cover_path))
+            continue;
+        FILE *f = fopen(cover_path, "rb");
         if (!f)
             continue;
         bool ok = false;

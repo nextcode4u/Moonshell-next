@@ -9,3 +9,4 @@ typedef struct {
 } TrackInfo;
 void id3_scan(FILE *f, TrackInfo *info, bool read_cover);
 bool art_show(const char *path, uint16_t *dst, TrackInfo *info, bool show_cover);
+bool art_path(const char *track, const char *leaf, char *out, size_t capacity);

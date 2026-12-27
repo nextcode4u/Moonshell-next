@@ -133,3 +133,16 @@ void id3_scan(FILE *f, TrackInfo *info, bool read_cover)
         left -= len;
     }
 }
+
+// Playlist tracks can live in another directory. Look next to the actual
+// track without changing the working directory of the file browser.
+bool art_path(const char *track, const char *leaf, char *out, size_t capacity)
+{
+    const char *slash = strrchr(track, '/');
+    size_t prefix = slash ? (size_t)(slash + 1 - track) : 0;
+    if (prefix >= capacity || strlen(leaf) >= capacity - prefix)
+        return false;
+    memcpy(out, track, prefix);
+    strcpy(out + prefix, leaf);
+    return true;
+}
