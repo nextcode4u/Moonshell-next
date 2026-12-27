@@ -22,6 +22,7 @@ static int width, height, bg, left, top;
 static unsigned orientation, original_width, original_height;
 bool photo_preview;
 static FILE *archive;
+static IpkBody *body;
 unsigned picture_count, picture_index;
 static int last_w, last_h;
 
@@ -38,8 +39,8 @@ void picture_draw(unsigned zoom, int dx, int dy)
         }
     }
     if (zoom) {
-        w = width * zoom / 100;
-        h = height * zoom / 100;
+        w = (body ? ipk_width(body) : width) * zoom / 100;
+        h = (body ? ipk_height(body) : height) * zoom / 100;
     }
     if (!w)
         w = 1;
@@ -67,6 +68,17 @@ void picture_draw(unsigned zoom, int dx, int dy)
         dmaFillHalfWords(0, screen, 256 * 192 * 2);
     last_w = w;
     last_h = h;
+    if (body && zoom) {
+        if (ipk_draw(body, screen, zoom, left, top))
+            return;
+        // A damaged or unsupported tile should not strand the reader.
+        ipk_close(body);
+        body = NULL;
+        photo_preview = true;
+        last_w = last_h = left = top = 0;
+        picture_draw(zoom, 0, 0);
+        return;
+    }
     int step = orientation >= 5 ? original_width : 1;
     if (orientation == 2 || orientation == 3 || orientation == 6 || orientation == 7)
         step = -step;
@@ -153,14 +165,14 @@ bool picture_open(const char *path)
     if (ext && !strcasecmp(ext, ".ipk")) {
         picture_count = gallery_count(f);
         if (picture_count)
-            pixels = gallery_page(f, 0, &width, &height);
+            pixels = gallery_open_page(f, 0, &width, &height, &body);
     } else if (stbi_info_from_file(f, &width, &height, &channels) && width > 0 && height > 0 &&
                width <= 2048 && height <= 2048 &&
                width * height <= (isDSiMode() ? 1500000 : 262144)) {
         rewind(f);
         pixels = stbi_load_from_file(f, &width, &height, &channels, 3);
     }
-    photo_preview = !pixels || picture_count;
+    photo_preview = !pixels || (picture_count && !body);
     if (!pixels)
         pixels = embedded(f, info, &width, &height);
     if (!pixels && ext && (!strcasecmp(ext, ".jpg") || !strcasecmp(ext, ".jpeg")))
@@ -196,10 +208,14 @@ bool picture_move(int step)
         return false;
     int w, h;
     unsigned next = (int)picture_index + step;
-    unsigned char *rgb = gallery_page(archive, next, &w, &h);
+    IpkBody *next_body;
+    unsigned char *rgb = gallery_open_page(archive, next, &w, &h, &next_body);
     if (!rgb)
         return false;
     stbi_image_free(pixels);
+    ipk_close(body);
+    body = next_body;
+    photo_preview = !body;
     pixels = rgb;
     width = original_width = w;
     height = original_height = h;
@@ -212,6 +228,8 @@ void picture_close(void)
 {
     if (archive)
         fclose(archive);
+    ipk_close(body);
+    body = NULL;
     archive = NULL;
     picture_count = 0;
     stbi_image_free(pixels);

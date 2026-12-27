@@ -59,6 +59,13 @@ done:
 
 uint8_t *gallery_page(FILE *f, unsigned page, int *width, int *height)
 {
+    return gallery_open_page(f, page, width, height, NULL);
+}
+
+uint8_t *gallery_open_page(FILE *f, unsigned page, int *width, int *height, IpkBody **body)
+{
+    if (body)
+        *body = NULL;
     unsigned n = gallery_count(f);
     long length = file_size(f);
     if (page >= n || length < 0 || fseek(f, 516 + 4 * page, SEEK_SET))
@@ -100,6 +107,8 @@ uint8_t *gallery_page(FILE *f, unsigned page, int *width, int *height)
             continue;
         uint8_t *pixels = unpack(f, w * hgt, preview[i].raw, preview[i].size);
         if (pixels) {
+            if (body)
+                *body = ipk_open(f, at, limit);
             *width = w;
             *height = hgt;
             return pixels;

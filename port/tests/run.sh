@@ -21,7 +21,7 @@ cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DROOT="recent"'
 (cd "$dir" && ./history)
 cc -std=c11 -Wall -fsanitize=address,undefined -no-pie tests/listing.c source/listing.c -o "$dir/listing"
 "$dir/listing"
-cc -O1 -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/gallery.c source/gallery.c -lm -o "$dir/gallery"
+cc -O1 -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/gallery.c source/gallery.c source/ipk.c -lm -o "$dir/gallery"
 (cd "$dir" && python3 "$base/tests/gallery.py" && ./gallery)
 cc -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/edit_text.c source/edit_text.c -o "$dir/edit"
 "$dir/edit"

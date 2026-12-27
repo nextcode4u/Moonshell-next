@@ -4,8 +4,45 @@
 #define STBI_ONLY_PNG
 #define STB_IMAGE_IMPLEMENTATION
 #include "../stb/stb_image.h"
+static void check_body(void)
+{
+    static uint16_t screen[256 * 192];
+    FILE *f = fopen("tiles.ipk", "rb");
+    assert(f && gallery_count(f) == 5);
+    for (int page = 0; page < 5; page++) {
+        IpkBody *p;
+        int w, h;
+        uint8_t *preview = gallery_open_page(f, page, &w, &h, &p);
+        assert(preview && w == 2 && h == 1 && p);
+        free(preview);
+        if (page == 1) {
+            assert(ipk_width(p) == 64 && ipk_height(p) == 64);
+            assert(ipk_draw(p, screen, 100, 0, 0));
+            uint16_t *row = &screen[64 * 256 + 96];
+            assert(row[0] > row[7] && row[8] == 0xc210);
+        } else if (page == 2) {
+            assert(!ipk_draw(p, screen, 100, 0, 0));
+        } else if (page == 3) {
+            // The missing byte must never be taken from the following page.
+            assert(!ipk_draw(p, screen, 100, 44, 28));
+        } else {
+            assert(ipk_width(p) == 300 && ipk_height(p) == 220);
+            assert(ipk_draw(p, screen, 100, 44, 28));
+            assert(screen[0] == 0x8000 && screen[49151] == 0x8013);
+            assert(ipk_draw(p, screen, 200, 344, 248) && screen[49151] == 0x8013);
+            assert(ipk_draw(p, screen, 50, 0, 0) && screen[41 * 256 + 53] == 0x8000);
+            assert(!ipk_draw(p, screen, 100, 45, 28));
+            assert(!ipk_draw(p, screen, 0, 0, 0));
+        }
+        ipk_close(p);
+    }
+    fclose(f);
+    puts("PASS native IPK tiles, DCT coefficients, panning, zoom, corruption and page bounds");
+}
+
 int main(void)
 {
+    check_body();
     int w, h;
     FILE *f = fopen("sample.ipk", "rb");
     assert(f && gallery_count(f) == 2);
