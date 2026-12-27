@@ -55,16 +55,16 @@ static void present(const mpeg2_info_t *info)
 {
     stack_sample();
     const mpeg2_sequence_t *seq = info->sequence;
-    unsigned w = seq->width, h = seq->height;
+    unsigned w = seq->picture_width, h = seq->picture_height;
     const mpeg2_fbuf_t *frame = info->display_fbuf;
     for (unsigned y = 0; y < h; y++) {
         u16 *dst = screen + (y + (192 - h) / 2) * 256 + (256 - w) / 2;
         for (unsigned x = 0; x < w; x += 2) {
-            unsigned c = (y / 2) * (w / 2) + x / 2;
+            unsigned c = (y / 2) * seq->chroma_width + x / 2;
             int u = frame->buf[1][c] - 128, v = frame->buf[2][c] - 128;
             int r = 409 * v, g = -100 * u - 208 * v, b = 516 * u;
-            for (unsigned i = 0; i < 2; i++) {
-                int l = 298 * (frame->buf[0][y * w + x + i] - 16) + 128;
+            for (unsigned i = 0; i < 2 && x + i < w; i++) {
+                int l = 298 * (frame->buf[0][y * seq->width + x + i] - 16) + 128;
                 *dst++ =
                     BIT(15) | RGB15(clamp((l + r) >> 8), clamp((l + g) >> 8), clamp((l + b) >> 8));
             }
@@ -169,7 +169,8 @@ static bool advance(unsigned target, bool seeking)
         case STATE_SEQUENCE_REPEATED: {
             const mpeg2_sequence_t *s = info->sequence;
             if (!s || !s->width || !s->height || s->width > 256 || s->height > 192 ||
-                s->chroma_width * 2 != s->width || s->chroma_height * 2 != s->height)
+                !s->picture_width || !s->picture_height || s->picture_width > s->width ||
+                s->picture_height > s->height || s->chroma_width * 2 != s->width || s->chroma_height * 2 != s->height)
                 return false;
             break;
         }

@@ -173,10 +173,14 @@ fail:
 
 bool gallery_movie(FILE *f, uint16_t *small)
 {
-    unsigned char header[52];
+    unsigned char header[36], tag[4];
     if (fread(header, 1, sizeof header, f) != sizeof header || memcmp(header, "DPG", 3) ||
-        header[3] < '0' || header[3] > '4' || memcmp(header + 48, "THM0", 4) ||
-        word(header + 20) < 52 + 256 * 192 * 2)
+        header[3] < '0' || header[3] > '4')
+        return false;
+    // DPG1 adds the pixel format. DPG2 and later also carry a GOP range.
+    unsigned at = header[3] == '0' ? 36 : header[3] == '1' ? 40 : 48;
+    if (word(header + 20) < at + 4 + 256 * 192 * 2 || fseek(f, at, SEEK_SET) ||
+        fread(tag, 1, 4, f) != 4 || memcmp(tag, "THM0", 4))
         return false;
     uint16_t lines[4][256];
     for (int y = 0; y < 48; y++) {
