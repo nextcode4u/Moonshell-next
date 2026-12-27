@@ -58,8 +58,16 @@ void dpg_observe(DpgIndex *idx, const unsigned char *data, unsigned bytes, uint3
 
 bool dpg_find(FILE *f, DpgIndex *idx, uint32_t target, DpgPoint *out)
 {
-    if (idx->entries && indexed(f, idx, target, out))
-        return true;
+    if (idx->entries) {
+        if (indexed(f, idx, target, out))
+            return true;
+        if (ferror(f))
+            return false;
+        // A table pointing at an unusable start code would otherwise force
+        // another SD search on every seek and suppress playback observations.
+        idx->entries = 0;
+        idx->rolling_code = ~0u;
+    }
     DpgPoint best = {0};
     for (unsigned i = 0; i < 64; i++)
         if (idx->recent[i].frame > best.frame && idx->recent[i].frame <= target)

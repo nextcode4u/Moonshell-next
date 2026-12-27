@@ -28,6 +28,9 @@ int main(void)
     assert(dpg_find(f, &idx, 2, &p) && p.offset == 1022);
     idx.table = 2001;
     assert(dpg_find(f, &idx, 2, &p) && p.offset == 1022);
+    assert(!idx.entries);
+    dpg_observe(&idx, data + 40, 8, 1300, 4);
+    assert(idx.recent[(idx.slot-1)%64].offset == 1300);
     fclose(f);
     puts("PASS DPG seek table, scan fallback, split start code, reverse seek and EOF");
 }
