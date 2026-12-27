@@ -25,7 +25,7 @@ once the full behavior inventory is available. Keep hardware results separate.
 | Theme | Clocks, pressed scrollbar, reader, bookmark, setup, accessory and media panels, zlib and palette LZSS16 splash | Real palette files, remaining dialogs, color matching and pixel comparison |
 | Playback | Common audio, TTA1 8/16/24-bit input, WMAv1/2 including grouped payloads and play order | Other ASF layouts and physical listening tests |
 | Movies | MP2, Vorbis and PCM WAV in DPG, THM0 previews | Remaining encodings and real-time sync on hardware |
-| Images | EXIF, 50/100/200% zoom, large BMP and IPK previews | Large JPEGs without previews and full-resolution IPK bodies |
+| Images | EXIF, 50/100/200% zoom, large BMP, baseline JPEG and IPK previews | Oversized progressive JPEGs without thumbnails and full-resolution IPK bodies |
 | Reader | Encoding picker, CP932, touch paging and four bookmarks | More real documents, missing glyphs and editor coverage |
 | Languages | 129 labels across all 15 choices | Untranslated strings, Arabic layout and native review |
 | Preferences | Key repeat, game audio, MIDI, simplified ChildrenMode, optional startup buttons and slow-card buffering | Original password format, cache behavior, logging and expansion accessories |

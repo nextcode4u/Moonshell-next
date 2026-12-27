@@ -62,7 +62,7 @@ LABEL(UI_CHOOSE,29,"A Play   B Back  * Playing","A Tocar  B Volver  * Actual","A
 LABEL(UI_TIMEOUT,19,"Bottom light","Luz inferior","Ecran tactile","Licht unten","Luce inferiore","Luz inferior","Onderste scherm","Alavalo")
 
 LABEL(UI_CLOCK,5,"Clock","Reloj","Heure","Uhr","Ora","Hora","Klok","Kello")
-LABEL(UI_PREVIEW,29,"Embedded preview only","Solo vista previa","Apercu integre seulement","Nur eingebettete Vorschau","Solo anteprima","Apenas miniatura","Alleen ingesloten voorbeeld","Vain esikatselu")
+LABEL(UI_PREVIEW,29,"Preview only","Solo vista previa","Apercu seulement","Nur Vorschau","Solo anteprima","Apenas miniatura","Alleen voorbeeld","Vain esikatselu")
 LABEL(UI_TODAY,9,"Today","Hoy","Auj.","Heute","Oggi","Hoje","Vandaag","Tanaan")
 LABEL(UI_WEEK,26,"Su  Mo  Tu  We  Th  Fr  Sa","Do  Lu  Ma  Mi  Ju  Vi  Sa","Di  Lu  Ma  Me  Je  Ve  Sa","So  Mo  Di  Mi  Do  Fr  Sa","Do  Lu  Ma  Me  Gi  Ve  Sa","Do  Se  Te  Qu  Qu  Se  Sa","Zo  Ma  Di  Wo  Do  Vr  Za","Su  Ma  Ti  Ke  To  Pe  La")
 LABEL(UI_ORDER,16,"Play mode","Reproduccion","Lecture","Wiedergabe","Riproduzione","Reproducao","Afspeelmodus","Toistotila")

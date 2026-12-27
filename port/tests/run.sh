@@ -25,6 +25,7 @@ cc -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/edit_text.c source/
 "$dir/edit"
 cc -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/capture.c source/capture.c -o "$dir/capture"
 "$dir/capture"
+sh tests/jpeg.sh "$dir"
 sh tests/tta.sh "$dir"
 cc -std=c11 -DHOST_CHECK -fsanitize=undefined tests/handoff.c source/handoff.c -o "$dir/handoff"
 "$dir/handoff"

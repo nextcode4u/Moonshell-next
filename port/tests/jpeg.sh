@@ -1,0 +1,9 @@
+set -eu
+dir=$1
+cc -O1 -std=c11 -fwrapv -fsanitize=address,undefined -no-pie tests/jpeg.c -lm -o "$dir/jpeg"
+for fixture in '3072x1536 yuvj420p 384 192' '1026x514 yuvj422p 257 129' '641x333 yuvj444p 321 167' '4112x128 yuvj420p 257 8'; do
+    set -- $fixture
+    ffmpeg -v error -y -f lavfi -i "color=red:size=$1,format=rgb24,drawbox=x=trunc(iw/2):y=0:w=iw:h=ih:color=blue:t=fill" \
+        -frames:v 1 -pix_fmt "$2" -threads 1 "$dir/photo.jpg"
+    "$dir/jpeg" "$dir/photo.jpg" "$3" "$4"
+done

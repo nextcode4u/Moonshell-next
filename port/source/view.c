@@ -13,8 +13,9 @@
 #define STBI_ONLY_GIF
 #define STBI_NO_HDR
 #define STBI_NO_LINEAR
-#define STBI_MAX_DIMENSIONS 2048
+#define STBI_MAX_DIMENSIONS 8192
 #include "../stb/stb_image.h"
+#include "jpeg_preview.h"
 
 static unsigned char *pixels;
 static int width, height, bg, left, top;
@@ -162,6 +163,8 @@ bool picture_open(const char *path)
     photo_preview = !pixels || picture_count;
     if (!pixels)
         pixels = embedded(f, info, &width, &height);
+    if (!pixels && ext && (!strcasecmp(ext, ".jpg") || !strcasecmp(ext, ".jpeg")))
+        pixels = jpeg_preview(f, &width, &height);
     if (!pixels && ext && !strcasecmp(ext, ".bmp"))
         pixels = bmp_preview(f, &width, &height);
     if (pixels && picture_count)
