@@ -60,7 +60,7 @@ bool bookmark_store(const char *name, unsigned slot)
 {
     char path[128], tmp[136], old[136];
     uint32_t data[7];
-    if (!identity(slot, name, path, data) || page >= 512 ||
+    if (!identity(slot, name, path, data) || page >= page_capacity ||
         (mkdir(ROOT, 0777) && errno != EEXIST) || (mkdir(MARKS, 0777) && errno != EEXIST))
         return false;
     data[5] = encoding;
@@ -116,7 +116,7 @@ bool bookmark_fetch(const char *name, unsigned slot, unsigned *preview)
     long *offsets = NULL;
     bool ok = false;
     if (fread(data, sizeof(data), 1, f) != 1 || memcmp(meta, data, sizeof(meta)) ||
-        data[5] >= ENCODINGS || data[6] >= 512)
+        data[5] >= ENCODINGS || data[6] >= READER_MAX_PAGES)
         goto done;
     unsigned count = data[6] + 1;
     if (size != (long)(sizeof(data) + sizeof(check) + count * sizeof(long)))
@@ -135,7 +135,7 @@ bool bookmark_fetch(const char *name, unsigned slot, unsigned *preview)
         ok = true;
         goto done;
     }
-    if (!reader_select((Encoding)data[5]))
+    if (!reader_reserve(count) || !reader_select((Encoding)data[5]))
         goto done;
     memcpy(pages, offsets, count * sizeof(long));
     page = data[6];

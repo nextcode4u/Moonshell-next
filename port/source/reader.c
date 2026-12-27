@@ -4,7 +4,26 @@
 
 Encoding encoding;
 unsigned page;
-long pages[512];
+long *pages;
+unsigned page_capacity;
+
+bool reader_reserve(unsigned count)
+{
+    if (!count || count > READER_MAX_PAGES)
+        return false;
+    if (count <= page_capacity)
+        return true;
+    unsigned capacity = page_capacity ? page_capacity : 64;
+    while (capacity < count)
+        capacity *= 2;
+    long *next = realloc(pages, capacity * sizeof *pages);
+    if (!next)
+        return false;
+    pages = next;
+    page_capacity = capacity;
+    return true;
+}
+
 bool more;
 static FILE *file;
 static unsigned char *glyphs, *widths;
@@ -280,7 +299,7 @@ bool reader_open(const char *name)
     file = fopen(name, "rb");
     if (!file)
         return false;
-    if (fseek(file, 0, SEEK_END) || (length = ftell(file)) < 0) {
+    if (fseek(file, 0, SEEK_END) || (length = ftell(file)) < 0 || !reader_reserve(1)) {
         reader_close();
         return false;
     }
@@ -308,6 +327,9 @@ void reader_close(void)
     if (file)
         fclose(file);
     file = NULL;
+    free(pages);
+    pages = NULL;
+    page_capacity = 0;
     free(glyphs);
     free(widths);
     glyphs = widths = NULL;
@@ -318,7 +340,7 @@ void reader_close(void)
 
 bool reader_select(Encoding enc)
 {
-    if (!load_map(enc))
+    if (!reader_reserve(1) || !load_map(enc))
         return false;
     encoding = enc;
     page = 0;
@@ -385,7 +407,7 @@ void reader_render(uint16_t *screen, uint16_t ink)
         }
     }
     long pos = ftell(file);
-    if (page < 511 && pos > pages[page] && pos < length) {
+    if (pos > pages[page] && pos < length && reader_reserve(page + 2)) {
         pages[page + 1] = pos;
         more = true;
     }

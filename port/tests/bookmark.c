@@ -34,5 +34,23 @@ int main(void)
     page = 0;
     assert(!bookmark_load(name) && !page);
     reader_close();
+    assert(!pages && !page_capacity && !reader_reserve(READER_MAX_PAGES + 1));
+    f = fopen(name, "wb");
+    assert(f);
+    for (unsigned i = 0; i < 18000; i++)
+        fputc('x', f);
+    fclose(f);
+    assert(reader_open(name));
+    assert(reader_reserve(READER_MAX_PAGES));
+    for (unsigned i = 0; i < READER_MAX_PAGES; i++)
+        pages[i] = i;
+    page = READER_MAX_PAGES - 1;
+    assert(bookmark_store(name, 2));
+    reader_close();
+    assert(reader_open(name) && page_capacity == 64);
+    assert(bookmark_fetch(name, 2, &preview) && preview == READER_MAX_PAGES);
+    assert(page_capacity == 64 && bookmark_fetch(name, 2, NULL));
+    assert(page == READER_MAX_PAGES - 1 && pages[page] == page);
+    reader_close();
     puts("PASS manual bookmark roundtrip, bounds and changed document");
 }

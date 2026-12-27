@@ -20,7 +20,10 @@ typedef enum {
 } Encoding;
 extern Encoding encoding;
 extern unsigned page;
-extern long pages[512];
+enum { READER_MAX_PAGES = 16384 };
+extern long *pages;
+extern unsigned page_capacity;
+bool reader_reserve(unsigned count);
 extern bool more;
 bool reader_open(const char *name);
 void reader_close(void);
