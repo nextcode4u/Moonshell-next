@@ -7,6 +7,7 @@ ifeq ($(ALARM),1)
 NAME := moonshell-alarm
 GAME_SUBTITLE := Morning timer
 SOURCEDIRS := alarm
+SOURCES_C += source/wave.c
 else ifeq ($(PROBE),1)
 NAME := moonshell-probe
 GAME_SUBTITLE := Storage probe

@@ -118,7 +118,9 @@ Open `moonshell-recorder.nds`. Press A to record up to 30 seconds, A to stop, th
 
 ## Morning timer and storage check
 
-Open `moonshell-alarm.nds`. Set the hour with Left/Right and minutes with Up/Down. Press A to arm the next occurrence. A snoozes for five minutes while ringing. B cancels. Leave the console powered on with the lid open.
+Open `moonshell-alarm.nds`. Press X to test the sound and X again to stop. For a custom alarm, put a PCM WAV at `/moonshell-next/alarm.wav` before opening the timer. Use 0.1 to 30 seconds with at most 524,288 sample frames, such as a 16 kHz recorder clip. Stereo is mixed to mono. The alarm repeats from RAM and falls back to a beep if the file is missing, silent or unsupported.
+
+Set the hour with Left/Right and minutes with Up/Down. Press A to arm the next occurrence. A snoozes for five minutes while ringing. B cancels. Leave the console powered on with the lid open.
 
 Open `moonshell-probe.nds` and press X to read every accessible file from the root. Hold B to stop. START exits the overview or report. This test checks readable file lengths and reports the first problem. It does no repairs or free-space testing. Paths longer than 1,023 bytes or more than 31 folders deep count as errors.
 

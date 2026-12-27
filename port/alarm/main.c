@@ -3,16 +3,27 @@
 #include <nds.h>
 #include <stdio.h>
 #include "schedule.h"
+#include "tone.h"
+#include <stdlib.h>
 int main(void)
 {
     consoleDemoInit()->PrintChar = label_character;
-    if (fatInitDefault())
+    AlarmTone tone = {0};
+    if (fatInitDefault()) {
         settings_load();
+        FILE *file = fopen("/moonshell-next/alarm.wav", "rb");
+        if (file) {
+            tone = alarm_load(file);
+            fclose(file);
+            if (tone.samples)
+                DC_FlushRange(tone.samples, tone.bytes);
+        }
+    }
     soundEnable();
     keysSetRepeat(20, 4);
     int minutes = 420, channel = -1;
     time_t due = 0, last = 0;
-    bool armed = false, ringing = false;
+    bool armed = false, ringing = false, preview = false;
     for (;;) {
         swiWaitForVBlank();
         scanKeys();
@@ -25,8 +36,10 @@ int main(void)
         last = now;
         if (armed && now >= due)
             ringing = true;
+        if (!armed && (k & KEY_X))
+            preview = !preview;
         if (k & KEY_B)
-            armed = ringing = false;
+            armed = ringing = preview = false;
         else if (ringing && (k & KEY_A)) {
             due = now + 300;
             ringing = false;
@@ -41,16 +54,24 @@ int main(void)
                 minutes--;
             minutes = (minutes + 1440) % 1440;
             if (k & KEY_A) {
+                preview = false;
                 due = alarm_next(now, minutes);
                 armed = due > now;
             }
         }
-        if (channel >= 0) {
+        bool play = ringing || preview;
+        bool audible = play && (tone.samples || preview || !((now - due) % 2));
+        if (!audible && channel >= 0) {
             soundKill(channel);
             channel = -1;
         }
-        if (ringing && !((now - due) % 2))
-            channel = soundPlayPSG(DutyCycle_50, 880, 28, 64);
+        if (audible && channel < 0) {
+            if (tone.samples)
+                channel = soundPlaySample(tone.samples, SoundFormat_16Bit, tone.bytes, tone.rate,
+                                          96, 64, true, 0);
+            if (channel < 0)
+                channel = soundPlayPSG(DutyCycle_50, 880, 28, 64);
+        }
         struct tm *clock = localtime(&now);
         consoleClear();
         printf("\n  MoonShell / %s\n  --------------------------\n", ui(UI_ALARM));
@@ -67,9 +88,13 @@ int main(void)
                    target ? target->tm_mday : 0, ui(UI_BACK_OUT));
         else
             printf("  < > %s\n  ^ v %s\n  A %s", ui(UI_HOURS), ui(UI_MINUTES), ui(UI_ARM));
+        printf("\n\n  %s: %s", ui(UI_RINGTONE), tone.samples ? "alarm.wav" : ui(UI_TONE));
+        if (!armed)
+            printf("\n  X %s", ui(preview ? UI_STOP : UI_LISTEN));
         printf("\n\n  %s\n  START %s", ui(UI_LID), ui(UI_EXIT));
     }
     if (channel >= 0)
         soundKill(channel);
+    free(tone.samples);
     return 0;
 }
