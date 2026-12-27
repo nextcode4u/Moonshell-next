@@ -32,6 +32,13 @@ int main(int argc, char **argv)
     p = malloc(length);
     assert(p && fread(p, 1, length, f) == (size_t)length);
     fclose(f);
+    if (strstr(argv[1], "album.jpg")) {
+        unsigned char *art = jpeg_reduced(NULL, p, length, &w, &h);
+        assert(art && w == 80 && h == 80);
+        assert(art[0] > 200 && art[3*w*h - 1] > 200);
+        free(art);
+        assert(!jpeg_reduced(NULL, p, length / 2, &w, &h));
+    }
     for (int i = 0; i < 4; i++) {
         FILE *cut = tmpfile();
         long size = i == 0 ? 10 : i == 1 ? length / 2 : length - 2;

@@ -161,12 +161,18 @@ static int preview_tile(PreviewTile *tile, int scale)
     return 1;
 }
 
-static unsigned char *jpeg_preview(FILE *file, int *width, int *height)
+static unsigned char *jpeg_reduced(FILE *file, const unsigned char *src, int size,
+                                   int *width, int *height)
 {
-    if (fseek(file, 0, SEEK_SET))
+    if (file && fseek(file, 0, SEEK_SET))
         return NULL;
     stbi__context stream;
-    stbi__start_file(&stream, file);
+    if (file)
+        stbi__start_file(&stream, file);
+    else if (src && size > 0)
+        stbi__start_mem(&stream, src, size);
+    else
+        return NULL;
     PreviewTile *tile = calloc(1, sizeof *tile);
     if (!tile)
         return NULL;
@@ -177,7 +183,12 @@ static unsigned char *jpeg_preview(FILE *file, int *width, int *height)
         stream.img_y > 8192 || stream.img_x * stream.img_y > 24u * 1024 * 1024)
         goto fail;
     int w = stream.img_x, h = stream.img_y, scale = j->progressive ? 8 : 1;
-    while (w > 512 * scale || h > 512 * scale)
+    // Album art is displayed at 72 px. Decode into a small RGB buffer
+    // instead of allocating full-sized JPEG planes on the console.
+    int limit = file ? 512 : 144;
+    if (!file && (w > 1536 || h > 1536))
+        goto fail;
+    while (w > limit * scale || h > limit * scale)
         scale *= 2;
     int out_w = (w + scale - 1) / scale, out_h = (h + scale - 1) / scale;
     int mw = 8, mh = 8;
@@ -191,7 +202,7 @@ static unsigned char *jpeg_preview(FILE *file, int *width, int *height)
     if (!rgb)
         goto fail;
     if (j->progressive) {
-        if (!preview_progressive(j, rgb, out_w, out_h, scale, mw, mh) || ferror(file))
+        if (!preview_progressive(j, rgb, out_w, out_h, scale, mw, mh) || (file && ferror(file)))
             goto fail;
         goto ready;
     }
@@ -237,7 +248,7 @@ static unsigned char *jpeg_preview(FILE *file, int *width, int *height)
     }
     if (j->marker == STBI__MARKER_none)
         j->marker = stbi__skip_jpeg_junk_at_end(j);
-    if (!stbi__EOI(j->marker) || ferror(file))
+    if (!stbi__EOI(j->marker) || (file && ferror(file)))
         goto fail;
 ready:
     *width = out_w;
@@ -248,4 +259,9 @@ fail:
     free(tile);
     free(rgb);
     return NULL;
+}
+
+static unsigned char *jpeg_preview(FILE *file, int *width, int *height)
+{
+    return jpeg_reduced(file, NULL, 0, width, height);
 }

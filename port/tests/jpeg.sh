@@ -15,3 +15,6 @@ for mode in split cmyk; do
     ffmpeg -v error -xerror -i "$file" -f null -
     "$dir/jpeg" "$file" 384 192
 done
+ffmpeg -v error -y -f lavfi -i "color=red:size=640x640,drawbox=x=320:y=0:w=320:h=640:color=blue:t=fill" \
+    -frames:v 1 -pix_fmt yuvj420p -threads 1 "$dir/album.jpg"
+"$dir/jpeg" "$dir/album.jpg" 320 320

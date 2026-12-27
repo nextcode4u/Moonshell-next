@@ -279,8 +279,15 @@ static bool thumbnail(FILE *f, unsigned bytes, uint16_t *dst, bool mp4)
     int w, h, c;
     unsigned char *rgb = NULL;
     if (fread(src, 1, bytes, f) == bytes && stbi_info_from_memory(src, bytes, &w, &h, &c) &&
-        w > 0 && h > 0 && w <= 768 && h <= 768 && (isDSiMode() || w * h <= 262144))
-        rgb = stbi_load_from_memory(src, bytes, &w, &h, &c, mp4 ? 4 : 3);
+        w > 0 && h > 0) {
+        if (src[0] == 0xff && bytes >= 2 && src[1] == 0xd8 && (w > 384 || h > 384)) {
+            rgb = jpeg_reduced(NULL, src, bytes, &w, &h);
+            if (rgb)
+                mp4 = false; // Reduced JPEGs have three channels, even in M4A.
+        }
+        if (!rgb && w <= 768 && h <= 768 && (isDSiMode() || w * h <= 262144))
+            rgb = stbi_load_from_memory(src, bytes, &w, &h, &c, mp4 ? 4 : 3);
+    }
     free(src);
     if (!rgb)
         return false;
