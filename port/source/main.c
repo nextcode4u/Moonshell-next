@@ -744,13 +744,26 @@ static void confirm_app(const char *application, const char *media)
         printf("\n\n ");
         label(media, 89);
     }
-    printf("\n\n A %s    B %s", tr(UI_RUN), tr(UI_BACK));
+    skin_confirm(sub);
+    consoleSetCursor(&bottom, 4, 20);
+    printf("A %s", tr(UI_RUN));
+    consoleSetCursor(&bottom, 20, 20);
+    printf("B %s", tr(UI_BACK_OUT));
     while (true) {
         swiWaitForVBlank();
         scanKeys();
         unsigned k = keysDown();
         if (k & (KEY_START | KEY_B))
             return;
+        if (k & KEY_TOUCH) {
+            touchPosition touch;
+            touchRead(&touch);
+            int hit = skin_confirm_hit(touch.px, touch.py);
+            if (hit < 0)
+                return;
+            if (hit > 0)
+                k = KEY_A;
+        }
         if (k & KEY_A) {
             notice = handoff(application, media);
             return;
@@ -1502,6 +1515,8 @@ static void options(void)
                            translated(draft.language, UI_ONCE + draft.order));
                     continue;
                 }
+                if (i >= 2)
+                    skin_check(sub, i, *values[i - 1] != inverted[i - 1]);
                 Label value =
                     (i == 0) ? UI_NAME : (*values[i - 1] != inverted[i - 1] ? UI_ON : UI_OFF);
                 printf("%c %-*s %s", i == current ? '>' : ' ',
@@ -1531,11 +1546,11 @@ static void options(void)
         if (k & KEY_TOUCH) {
             touchPosition p;
             touchRead(&p);
-            if (p.py >= 173) {
+            if (p.py >= 176 && !failed) {
                 performance_view();
                 continue;
             }
-            if (p.py >= 164 && p.py < 173)
+            if (p.py >= 168 && p.py < 176)
                 k = KEY_SELECT;
             else if (p.py >= 12 && p.py < 12 + 16 * total) {
                 current = (p.py - 12) / 16;

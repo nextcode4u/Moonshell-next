@@ -44,6 +44,10 @@ enum {
     SONG_PAUSE,
     SONG_NEXT,
     SONG_STOP,
+    CHECK_OFF,
+    CHECK_ON,
+    CONFIRM,
+    CANCEL,
     PREV,
     PAUSE,
     PLAY,
@@ -90,6 +94,10 @@ static const struct {
     {"MP3Cnt_p2_pause.tgf", 64, 40},
     {"MP3Cnt_p3_next.tgf", 64, 40},
     {"MP3Cnt_p2_stop.tgf", 64, 40},
+    {"cmps_ChkOff.tgf", 13, 13},
+    {"cmps_ChkOn.tgf", 13, 13},
+    {"cmps_Ok.tgf", 16, 16},
+    {"cmps_Cancel.tgf", 16, 15},
     {"mp_prev.tgf", 64, 64},
     {"mp_pause.tgf", 64, 64},
     {"mp_play.tgf", 64, 64},
@@ -225,6 +233,43 @@ static void import_layer(Art *art, FILE *file, const char *key, unsigned keylen,
 static bool part(int id, uint16_t *dst, int x, int y)
 {
     return draw_layer(&active.part[id], dst, x, y, spec[id].w, spec[id].h);
+}
+
+static void fill_box(uint16_t *dst, unsigned x, unsigned y, unsigned w, unsigned h, uint16_t color)
+{
+    for (unsigned row = y; row < y + h; row++)
+        for (unsigned col = x; col < x + w; col++)
+            dst[row * 256 + col] = color;
+}
+
+void skin_check(uint16_t *dst, unsigned row, bool on)
+{
+    if (row < 2 || row > 7)
+        return;
+    unsigned y = 14 + row * 16;
+    // Redraw the backing first. Transparent pixels must not retain the last check.
+    fill_box(dst, 228, y, 13, 13, 0x94a5);
+    if (!part(on ? CHECK_ON : CHECK_OFF, dst, 228, y)) {
+        fill_box(dst, 229, y + 1, 11, 11, 0xc210);
+        fill_box(dst, 230, y + 2, 9, 9, on ? 0x83e0 : 0x8000);
+    }
+}
+
+void skin_confirm(uint16_t *dst)
+{
+    for (unsigned i = 0; i < 2; i++) {
+        unsigned x = i * 128 + 4;
+        fill_box(dst, x, 144, 120, 40, 0xc210);
+        fill_box(dst, x + 1, 145, 118, 38, 0x94a5);
+        part(i ? CANCEL : CONFIRM, dst, x + 5, 156);
+    }
+}
+
+int skin_confirm_hit(unsigned x, unsigned y)
+{
+    if (y < 144 || y >= 184 || x < 4 || x >= 252 || (x >= 124 && x < 132))
+        return 0;
+    return x < 124 ? 1 : -1;
 }
 
 bool skin_playing(uint16_t *dst, unsigned row, bool large)
@@ -431,7 +476,16 @@ static unsigned char *panel_data(unsigned id)
     return raw;
 }
 // Keep infrequently used setup backgrounds compressed between visits.
-void skin_options(uint16_t *dst, bool sub) { skin_panel(dst, sub); }
+void skin_options(uint16_t *dst, bool sub)
+{
+    skin_panel(dst, sub);
+    if (sub) {
+        // Older setup wallpapers contain baked-in buttons at different
+        // positions. Keep the center artwork but clear the two control rails.
+        fill_box(dst, 0, 12, 16, 144, 0x94a5);
+        fill_box(dst, 0, 156, 256, 36, 0x94a5);
+    }
+}
 void skin_panel(uint16_t *dst, unsigned panel)
 {
     if (panel >= WALL_COUNT)

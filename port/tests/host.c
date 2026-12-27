@@ -253,6 +253,15 @@ int main(int argc, char **argv)
                    calendar_start(2000 + (m + 1) / 12, 1 + (m + 1) % 12));
         skin_options(top, false);
         skin_options(bottom, true);
+        skin_check(bottom, 2, false);
+        skin_check(bottom, 2, true);
+        skin_check(bottom, 7, false);
+        skin_check(bottom, 8, true);
+        skin_confirm(bottom);
+        assert(skin_confirm_hit(4, 144) == 1 && skin_confirm_hit(123, 183) == 1);
+        assert(skin_confirm_hit(132, 144) == -1 && skin_confirm_hit(251, 183) == -1);
+        assert(!skin_confirm_hit(124, 156) && !skin_confirm_hit(129, 180));
+        assert(!skin_confirm_hit(40, 143) && !skin_confirm_hit(160, 184));
         assert((top[0] & 0x8000) && (bottom[49151] & 0x8000));
         if (i <= 2) {
             assert(skin_text(true, false, false) == 0x801f);

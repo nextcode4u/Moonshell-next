@@ -9,6 +9,9 @@ bool skin_item(uint16_t *dst, unsigned row, unsigned kind, bool large, bool sele
 
 enum { LIST_TOP = 32, PLAIN_ROWS = 19, SINGLE_ROWS = 10, DOUBLE_ROWS = 5 };
 
+void skin_check(uint16_t *dst, unsigned row, bool on);
+void skin_confirm(uint16_t *dst);
+int skin_confirm_hit(unsigned x, unsigned y);
 bool skin_playing(uint16_t *dst, unsigned row, bool large);
 void skin_press(int y);
 void skin_scroll(uint16_t *dst, int count, int rows, int cursor);
