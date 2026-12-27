@@ -30,8 +30,11 @@ int main(void)
           "[PlayList]\nIgnorePlayMode_AlwaysOne_FromUserRequest=1\n",
           f);
     fputs("[GMEPlugin]\nReverbLevel=64\nSimpleLPF=2\nReverbLevel=129\nSimpleLPF=3\n", f);
+    fputs("[FileList]\nSwapTopBottomDisplay=1\nSwapTopBottomDisplay=7\n"
+          "PowerOffTimerWhileNoInput=210\nPowerOffTimerWhileNoInput=99999\n",f);
     rewind(f);
     plugins_read(f);
+    assert(plugins.swap_browser && plugins.idle_seconds==210);
     assert(plugins.gme_reverb == 64 && plugins.gme_filter == 2);
     int16_t light[] = {0,0,400,-400,0,0}, heavy[] = {0,0,400,-400,0,0};
     game_filter(NULL,0,1);

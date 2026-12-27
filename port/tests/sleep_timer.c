@@ -17,5 +17,11 @@ int main(void)
             assert(sleep_remaining(&timer, start, hz) == minutes[i] * 60);
         }
     }
+    uint64_t since = start;
+    assert(!browser_expired(&since, start + 100, hz, 0, false));
+    assert(!browser_expired(&since, start + 100 + hz * 5, hz, 5, true));
+    assert(!browser_expired(&since, start + 99 + hz * 10, hz, 5, false));
+    assert(browser_expired(&since, start + 100 + hz * 10, hz, 5, false));
+    assert(browser_expired(&since, since + 86400ULL * hz, hz, 86400, false));
     puts("PASS playback timer, including off, expiry and 32-bit rollover");
 }

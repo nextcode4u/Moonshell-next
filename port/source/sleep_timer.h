@@ -28,3 +28,15 @@ static inline unsigned sleep_remaining(const SleepTimer *timer, uint64_t now,
         return 0;
     return seconds - elapsed / ticks_per_second;
 }
+
+// Count uninterrupted idle time in the file browser only. The caller resets
+// the start time when it returns from a modal screen or a file operation.
+static inline bool browser_expired(uint64_t *since, uint64_t now, uint32_t hz,
+                                   unsigned seconds, bool active)
+{
+    if (!seconds || active) {
+        *since = now;
+        return false;
+    }
+    return now - *since >= (uint64_t)seconds * hz;
+}

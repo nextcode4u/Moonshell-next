@@ -57,7 +57,7 @@ static const char *display_name(const char *name)
 }
 
 static unsigned hidden_count, hidden_reasons, total_entries;
-static bool scan_failed;
+static bool scan_failed, touch_browser, swapped;
 static Flick motion;
 static int count, cursor, capacity;
 // A queue stores indices into the current listing. It never duplicates paths.
@@ -526,8 +526,20 @@ static void print_notice(void)
     printf("%.*s", (int)n, text);
 }
 
+static void browser_display(bool upper)
+{
+    if (swapped == upper)
+        return;
+    if (upper)
+        lcdMainOnBottom();
+    else
+        lcdMainOnTop();
+    swapped = upper;
+}
+
 static void draw(void)
 {
+    browser_display(mode == FOLDER && plugins.swap_browser && !touch_browser);
     if (mode == TEXT) {
         header(&top, tr(UI_READER));
         skin_panel(wall, PAGE_WALL);
@@ -2014,6 +2026,7 @@ int main(int argc, char **argv)
         draw();
         unsigned second = 0, last_remaining = 0;
         unsigned sample_tick = 0, select_hold = 0;
+        uint64_t idle_since = systemCounterGetTicks();
         for (;;) {
             swiWaitForVBlank();
             scanKeys();
@@ -2025,6 +2038,24 @@ int main(int argc, char **argv)
             if (queue || (mode != MUSIC && mode != VIDEO))
                 repeat |= KEY_LEFT | KEY_RIGHT;
             unsigned k = keysDown() | (keysDownRepeat() & repeat);
+            if (plugins.idle_seconds && browser_expired(&idle_since, systemCounterGetTicks(),
+                    BUS_CLOCK / 64, plugins.idle_seconds, mode != FOLDER || keysHeld() || k || motion.speed)) {
+                browser_display(false);
+                systemShutDown();
+                return 0;
+            }
+            if (mode == FOLDER && plugins.swap_browser) {
+                if ((k & KEY_TOUCH) && swapped) {
+                    touch_browser = true;
+                    browser_display(false);
+                    motion = (Flick){0};
+                    continue;
+                }
+                if (k & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT | KEY_L | KEY_R))
+                    touch_browser = false;
+                if (k & (KEY_A | KEY_SELECT | KEY_START))
+                    browser_display(false);
+            }
             if (k || keysHeld() || mode != FOLDER)
                 motion = (Flick){0};
             if (motion.speed) {
@@ -2124,14 +2155,18 @@ int main(int argc, char **argv)
                 preview_idle < 30 && ++preview_idle == 30)
                 preview_visible = picture_preview(items[cursor].name, wall);
             k = swipe(k);
-            if (pen(k))
+            if (pen(k)) {
+                idle_since = systemCounterGetTicks();
                 draw();
+            }
             k &= ~KEY_TOUCH;
             if (!k)
                 continue;
             notice = NULL;
-            if (mode == FOLDER)
+            if (mode == FOLDER) {
                 browser(k);
+                idle_since = systemCounterGetTicks();
+            }
             else if (k & KEY_B)
                 back();
             else if ((mode == VIDEO || mode == MUSIC) && (k & KEY_SELECT))

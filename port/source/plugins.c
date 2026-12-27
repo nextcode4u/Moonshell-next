@@ -122,6 +122,10 @@ void plugins_read(FILE *f)
             if (!strcasecmp(key, "IgnorePlayMode_AlwaysOne_FromUserRequest") && value <= 1)
                 options.manual_order = value;
         } else if (section == FILES) {
+            if (!strcasecmp(key, "SwapTopBottomDisplay") && value <= 1)
+                options.swap_browser = value;
+            if (!strcasecmp(key, "PowerOffTimerWhileNoInput") && value <= 86400)
+                options.idle_seconds = value;
             if (!strcasecmp(key, "WhenMusicShowMP3Cnt") && value <= 1)
                 options.folder_player = !value;
         } else if (section == TEXT_PLUGIN) {
@@ -202,12 +206,17 @@ void plugins_read(FILE *f)
 void plugins_load(void)
 {
     FILE *f = fopen("/moonshell-next/moonshl2.ini", "rb");
-    if (!f)
+    bool legacy = !f;
+    if (legacy)
         f = fopen("/moonshl2/moonshl2.ini", "rb");
     if (!f)
         return;
     plugins_read(f);
     fclose(f);
+    // The stock INI requests automatic power-off by default. A separate
+    // installation must not opt this player into shutting down the console.
+    if (legacy)
+        plugins.idle_seconds = 0;
 }
 
 int moonshell_surround(void) { return plugins.surround && plugins.channels == 2; }
