@@ -25,4 +25,20 @@ int main(int argc, char **argv)
                    (size_t)(rows * pitch * 256));
         }
     }
+    assert(skin_music_ready() && skin_transport_ready());
+    for (int selected = 0; selected <= 1; selected++) {
+        skin_draw(screen, true, -1);
+        skin_music(screen, selected);
+        assert(fwrite(screen, 2, 49152, stdout) == 49152);
+        skin_transport(screen, selected ? 30 : 0, 30, selected ? 127 : 0, selected);
+        assert(fwrite(screen, 2, 49152, stdout) == 49152);
+        skin_draw(screen, true, -1);
+        for (int i = 0; i < 4; i++)
+            skin_slot(screen, i, selected);
+        assert(fwrite(screen, 2, 49152, stdout) == 49152);
+        skin_draw(screen, true, -1);
+        for (int i = 0; i < 4; i++)
+            skin_app_row(screen, i, selected);
+        assert(fwrite(screen, 2, 49152, stdout) == 49152);
+    }
 }

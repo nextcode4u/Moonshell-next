@@ -13,7 +13,8 @@ def assets(path):
         name, _, size, pos = unpack_from('<4I', data, 52 + 16*i)
         name += 52
         key = data[name+1:name+1+data[name]]
-        if key.startswith((b'FL_BG_Bottom', b'FL_Single_', b'FL_Double_')):
+        if key.startswith((b'FL_BG_Bottom', b'FL_Single_', b'FL_Double_', b'MP3Cnt_', b'mp_',
+                           b'TV_Bookmark_', b'Launch_Item_')):
             table[key.decode()] = zlib.decompress(data[pos:pos+size])
     return table
 
@@ -50,5 +51,35 @@ for path in sys.argv[2:]:
                 blend(buf, pack[f'FL_{style}_Icon_Folder.tgf'], 4, r*height+1)
             assert tuple(buf) == unpack_from(f'<{len(buf)}H', actual), (path, style, state)
             actual = actual[len(buf)*2:]
+    wall = [32768 | ((v & 0x739c) >> 2) for v in screen]
+    for selected in (False, True):
+        buf = wall.copy()
+        for x, name in enumerate(('p1_prev', 'p2_play' if selected else 'p2_pause',
+                                  'p3_next', 'p2_stop')):
+            blend(buf, pack[f'MP3Cnt_{name}.tgf'], x*64, 56)
+        assert tuple(buf) == unpack_from('<49152H', actual), (path, 'music', selected)
+        actual = actual[98304:]
+        state = 'on' if selected else 'off'
+        bar = pack[f'mp_seekbar_{state}.b15'][8:]
+        buf = list(unpack_from('<49152H', bar + pack['mp_bg.b15'][8:]))
+        for name, x, y in [('seekbargrip', 242 if selected else 0, 0), ('prev',8,48),
+                           ('play' if selected else 'pause',72,48), ('next',136,48),
+                           ('stop',80,112), ('volbar_'+state,208,56)]:
+            blend(buf, pack[f'mp_{name}.tgf'], x, y)
+        assert tuple(buf) == unpack_from('<49152H', actual), (path, 'movie', selected)
+        actual = actual[98304:]
+        buf = wall.copy()
+        for i in range(4):
+            state = 'Cursor' if selected else 'Clear'
+            blend(buf, pack[f'TV_Bookmark_{state}.tgf'], 0, 16+i*44)
+            blend(buf, pack[f'TV_Bookmark_Slot{i}Icon.tgf'], 0, 16+i*44)
+        assert tuple(buf) == unpack_from('<49152H', actual), (path, 'bookmark', selected)
+        actual = actual[98304:]
+        buf = wall.copy()
+        for i in range(4):
+            state = 'SelectBG' if selected else 'ClearBG'
+            blend(buf, pack[f'Launch_Item_{state}.tgf'], 12, 24+i*34)
+        assert tuple(buf) == unpack_from('<49152H', actual), (path, 'apps', selected)
+        actual = actual[98304:]
     assert not actual
-print('PASS complete folder row pixels in both sizes and states for', len(sys.argv)-2, 'skins')
+print('PASS folder, music, movie, bookmark and launcher pixels for', len(sys.argv)-2, 'skins')
