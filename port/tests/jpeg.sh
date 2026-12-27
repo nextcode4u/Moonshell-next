@@ -9,3 +9,9 @@ for fixture in '3072x1536 yuvj420p 384 192' '1026x514 yuvj422p 257 129' '641x333
 done
 python3 tests/progressive.py "$dir/progressive.jpg"
 "$dir/jpeg" "$dir/progressive.jpg" 384 192
+for mode in split cmyk; do
+    file="$dir/$mode-progressive.jpg"
+    python3 tests/progressive.py "$file" "$mode"
+    ffmpeg -v error -xerror -i "$file" -f null -
+    "$dir/jpeg" "$file" 384 192
+done
