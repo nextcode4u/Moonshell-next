@@ -3,12 +3,51 @@ import argparse
 from pathlib import Path
 import struct
 import subprocess
+import sys
+import zlib
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZIP_DEFLATED
 
 
 def ffmpeg(*args):
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", *map(str, args)], check=True)
+
+
+def picture_book():
+    """Two 512 by 384 pages with checkerboard previews and native tile data."""
+    pack = struct.pack
+
+    def tile(data):
+        payload = zlib.compress(data)
+        return pack('<HH', len(payload), len(data)) + payload
+
+    pages = []
+    for variant in range(2):
+        colors = (0x801f, 0xfc00) if not variant else (0x9084, 0xef7b)
+        name = f"Page {variant + 1}".encode('utf-16le') + bytes(4)
+        page = bytearray(pack('<I', len(name)) + name)
+        for width in (48, 64, 192, 256):
+            height = width * 3 // 4
+            raw = b''.join(pack('<H', colors[(x*8//width + y*6//height) % 2])
+                           for y in range(height) for x in range(width))
+            payload = zlib.compress(raw)
+            page += pack('<5I', width, height, width * 128, len(raw), len(payload)) + payload
+        page += pack('<IIIHH', 512, 384, 8, 6, variant)
+        if variant:
+            page += pack('<64H', *([16] * 64))
+        for row in range(6):
+            for col in range(8):
+                bit = (row + col) % 2
+                if variant:
+                    # Gray DC values and one horizontal AC detail per block.
+                    dc = 512 + (220 if bit else 32) * 4
+                    raw = pack('<3H', dc, 512, 512) * 64 + bytes([1, 16, 0, 0]) * 64
+                else:
+                    raw = pack('<H', colors[bit]) * 4096
+                page += tile(raw)
+        pages.append(page)
+    return (b'PackedImages01'.ljust(512, b'\0') + pack('<III', 2, 524, 524 + len(pages[0]))
+            + b''.join(pages))
 
 
 def samples(root, long_test=False):
@@ -81,6 +120,9 @@ def samples(root, long_test=False):
            "-f", "lavfi", "-i", "anullsrc=r=22050:cl=mono:d=7",
            "-map", "0:a", "-map", "1:a", "-c:a", "wmav2", "-b:a", "32k",
            root / "14 Two streams.asf")
+    fixture = Path(__file__).resolve().parents[1] / 'port/tests/progressive.py'
+    subprocess.run([sys.executable, fixture, root / '15 Progressive.jpg'], check=True)
+    (root / '16 Picture book.ipk').write_bytes(picture_book())
     lines = [f"Line {n:03} / bookmark test" for n in range(1, 90)]
     (root / "05 Bookmark.txt").write_text("\n".join(lines), encoding="ascii")
     (root / "06 Unicode.txt").write_text("東京 / café\n" + "\n".join(lines),
