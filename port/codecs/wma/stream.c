@@ -1,4 +1,4 @@
-// Fixed-packet ASF reader for the Rockbox WMA decoder.
+// Fixed and variable packet ASF reader for the Rockbox WMA decoder.
 // The caller owns the file. All offsets are confined to the ASF Data object.
 #include "stream.h"
 #include "wmadec.h"
@@ -10,6 +10,7 @@ typedef struct {
     WMADecodeContext codec;
     unsigned stamp, packet, start, count, next, stream, left, pos, limit, props, width;
     unsigned ready, index, frames, used, group_end;
+    unsigned minimum, end, cursor, address, stride, anchors[256];
     bool error, declared[128];
     uint8_t block[MAX_CODED_SUPERFRAME_SIZE + 16];
     uint8_t data[];
@@ -51,6 +52,7 @@ bool wma_open(FILE *f, unsigned *rate, unsigned *frames)
         u64le(b + 16) < 30 || u64le(b + 16) > (unsigned)length - 50)
         return false;
     unsigned header = u32le(b + 16), objects = u32le(b + 24), at = 30, packet = 0, stream = 0;
+    unsigned minimum = 0;
     uint64_t ms = 0;
     asf_waveformatex_t fmt = {0};
     bool declared[128] = {false};
@@ -64,8 +66,9 @@ bool wma_open(FILE *f, unsigned *rate, unsigned *frames)
         if (id == 0x8cabdca1) {
             if (len < 104 || !read_at(f, at, b, 104))
                 return false;
-            packet = u32le(b + 92);
-            if (packet < 32 || packet > 65536 || packet != u32le(b + 96))
+            minimum = u32le(b + 92);
+            packet = u32le(b + 96);
+            if (minimum < 9 || packet > 65536 || packet < minimum)
                 return false;
             uint64_t play = u64le(b + 64) / 10000, preroll = u64le(b + 80);
             if (play <= preroll || play - preroll > 86400000)
@@ -110,7 +113,7 @@ bool wma_open(FILE *f, unsigned *rate, unsigned *frames)
     }
     if (!packet || !stream || !ms || !read_at(f, header, b, 50) || u32le(b) != 0x75b22636 ||
         u64le(b + 16) < 50 || u64le(b + 16) > (unsigned)length - header || !u64le(b + 40) ||
-        u64le(b + 40) > (u64le(b + 16) - 50) / packet)
+        u64le(b + 40) > (u64le(b + 16) - 50) / minimum)
         return false;
     s = calloc(1, sizeof *s + packet);
     if (!s)
@@ -121,7 +124,10 @@ bool wma_open(FILE *f, unsigned *rate, unsigned *frames)
     s->count = u32le(b + 40);
     s->stream = stream;
     memcpy(s->declared, declared, sizeof declared);
-    s->start = header + 50;
+    s->minimum = minimum;
+    s->end = header + u32le(b + 16);
+    s->stride = (s->count + 255) / 256;
+    s->anchors[0] = s->address = s->start = header + 50;
     if (!reset(0)) {
         wma_close();
         return false;
@@ -142,13 +148,57 @@ static unsigned field(unsigned kind)
     s->pos += n;
     return n == 4 ? u32le(p) : n == 2 ? u16le(p) : n ? *p : 0;
 }
+// Variable-length packets carry their physical size in the payload header.
+// Save sparse offsets on demand. Sequential playback reads the prefix once
+// and continues from that file position, even after a backwards seek.
+static unsigned read_packet(void)
+{
+    if (s->next >= s->count)
+        return 0;
+    if (s->minimum == s->packet)
+        return read_at(s->f, s->start + s->next * s->packet, s->data, s->packet) ? s->packet : 0;
+
+    if (s->next != s->cursor) {
+        unsigned slot = s->next / s->stride;
+        while (!s->anchors[slot])
+            slot--;
+        if (s->cursor > s->next || slot * s->stride > s->cursor) {
+            s->address = s->anchors[slot];
+            s->cursor = slot * s->stride;
+        }
+    }
+    while (s->cursor <= s->next) {
+        unsigned remaining = s->end - s->address;
+        if (remaining < 9 || !read_at(s->f, s->address, s->data, 9))
+            return 0;
+        const uint8_t *p = s->data + (s->data[0] == 0x82 ? 3 : 0);
+        if (*p & 128)
+            return 0;
+        unsigned kind = *p >> 5;
+        unsigned len = kind == 3 ? u32le(p+2) : kind == 2 ? u16le(p+2) :
+                       kind ? p[2] : s->packet;
+        if (len < s->minimum || len > s->packet || len > remaining ||
+            (s->count - s->cursor - 1) > (remaining - len) / s->minimum)
+            return 0;
+        if (!(s->cursor % s->stride))
+            s->anchors[s->cursor / s->stride] = s->address;
+        if (s->cursor == s->next && fread(s->data + 9, 1, len - 9, s->f) != len - 9)
+            return 0;
+        s->address += len;
+        if (s->cursor++ == s->next)
+            return len;
+    }
+    return 0;
+}
+
 static bool packet(void)
 {
-    if (s->next >= s->count || !read_at(s->f, s->start + s->next * s->packet, s->data, s->packet))
+    unsigned physical = read_packet();
+    if (!physical)
         return false;
     s->next++;
     s->pos = 0;
-    s->limit = s->packet;
+    s->limit = physical;
     unsigned flags = field(1);
     if (flags & 128) {
         if (flags != 0x82)
@@ -164,7 +214,7 @@ static bool packet(void)
     field(2);
     if (!len)
         len = s->packet;
-    if (len > s->packet || pad > len || len - pad < s->pos)
+    if (len > physical || pad > len || len - pad < s->pos)
         return false;
     s->limit = len - pad;
     unsigned payloads = (flags & 1) ? field(1) : 1;

@@ -12,6 +12,12 @@ int main(int argc, char **argv)
         return 0;
     }
     assert(f && wma_open(f, &rate, &count));
+    if (!atoi(argv[3])) {
+        assert(!wma_read(NULL, 512) && wma_error());
+        wma_close();
+        fclose(f);
+        return 0;
+    }
     assert(rate == (unsigned)atoi(argv[2]) && count >= rate * 6);
     int16_t out[1024];
     unsigned n, total = 0;
