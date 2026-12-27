@@ -22,9 +22,9 @@ Options include language, cover art, folder playback and file filters. **Bottom 
 
 ## Accessories and homebrew
 
-Tap the folder path or hold R and press SELECT. Use the arrows or L/R to change pages. Select an application and press A, then confirm its path. B goes back. You can also open a homebrew `.nds` directly in the browser. Keep retail games in your game launcher.
+Tap the folder path or hold R and press SELECT. Use the arrows or L/R to change pages. The top screen shows the selected path. Press A to open the confirmation, then tap **Launch** or **Cancel**, or use A and B. With touch, tap an unselected row once to highlight it and again to confirm its path. B or SELECT leaves the list. You can also open a homebrew `.nds` directly in the browser. Keep retail games in your game launcher.
 
-The menu discovers up to 16 tools at startup in `/moonshell-next/launch/`, `/moonshl2/launch/` and `/apps/Moonshell-next/`. Exit support depends on the application. MoonShell can offer a return path when the launcher supplies its full `sd:/` or `fat:/` executable path. Flashcart return also requires a DLDI driver no larger than 8 KiB.
+The menu discovers up to 64 tools at startup in `/moonshell-next/launch/`, `/moonshl2/launch/` and `/apps/Moonshell-next/`. Exit support depends on the application. MoonShell can offer a return path when the launcher supplies its full `sd:/` or `fat:/` executable path. Flashcart return also requires a DLDI driver no larger than 8 KiB.
 
 ### Open files with another app
 
@@ -81,6 +81,8 @@ Other optional switches belong in their own sections of the same INI file. Leave
 | PlayList | `IgnorePlayMode_AlwaysOne_FromUserRequest=1` | Manual previous and next use folder order even during shuffle. |
 | FileList | `WhenMusicShowMP3Cnt=0` | Start audio with the folder visible. Use 1 for the control screen. |
 | TextPlugin | `AlwayUseTextEditor=1` | Open the copy editor when a text file opens. The spelling is intentional. ChildrenMode disables editing. |
+| System | `UseInternalIPK=1` | Use the built-in picture book viewer even with an IPK handler installed. |
+| System | `UseSlot2RAM=1` | On DS or DS Lite with a Slot-1 storage driver, try a compatible RAM expansion for the IPK cache. Off by default. |
 | System | `StartupButtons` | Optional Next-only prompt. Enter 4 to 12 uppercase letters from A, B, X, Y, L and R. Press those keys one at a time at startup. START exits. |
 
 The optional startup sequence is visible in the INI file. Anyone with access to the card can remove it. Delete the line or set it to 0 to disable the prompt. It provides no protection for card contents.
@@ -93,8 +95,11 @@ After stopping the file, press SELECT and then START. Photograph **Playback chec
 
 Open a JPEG, PNG, BMP or still GIF. Press A for original size and again to fit. Y selects 50% and X selects 200%. L/R steps through pictures in this folder. Oversized uncompressed 24- and 32-bit BMPs can open as reduced previews.
 
-For PackedImages01 IPK archives, L/R changes pages. Next reads indexed or 15-bit embedded previews. A compatible external IPK app still takes precedence for full-resolution decoding.
-Use the D-pad to pan or tap to zoom and drag to pan. JPEGs follow EXIF orientation. Leave a JPEG highlighted for a moment to see its embedded thumbnail if present. If the full image exceeds memory limits, **Preview only** identifies the smaller picture. Without an embedded thumbnail, baseline grayscale and RGB or YCbCr JPEGs can open at reduced size. The longest preview edge is at most 512 pixels. Oversized progressive and CMYK files still need an embedded thumbnail. The viewer never rewrites the photo.
+For PackedImages01 IPK books, L/R changes pages. Fit uses the embedded preview. A, X and Y load the visible part of the full picture for supported 64-pixel tiles. Pan with the D-pad or drag the image. **Preview only** means the original detail is unavailable. A configured external handler still takes precedence unless you enable `UseInternalIPK`.
+
+The normal cache holds up to 24 tiles. With `UseSlot2RAM` enabled, a compatible expansion increases it to 64. Look for **Slot-2** beside the page number. Keep the pack inserted until power-off. DSi mode, Slot-2 storage drivers and unidentified storage buses skip this feature.
+
+JPEGs follow EXIF orientation. Leave a JPEG highlighted to see its embedded thumbnail if present. For oversized photos without one, the player can display a reduced preview up to 512 pixels along the longer side. Progressive JPEGs need a first DC scan containing all components. They show a coarse preview at one eighth size or smaller. Files over 8192 pixels per side, over 24 megapixels, CMYK or unusual scan layouts may still need an embedded thumbnail. Original photos stay untouched.
 
 Open a compatible `.skn` to try its backgrounds, row graphics and icons. Skins can also supply colors for lists, reader text, bookmarks and the app launcher, the scrollbar, music and video buttons, setup backgrounds and the clock. Missing controls use the built-in layout. Tap Single or Double in the header to change row size. Press SELECT twice to save. The fallback skin paths are `/moonshell-next/default.skn`, `/fishell2/skins/default.skn` and `/moonshl2/internal/default.skn`.
 
@@ -122,7 +127,7 @@ Open `moonshell-alarm.nds`. Press X to test the sound and X again to stop. For a
 
 Set the hour with Left/Right and minutes with Up/Down. Press A to arm the next occurrence. A snoozes for five minutes while ringing. B cancels. Leave the console powered on with the lid open.
 
-Open `moonshell-probe.nds` and press X to read every accessible file from the root. Hold B to stop. START exits the overview or report. This test checks readable file lengths and reports the first problem. It does no repairs or free-space testing. Paths longer than 1,023 bytes or more than 31 folders deep count as errors.
+Open `moonshell-probe.nds`. SELECT reports used and free space. Y checks expansion RAM on DS or DS Lite with supported Slot-1 storage. A returns to the overview. Press X to read every accessible file from the root. Hold B to stop. START exits the overview or report. This test checks readable file lengths and reports the first problem. It does no repairs or write tests. Paths longer than 1,023 bytes or more than 31 folders deep count as errors.
 
 ## Launcher shortcuts
 

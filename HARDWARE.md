@@ -26,6 +26,8 @@ Physical results are still pending. These checks use a separate folder and leave
 | 12 Preview and PCM | Leave highlighted to see the green and blue preview. Open it and compare channel timing before and after a seek. |
 | 13 Large photo | Open the color pattern, zoom with X and pan. B should return to the same file. |
 | 14 Two streams | Start at low volume. Listen for a steady tone on the first track, then seek. The second track is silent. |
+| 15 Progressive | Expect red on the left and blue on the right. Zoom, pan and go back. |
+| 16 Picture book | Press A to zoom the red and blue checkerboard. Pan across several squares. R switches to a gray pattern. Try A, X and Y on both pages. |
 
 After a playback test, press **B** to stop, **SELECT** for Options, then **START** for Playback checks. Photograph that screen before starting another track. The longest service gap measures how long the player went between audio updates. A late gap is a warning, not proof of an audible dropout.
 
@@ -53,9 +55,15 @@ Allow 24 MiB extra on the card. Run it twice on each console.
 Try the same controls with your own MoonShell skin and without it. Check both row sizes, drag the right edge to each end, open Clock, then tap to return. Test the song list with Y and return with B.
 
 
+## Expansion RAM
+
+Use a DS or DS Lite with Slot-1 storage and a known working RAM expansion. Insert it with power off. Press Y in the probe and record the name and size. On a test copy of `/moonshell-next/moonshl2.ini`, add `UseSlot2RAM=1` under `[System]`. If a legacy IPK handler is installed, add `UseInternalIPK=1` there too.
+
+Open file 16 and check for **Slot-2** beside the page. Zoom and change pages repeatedly. Power off before removing the pack, then repeat without it. Both runs should show the same pictures. The second run should omit the Slot-2 indicator.
+
 ## Companion checks
 
-Use a disposable card to run X in the storage probe. Cancel one scan with B and finish another. Compare the totals with the card contents. In the morning timer, set a time two minutes ahead. Keep the lid open, listen at low volume and check snooze and cancel.
+Press SELECT to compare the reported capacity and free space with the PC. Use a disposable card to run X in the storage probe. Cancel one scan with B and finish another. Compare the totals with the card contents. In the morning timer, set a time two minutes ahead. Keep the lid open, listen at low volume and check snooze and cancel.
 
 
 ## Accessories

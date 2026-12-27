@@ -18,6 +18,14 @@ The host tests need Linux, FFmpeg, Python 3 and C/C++ compilers with AddressSani
 
 Run `bash scripts/build_test.sh` in a complete Git checkout with BlocksDS 2.1.0, GCC, Python 3, zip and unzip. The script exports HEAD, runs the host suite, rebuilds all four targets and compares the compiled ARM7 with the SDK core. It keeps link maps and the diagnostic outside the installable ZIP. Uncommitted changes are excluded.
 
+## Image, skin and companion checks
+
+- The [IMGView 0.6 sample](https://www.gamebrew.org/wiki/IMGView) contained four 720 × 480 CustomJPEG pages. The host test visited every tile on each page. DS emulation covered fit, native zoom, pan and page changes. These are compatibility checks, not an exact comparison against the original decoder. The raw compressed BGR555 path has synthetic coverage only.
+- A 3072 × 1536 progressive JPEG without a thumbnail displayed the expected two colors and zoomed in DS emulation. The preview decodes the initial DC scan. Subsequent scan structure is checked through the end marker, without decoding fine coefficients.
+- In melonDS the probe reported an 8192 KiB expansion and displayed used and free space on a FAT16 image. The player used Slot-2 on both IPK pages, including a test with a legacy handler present and the internal viewer selected. Host tests exercise the cache with and without a borrowed pool and reject unknown buses, Slot-2 storage and DSi mode.
+- The classic settings screen showed the skin checkboxes. Touch Cancel returned to the file list. Touch Launch started the 3 MiB probe. The skin suite ran against the same 29 community skins and the Stable default.
+- On a disposable DS image the five original accessories reached their own startup code. Language selection and the recorder showed their controls. The morning timer started with a WAV present. The original disk checker reported a firmware language restriction and the image viewer stopped at a disk error even with an IPK present. The native probe and internal viewer remain available. The old tools were not modified or included.
+
 ## Media and launcher checks
 
 - A 3072 × 1536 baseline JPEG without an embedded thumbnail opened in both DS and DSi mode in melonDS. The DS run also covered zoom and returning to the file. Host tests cover 4:2:0, 4:2:2 and 4:4:4 color, odd dimensions, short input and the progressive fallback.
@@ -50,7 +58,7 @@ Tested 29 skin files from 28 entries in the [Kernel Themes collection](https://t
 
 - An authored NDS probe launched from both a DLDI image and DSi SD in melonDS. A separate TXT handler received two arguments, read the file with a space in its name and found the short alias in the generated EXT0 record. A second player launched by full path opened the storage probe and returned to the player on START in both modes.
 - Tested accessory paging with six entries, including touch selection. The Japanese menu launched the alarm in Japanese. The reader saved page five in the second slot, moved away and restored it. The host skin tests include the original FishShell default, six Stable skins and synthetic partial packs. The original zlib startup file decoded in the host suite.
-- The host label checks cover 132 entries in 15 profiles. The controls use eight-pixel tiles. Screenshot checks included both Chinese variants, Japanese, Korean, Russian and Arabic. These checks do not establish native translation quality.
+- The host label checks cover 133 entries in 15 profiles. The controls use eight-pixel tiles. Screenshot checks included both Chinese variants, Japanese, Korean, Russian and Arabic. These checks do not establish native translation quality.
 - Four WMAv1/2 fixtures cover mono at 22,050 Hz and 32 kbps and stereo at 44,100 Hz and 128 kbps. Tests check output length, channel duplication, tone frequency, seeking and truncated input. DS emulation ran mono WMAv1 and stereo WMAv2 without late service intervals in the short samples. These tests do not verify audible quality.
 - TTA tests now cover 24 combinations of bit depth, sample rate and channel count. They compare the 16-bit output with FFmpeg including ten seeks per input.
 
