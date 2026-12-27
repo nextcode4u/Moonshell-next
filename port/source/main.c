@@ -7,6 +7,7 @@
 #include <strings.h>
 #include <string.h>
 #include "folder.h"
+#include "filters.h"
 #include "listing.h"
 #include "capture.h"
 #include <unistd.h>
@@ -46,6 +47,8 @@ typedef struct {
 static Entry *items;
 static Names names_pool;
 static char folder_caption[121];
+static unsigned hidden_count, hidden_reasons, total_entries;
+static bool scan_failed;
 static Flick motion;
 static int count, cursor, capacity;
 // A queue stores indices into the current listing. It never duplicates paths.
@@ -127,7 +130,7 @@ static int compare(const void *a, const void *b)
     return file_order(x->name, y->name);
 }
 
-static void scan_folder(const char *select, bool explicit_target)
+static void scan_folder(const char *select, bool explicit_target, bool reveal)
 {
     uint64_t scan_start = systemCounterGetTicks();
     void *dir = folder_open();
@@ -140,6 +143,8 @@ static void scan_folder(const char *select, bool explicit_target)
         capacity = 0;
     }
     count = cursor = 0;
+    hidden_count = hidden_reasons = total_entries = 0;
+    scan_failed = !dir;
     if (!dir) {
         notice = tr(UI_BAD_DIR);
         folder_profile(scan_start, 0, 0);
@@ -156,25 +161,29 @@ static void scan_folder(const char *select, bool explicit_target)
         FileInfo info;
         int result = folder_next(dir, &info);
         if (result <= 0) {
-            if (result < 0)
+            if (result < 0) {
                 notice = tr(UI_BAD_DIR);
+                scan_failed = true;
+            }
             break;
         }
         const char *name = info.name;
         bool direct = explicit_target && select && !strcasecmp(name, select);
         if (!strcmp(name, ".") || !strcmp(name, ".."))
             continue;
-        if (!direct && !prefs.show_hidden &&
-            (*name == '.' || (root && !strcasecmp(name, "moonshell-next"))))
-            continue;
-        if (!direct && ((!prefs.show_hidden && info.hidden) || (prefs.hide_system && info.system) ||
-                        (!info.folder && ((prefs.hide_readonly && info.readonly) ||
-                                          (prefs.hide_archive && info.archive) ||
-                                          (prefs.hide_empty && info.empty)))))
+        total_entries++;
+        bool private_name = *name == '.' || (root && !strcasecmp(name, "moonshell-next"));
+        unsigned mask = file_filters(&info, &prefs, private_name);
+        if (mask && !direct && plugins.children)
             continue;
         enum Kind k = info.folder ? FOLDER : kind(name);
         if (k == OTHER || (plugins.children && k == SKIN))
             continue;
+        if (mask && !direct && !reveal) {
+            hidden_count++;
+            hidden_reasons |= mask;
+            continue;
+        }
         if (count == capacity) {
             if (capacity >= (isDSiMode() ? 32768 : 4096)) {
                 notice = tr(UI_FULL);
@@ -208,7 +217,16 @@ static void scan_folder(const char *select, bool explicit_target)
             }
 }
 
-static void scan(const char *select) { scan_folder(select, false); }
+static void scan(const char *select) { scan_folder(select, false, false); }
+static bool recover_folder(void)
+{
+    if (count || (!scan_failed && !hidden_count))
+        return false;
+    notice = NULL;
+    scan_folder(NULL, false, !scan_failed && !plugins.children);
+    return true;
+}
+
 static void refresh(void)
 {
     int old = cursor;
@@ -563,8 +581,22 @@ static void draw(void)
             printf("X %s  B %s", tr(queue_all ? UI_SONGS : UI_FILE_FOLDER), tr(UI_BACK));
         } else
             label(folder_caption, 30);
-        if (!length)
-            printf("\n\n %s", tr(UI_NONE));
+        if (!length) {
+            consoleSetCursor(&bottom, 1, 5);
+            if (!queue && scan_failed)
+                printf("%s\n\n A %s", tr(UI_BAD_DIR), tr(UI_RESCAN));
+            else if (!queue && hidden_count && !plugins.children) {
+                static const Label reasons[] = {UI_HIDDEN, UI_SYSTEM, UI_EMPTY, UI_READONLY, UI_ARCHIVE};
+                printf("%s %u", tr(UI_FILTERED), hidden_count);
+                for (unsigned i = 0; i < 5; i++)
+                    if (hidden_reasons & (1u << i))
+                        printf("\n %s: %s", tr(reasons[i]), tr(UI_OFF));
+                consoleSetCursor(&bottom, 1, 13);
+                consoleSetColor(&bottom, CONSOLE_LIGHT_CYAN);
+                printf("A %s\n SELECT %s", tr(UI_SHOW_ONCE), tr(UI_OPTIONS));
+            } else
+                printf("%s", tr(!queue && !total_entries ? UI_EMPTY_DIR : UI_NONE));
+        }
         for (int i = selection / rows * rows; i < length && i < selection / rows * rows + rows;
              i++) {
             int item = queue ? queue[i] : i;
@@ -1403,6 +1435,9 @@ static bool pen(unsigned keys)
     }
     if (y < list_top(rows))
         return false;
+    if (!count && ((scan_failed && y >= 48 && y < 72) ||
+                   (hidden_count && y >= 96 && y < 112)))
+        return recover_folder();
     int r = (y - list_top(rows)) / list_pitch(rows);
     int index = cursor / rows * rows + r;
     if (r >= rows || index >= count)
@@ -1712,6 +1747,8 @@ static void browser(unsigned keys)
     } else if (keys & KEY_X) {
         prefs.show_hidden = !prefs.show_hidden;
         refresh();
+    } else if (!count && (keys & KEY_A)) {
+        recover_folder();
     } else if (count) {
         if (keys & KEY_A) {
             open_item();
@@ -1762,7 +1799,7 @@ static void launch_path(const char *path)
         scan(NULL);
         return;
     }
-    scan_folder(name, true);
+    scan_folder(name, true, false);
     if (count && items[cursor].kind != FOLDER && !strcasecmp(items[cursor].name, name))
         open_item();
     else

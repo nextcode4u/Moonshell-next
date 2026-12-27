@@ -139,3 +139,6 @@ LABEL(UI_DIAG_SAVE,24,"Save report","Guardar informe","Sauver le rapport","Beric
 LABEL(UI_START_KEYS,27,"Enter startup buttons","Introduce la secuencia","Entrez la combinaison","Tastenfolge eingeben","Inserisci la sequenza","Digite a sequencia","Voer knoppenreeks in","Anna nappainsarja")
 LABEL(UI_READ_ERROR,24,"Read failed","Error de lectura","Lecture impossible","Lesefehler","Lettura fallita","Erro de leitura","Leesfout","Lukuvirhe")
 LABEL(UI_NEXT_LIMIT,29,"Page limit or memory full","Limite de paginas o memoria","Limite de pages ou memoire","Seitenlimit oder RAM voll","Limite pagine o memoria","Limite de paginas ou memoria","Pagina of geheugenlimiet","Sivu tai muisti taynna")
+LABEL(UI_FILTERED,20,"Filtered items","Elementos filtrados","Elements filtres","Gefilterte Eintraege","Elementi filtrati","Itens filtrados","Gefilterde items","Suodatettu")
+LABEL(UI_SHOW_ONCE,24,"Show once","Mostrar una vez","Afficher une fois","Einmal anzeigen","Mostra una volta","Mostrar uma vez","Een keer tonen","Nayta kerran")
+LABEL(UI_EMPTY_DIR,28,"Folder is empty","Carpeta vacia","Dossier vide","Ordner ist leer","Cartella vuota","Pasta vazia","De map is leeg","Tyhja kansio")
