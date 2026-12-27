@@ -794,13 +794,21 @@ static void launch_app(const char *path, const char *media)
     }
     confirm_app(app, media);
 }
-static void accessories(void)
+static void accessory_list(void)
 {
     selected_row = -2;
     int current = 0, total = 0;
     while (accessory(total))
         total++;
+    skin_panel(wall, APP_TOP);
     for (;;) {
+        header(&top, tr(UI_APPS));
+        if (total) {
+            printf(" %d / %d\n\n ", current + 1, total);
+            label(strrchr(accessory(current), '/') + 1, 90);
+            printf("\n\n ");
+            label(accessory(current), 185);
+        }
         skin_panel(sub, APP_WALL);
         header(&bottom, tr(UI_APPS));
         if (!total) {
@@ -832,7 +840,7 @@ static void accessories(void)
             scanKeys();
             k = keysDown() | (keysDownRepeat() & (KEY_UP | KEY_DOWN));
         } while (!k);
-        if (k & KEY_B)
+        if (k & (KEY_B | KEY_SELECT))
             return;
         if (k & KEY_TOUCH) {
             touchPosition p;
@@ -845,7 +853,10 @@ static void accessories(void)
                 int i = start + (p.py - 24) / 34;
                 if (i >= total)
                     continue;
-                current = i;
+                if (current != i) {
+                    current = i;
+                    continue;
+                }
                 k = KEY_A;
             }
         }
@@ -863,6 +874,12 @@ static void accessories(void)
         }
     }
 }
+static void accessories(void)
+{
+    accessory_list();
+    skin_draw(wall, false, -1);
+}
+
 static void open_item(void)
 {
     if (!count)

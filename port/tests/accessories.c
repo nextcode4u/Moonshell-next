@@ -29,6 +29,16 @@ int main(void)
     discover_apps();
     assert(!strcmp(handler_for("a.txt"), "next/extlink/txt.test.nds"));
     assert(!handler_for("a.nds") && !handler_for("a"));
+    assert(!mkdir("classic/launch/folder.nds", 0700));
+    assert(!mkdir("classic/extlink/jpg.nds", 0700));
+    for (int i = 0; i < 21; i++) {
+        char tool[64];
+        snprintf(tool, sizeof tool, "classic/launch/Tool%02d.nds", i);
+        file(tool);
+    }
+    discover_apps();
+    assert(!handler_for("photo.jpg"));
+    assert(!strcmp(accessory(22), "classic/launch/Tool20.nds") && !accessory(23));
     file("classic/extlink.dat");
     assert(publish_ext0("sd:/txt.nds", "sd:/a test.txt"));
     FILE *f = fopen("classic/extlink.dat", "rb");

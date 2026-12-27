@@ -29,7 +29,7 @@ bool skin_clock(uint16_t *dst, unsigned hour, unsigned minute, unsigned style);
 bool skin_music_ready(void);
 void skin_music(uint16_t *dst, bool paused);
 
-enum { PAGE_WALL = 5, SAVE_WALL, LOAD_WALL, APP_WALL, WALL_COUNT };
+enum { PAGE_WALL = 5, SAVE_WALL, LOAD_WALL, APP_WALL, APP_TOP, WALL_COUNT };
 void skin_panel(uint16_t *dst, unsigned panel);
 bool skin_slot(uint16_t *dst, unsigned slot, bool selected);
 bool skin_app_row(uint16_t *dst, unsigned row, bool selected);

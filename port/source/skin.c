@@ -497,7 +497,7 @@ void skin_panel(uint16_t *dst, unsigned panel)
         free(raw);
         return;
     }
-    skin_draw(dst, panel != PAGE_WALL && panel != 0, -1);
+    skin_draw(dst, panel != PAGE_WALL && panel != APP_TOP && panel != 0, -1);
 }
 
 static bool unpack(FILE *f, long length, uint16_t *pair, Art *art)
@@ -557,8 +557,9 @@ static bool unpack(FILE *f, long length, uint16_t *pair, Art *art)
             if (style >= 0 && dir[name] == 10 && !memcmp(key + 3, "_BG.b15", 7))
                 setup = 2 + style;
             static const char *walls[] = {"TV_PageBG.b15", "TV_Bookmark_SaveBG.b15",
-                                          "TV_Bookmark_LoadBG.b15", "Launch_BGBottom.b15"};
-            for (unsigned j = 0; j < 4; j++)
+                                          "TV_Bookmark_LoadBG.b15", "Launch_BGBottom.b15",
+                                          "Launch_BGTop.b15"};
+            for (unsigned j = 0; j < sizeof walls / sizeof *walls; j++)
                 if (dir[name] == strlen(walls[j]) && !memcmp(key, walls[j], dir[name]))
                     setup = PAGE_WALL + j;
             if (setup >= 0) {

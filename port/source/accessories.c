@@ -7,6 +7,7 @@
 #include <string.h>
 #include <strings.h>
 #include <unistd.h>
+#include <sys/stat.h>
 #ifndef HOST_CHECK
 #include <fat.h>
 #endif
@@ -21,7 +22,7 @@ typedef struct {
     bool exact;
 } Handler;
 static Handler handlers[64];
-static char *apps[16];
+static char *apps[64];
 static unsigned used, app_count;
 const char *accessory(unsigned index) { return index < app_count ? apps[index] : NULL; }
 const char *handler_for(const char *file)
@@ -49,8 +50,12 @@ static void discover(const char *folder, bool extensions)
         int len = snprintf(path, sizeof path, "%s/%s", folder, name);
         if (len < 0 || len >= MEDIA_PATH)
             continue;
+        // A folder ending in .nds must not claim a handler or a launch slot.
+        struct stat st;
+        if (stat(path, &st) || !S_ISREG(st.st_mode))
+            continue;
         if (!extensions) {
-            if (app_count < 16) {
+            if (app_count < sizeof apps / sizeof *apps) {
                 char *copy = strdup(path);
                 if (copy)
                     apps[app_count++] = copy;
