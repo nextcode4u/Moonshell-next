@@ -18,6 +18,7 @@ static bool tracker;
 #include "midi.h"
 static bool midi;
 #include "gme.h"
+#include "game_filter.h"
 static Music_Emu *game;
 unsigned track, tracks;
 static unsigned game_seconds;
@@ -44,6 +45,7 @@ static bool open_game(FILE *f, const char *ext)
     tracks = plugin_tracks(ext, gme_track_count(game));
     track = 0;
     gme_ignore_silence(game, 1);
+    gme_set_stereo_depth(game, plugins.gme_reverb / 128.0);
     return !gme_start_track(game, 0);
 }
 #include "wave.h"
@@ -200,6 +202,7 @@ static unsigned read_pcm(int16_t *dst, unsigned count)
             audio_error = "Game audio failed";
             return 0;
         }
+        game_filter(dst, count, plugins.gme_filter);
         return count;
     }
     if (wma) {

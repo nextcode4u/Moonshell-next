@@ -8,6 +8,7 @@ typedef struct {
     unsigned repeat_delay, repeat_rate, game_seconds, hes_tracks, midi_voices, midi_volume;
     bool children, folder_player, edit_text, slow_disk, manual_order, expansion, internal_ipk;
     char startup_buttons[13];
+    unsigned gme_reverb, gme_filter;
     bool nsf_multi, gbs_multi, ay_multi, kss_multi;
 } PluginOptions;
 unsigned plugin_tracks(const char *extension, unsigned count);

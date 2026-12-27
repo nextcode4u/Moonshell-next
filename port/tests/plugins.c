@@ -1,3 +1,4 @@
+#include "../source/game_filter.h"
 #include "../source/plugins.h"
 #include <assert.h>
 #include <string.h>
@@ -28,8 +29,18 @@ int main(void)
     fputs("[System]\nStartupButtons=ABXYLR\nStartupButtons=A\nStartupButtons=ABCD\n"
           "[PlayList]\nIgnorePlayMode_AlwaysOne_FromUserRequest=1\n",
           f);
+    fputs("[GMEPlugin]\nReverbLevel=64\nSimpleLPF=2\nReverbLevel=129\nSimpleLPF=3\n", f);
     rewind(f);
     plugins_read(f);
+    assert(plugins.gme_reverb == 64 && plugins.gme_filter == 2);
+    int16_t light[] = {0,0,400,-400,0,0}, heavy[] = {0,0,400,-400,0,0};
+    game_filter(NULL,0,1);
+    game_filter(light,3,0);
+    assert(light[2]==400 && light[3]==-400);
+    game_filter(light,3,1);
+    game_filter(heavy,3,2);
+    assert(light[2]==300 && light[3]==-300 && light[4]==75 && light[5]==-75);
+    assert(heavy[2]==200 && heavy[3]==-200 && heavy[4]==100 && heavy[5]==-100);
     fclose(f);
     assert(!plugin_extension(".MP4") && plugin_extension(".3GP") && plugin_extension(".m4a"));
     assert(plugins.internal_ipk && plugins.expansion && plugins.children && plugins.edit_text &&

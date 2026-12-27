@@ -150,6 +150,10 @@ void plugins_read(FILE *f)
             if (!strcasecmp(key, "GenVolume") && value <= 200)
                 options.midi_volume = value;
         } else if (section == GME) {
+            if (!strcasecmp(key, "ReverbLevel") && value <= 128)
+                options.gme_reverb = value;
+            if (!strcasecmp(key, "SimpleLPF") && value <= 2)
+                options.gme_filter = value;
             if (!strcasecmp(key, "DefaultLengthSec") && value <= 86400)
                 options.game_seconds = value;
             if (!strcasecmp(key, "HES_MaxTrackNumber") && value >= 1 && value <= 256)
