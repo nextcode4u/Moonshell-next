@@ -156,14 +156,15 @@ bool picture_preview(const char *path, uint16_t *screen)
         fclose(f);
         return ok;
     }
-    if (!ext || (strcasecmp(ext, ".jpg") && strcasecmp(ext, ".jpeg")))
+    bool book = ext && !strcasecmp(ext, ".ipk");
+    if (!ext || (!book && strcasecmp(ext, ".jpg") && strcasecmp(ext, ".jpeg")))
         return false;
     FILE *f = fopen(path, "rb");
     if (!f)
         return false;
-    Photo info = photo_info(f);
+    Photo info = book ? (Photo){.orientation = 1} : photo_info(f);
     int w, h;
-    unsigned char *rgb = embedded(f, info, &w, &h);
+    unsigned char *rgb = book ? gallery_cover(f, &w, &h) : embedded(f, info, &w, &h);
     fclose(f);
     if (!rgb)
         return false;

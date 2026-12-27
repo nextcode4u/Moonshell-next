@@ -51,3 +51,8 @@ def previewless(name, index):
 
 previewless('fit.ipk', 1)
 previewless('bad-index.ipk', 2)
+
+cover = zlib.compress(pack('<H', 31 << 10))
+for name, length in [('cover', len(cover)), ('bad-cover', len(cover)+1)]:
+    ext = pack('<4s4I', b'EXT0', 1, 1, 2, length) + cover
+    Path(name+'.ipk').write_bytes(prefix + pack('<II',1,520+len(ext)) + ext + a)

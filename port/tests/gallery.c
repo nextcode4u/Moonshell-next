@@ -9,7 +9,7 @@ static void check_body(void)
 {
     static uint16_t screen[256 * 192];
     for (int mask = 0; mask < 8; mask++)
-        assert(expansion_allowed(mask & 1,mask & 2,mask & 4) == (mask == 2));
+        assert(expansion_allowed(mask & 1, mask & 2, mask & 4) == (mask == 2));
     void *pool = malloc(ipk_pool_size());
     assert(pool);
     FILE *f = fopen("tiles.ipk", "rb");
@@ -21,9 +21,9 @@ static void check_body(void)
         assert(preview && w == 2 && h == 1 && p);
         free(preview);
         if (page == 4) {
-            assert(!ipk_set_pool(p,pool,ipk_pool_size()-1));
-            assert(ipk_set_pool(p,pool,ipk_pool_size()));
-            assert(!ipk_set_pool(p,pool,ipk_pool_size()));
+            assert(!ipk_set_pool(p, pool, ipk_pool_size() - 1));
+            assert(ipk_set_pool(p, pool, ipk_pool_size()));
+            assert(!ipk_set_pool(p, pool, ipk_pool_size()));
         }
         if (page == 1) {
             assert(ipk_width(p) == 64 && ipk_height(p) == 64);
@@ -52,10 +52,10 @@ static void check_body(void)
     f = fopen("fit.ipk", "rb");
     assert(f);
     uint8_t *fit = gallery_open_page(f, 0, &w, &h, &body);
-    assert(fit && w == 67 && h == 64 && fit[1] == 248 && fit[67*64*3-1] == 248);
+    assert(fit && w == 67 && h == 64 && fit[1] == 248 && fit[67 * 64 * 3 - 1] == 248);
     assert(ipk_set_pool(body, pool, ipk_pool_size()));
     assert(ipk_draw(body, screen, 100, 0, 0));
-    assert(screen[64*256+94] == 0x83e0 && screen[127*256+160] == 0xfc00);
+    assert(screen[64 * 256 + 94] == 0x83e0 && screen[127 * 256 + 160] == 0xfc00);
     ipk_close(body);
     free(fit);
     fclose(f);
@@ -70,6 +70,22 @@ int main(void)
 {
     check_body();
     int w, h;
+    for (int i = 0; i < 3; i++) {
+        FILE *book = fopen(i == 0 ? "cover.ipk" : i == 1 ? "bad-cover.ipk" : "fit.ipk", "rb");
+        assert(book);
+        uint8_t *cover = gallery_cover(book, &w, &h);
+        if (!i)
+            assert(cover && w == 1 && h == 1 && cover[2] == 248);
+        if (i == 1)
+            assert(cover && w == 2 && h == 1 && cover[0] == 248);
+        if (i == 2)
+            assert(!cover);
+        free(cover);
+        uint8_t *first = gallery_page(book, 0, &w, &h);
+        assert(first && w == (i == 2 ? 67 : 2));
+        free(first);
+        fclose(book);
+    }
     FILE *f = fopen("sample.ipk", "rb");
     assert(f && gallery_count(f) == 2);
     unsigned char data[1024];
@@ -108,7 +124,7 @@ int main(void)
         unsigned header[13] = {0x30475044 + (v << 24)};
         unsigned len = v == 0 ? 40 : v == 1 ? 44 : 52;
         header[5] = len + 98304;
-        header[len/4 - 1] = 0x304d4854;
+        header[len / 4 - 1] = 0x304d4854;
         assert(f && fwrite(header, 1, len, f) == len);
         rewind(f);
         assert(!gallery_movie(f, small));

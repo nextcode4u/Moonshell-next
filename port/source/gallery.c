@@ -25,7 +25,7 @@ unsigned gallery_count(FILE *f)
     return n <= 65535 && n <= (bytes - 516) / 4 ? n : 0;
 }
 
-static uint8_t *unpack(FILE *f, unsigned count, unsigned bytes, unsigned packed)
+static uint8_t *unpack(FILE *f, unsigned count, unsigned bytes, unsigned packed, bool cover)
 {
     if (!count || !packed || packed > 131072 || bytes < 2 || bytes > 2 * count + 514)
         return NULL;
@@ -34,7 +34,7 @@ static uint8_t *unpack(FILE *f, unsigned count, unsigned bytes, unsigned packed)
         stbi_zlib_decode_buffer((char *)raw, bytes, (char *)input, packed) != (int)bytes)
         goto done;
     unsigned palette = half(raw);
-    bool direct = palette >= 32768;
+    bool direct = cover || palette >= 32768;
     if (direct ? bytes != 2 * count : !palette || palette > 256 || bytes < 2 + 2 * palette + count)
         goto done;
     rgb = malloc(3 * count);
@@ -57,12 +57,8 @@ done:
     return rgb;
 }
 
-uint8_t *gallery_page(FILE *f, unsigned page, int *width, int *height)
-{
-    return gallery_open_page(f, page, width, height, NULL);
-}
-
-uint8_t *gallery_open_page(FILE *f, unsigned page, int *width, int *height, IpkBody **body)
+static uint8_t *page_image(FILE *f, unsigned page, int *width, int *height, IpkBody **body,
+                           bool browser)
 {
     if (body)
         *body = NULL;
@@ -79,8 +75,24 @@ uint8_t *gallery_open_page(FILE *f, unsigned page, int *width, int *height, IpkB
             return NULL;
         limit = word(h);
     }
-    if (at < 516 + 4 * n || at > limit || limit - at < 4 || fseek(f, at, SEEK_SET) ||
-        fread(h, 1, 4, f) != 4 || word(h) > limit - at - 4)
+    if (at < 516 + 4 * n || at > limit || limit - at < 4)
+        return NULL;
+    // EXT0 between the page index and first body stores a direct BGR555
+    // cover. Corrupt or unsupported covers must not hide valid pages.
+    unsigned index_end = 516 + 4 * n;
+    if (browser && at - index_end >= 20 && !fseek(f, index_end, SEEK_SET) &&
+        fread(h, 1, 20, f) == 20 && !memcmp(h, "EXT0", 4)) {
+        unsigned w = word(h + 4), ht = word(h + 8), packed = word(h + 16);
+        if (w && ht && w <= 256 && ht <= 256 && w * ht <= 49152 && packed <= at - index_end - 20) {
+            uint8_t *cover = unpack(f, w * ht, word(h + 12), packed, true);
+            if (cover) {
+                *width = w;
+                *height = ht;
+                return cover;
+            }
+        }
+    }
+    if (fseek(f, at, SEEK_SET) || fread(h, 1, 4, f) != 4 || word(h) > limit - at - 4)
         return NULL;
     at += 4 + word(h);
     struct {
@@ -100,12 +112,13 @@ uint8_t *gallery_open_page(FILE *f, unsigned page, int *width, int *height, IpkB
         preview[j].size = bytes;
         at += bytes;
     }
-    for (int i = 3; i >= 0; i--) {
+    for (int k = 0; k < 4; k++) {
+        int i = browser ? k : 3 - k;
         unsigned w = preview[i].w, hgt = preview[i].h;
         if (!w || !hgt || w > 256 || hgt > 256 || w * hgt > 49152 || !preview[i].size ||
             fseek(f, preview[i].offset, SEEK_SET))
             continue;
-        uint8_t *pixels = unpack(f, w * hgt, preview[i].raw, preview[i].size);
+        uint8_t *pixels = unpack(f, w * hgt, preview[i].raw, preview[i].size, false);
         if (pixels) {
             if (body)
                 *body = ipk_open(f, at, limit);
@@ -114,6 +127,9 @@ uint8_t *gallery_open_page(FILE *f, unsigned page, int *width, int *height, IpkB
             return pixels;
         }
     }
+    // Avoid scanning/decompressing an entire picture on cursor idle.
+    if (browser)
+        return NULL;
     IpkBody *native = ipk_open(f, at, limit);
     uint8_t *fit = ipk_fit(native, width, height);
     if (body && fit)
@@ -121,6 +137,21 @@ uint8_t *gallery_open_page(FILE *f, unsigned page, int *width, int *height, IpkB
     else
         ipk_close(native);
     return fit;
+}
+
+uint8_t *gallery_open_page(FILE *f, unsigned page, int *width, int *height, IpkBody **body)
+{
+    return page_image(f, page, width, height, body, false);
+}
+
+uint8_t *gallery_page(FILE *f, unsigned page, int *width, int *height)
+{
+    return gallery_open_page(f, page, width, height, NULL);
+}
+
+uint8_t *gallery_cover(FILE *f, int *width, int *height)
+{
+    return page_image(f, 0, width, height, NULL, true);
 }
 
 // Bounded scanline path for uncompressed 24/32 bit bitmaps above the normal

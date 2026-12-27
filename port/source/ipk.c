@@ -29,7 +29,7 @@ IpkBody *ipk_open(FILE *f, unsigned at, unsigned limit)
     uint8_t b[128];
     if (!f || at > limit || limit - at < 16 || fseek(f, at, SEEK_SET) || fread(b, 1, 16, f) != 16)
         return NULL;
-    unsigned w = word(b), h = word(b + 4), cols = word(b + 8), rows = half(b + 12),
+    unsigned w = word(b), h = word(b + 4), cols = half(b + 8), rows = half(b + 12),
              mode = half(b + 14);
     if (!w || !h || w > 10000 || h > 10000 || cols != (w + 63) / 64 || rows != (h + 63) / 64 ||
         mode > 1)
