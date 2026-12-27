@@ -28,6 +28,8 @@ Physical results are still pending. These checks use a separate folder and leave
 | 14 Two streams | Start at low volume. Listen for a steady tone on the first track, then seek. The second track is silent. |
 | 15 Progressive | Expect red on the left and blue on the right. Zoom, pan and go back. |
 | 16 Picture book | Press A to zoom the red and blue checkerboard. Pan across several squares. R switches to a gray pattern. Try A, X and Y on both pages. |
+| 17 Split scans and 18 CMYK | Both should show red on the left and blue on the right. Check the colors at the bottom too. |
+| 19 No previews | Expect the same patterns as file 16. The player builds each preview from tiles. If prompted to launch an external app, press X to open once in MoonShell-next. |
 
 After a playback test, press **B** to stop, **SELECT** for Options, then **START** for Playback checks. Photograph that screen before starting another track. The longest service gap measures how long the player went between audio updates. A late gap is a warning, not proof of an audible dropout.
 

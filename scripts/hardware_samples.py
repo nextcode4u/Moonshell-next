@@ -13,7 +13,7 @@ def ffmpeg(*args):
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", *map(str, args)], check=True)
 
 
-def picture_book():
+def picture_book(previews=True):
     """Two 512 by 384 pages with checkerboard previews and native tile data."""
     pack = struct.pack
 
@@ -26,7 +26,9 @@ def picture_book():
         colors = (0x801f, 0xfc00) if not variant else (0x9084, 0xef7b)
         name = f"Page {variant + 1}".encode('utf-16le') + bytes(4)
         page = bytearray(pack('<I', len(name)) + name)
-        for width in (48, 64, 192, 256):
+        if not previews:
+            page += bytes(4 * 20)
+        for width in ((48, 64, 192, 256) if previews else ()):
             height = width * 3 // 4
             raw = b''.join(pack('<H', colors[(x*8//width + y*6//height) % 2])
                            for y in range(height) for x in range(width))
@@ -123,6 +125,9 @@ def samples(root, long_test=False):
     fixture = Path(__file__).resolve().parents[1] / 'port/tests/progressive.py'
     subprocess.run([sys.executable, fixture, root / '15 Progressive.jpg'], check=True)
     (root / '16 Picture book.ipk').write_bytes(picture_book())
+    subprocess.run([sys.executable, fixture, root / '17 Split scans.jpg', 'split'], check=True)
+    subprocess.run([sys.executable, fixture, root / '18 CMYK.jpg', 'cmyk'], check=True)
+    (root / '19 No previews.ipk').write_bytes(picture_book(previews=False))
     lines = [f"Line {n:03} / bookmark test" for n in range(1, 90)]
     (root / "05 Bookmark.txt").write_text("\n".join(lines), encoding="ascii")
     (root / "06 Unicode.txt").write_text("東京 / café\n" + "\n".join(lines),
