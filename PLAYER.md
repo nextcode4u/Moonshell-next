@@ -114,7 +114,7 @@ Press A to edit a copy of an ASCII or UTF-8 file up to 128 KiB. The cursor and b
 
 ## Voice recorder
 
-Open `moonshell-recorder.nds`. Press A to record up to 30 seconds, A to stop, then A to save or B to discard. Clips go in `/Recordings` as numbered WAV files. START exits while idle.
+Open `moonshell-recorder.nds`. Press A to record up to 30 seconds, then A to stop. Press X to listen before saving. X stops the preview and keeps the clip in memory. Press A to save or B to discard. Clips go in `/Recordings` as numbered WAV files. START exits while idle.
 
 ## Morning timer and storage check
 

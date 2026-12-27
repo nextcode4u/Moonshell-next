@@ -30,7 +30,8 @@ After a playback test, press **B** to stop, **SELECT** for Options, then **START
 
 - During WAV playback, close the lid for five seconds. Reopen, wait a few seconds and try pause and resume. Repeat three times. Compare the sound with a run that did not use the lid.
 - On DSi SD, open **Channel check.argv** in Gloam. Confirm the WAV starts directly and note where START returns you.
-- In the recorder, use A to start, stop and save. Make two clips, then play both in the player’s `Recordings` folder. Confirm the first survived.
+- In the morning timer, check the beep and a custom PCM alarm.wav. Use X to preview, arm it for the next minute, then test snooze and cancellation.
+- In the recorder, use A to start and stop. Use X to listen twice, then A to save. Make two clips, then play both in the player’s `Recordings` folder. Confirm the first survived.
 - For a longer check, play your own DPG for 30 minutes. Compare lip sync at the beginning and end. Try your own MIDI with a small SoundFont and a game-music file you know well.
 
 Record the console, launcher, SD or flashcart model, file, elapsed time, what happened and whether it repeats. Do not include personal files or recordings in a public report.

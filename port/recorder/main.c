@@ -90,6 +90,9 @@ int main(void)
                 return 1;
         }
     }
+    soundEnable();
+    int channel = -1;
+    unsigned remaining = 0;
     const char *message = ui(UI_READY);
     char path[48];
     unsigned last = ~0u;
@@ -97,10 +100,20 @@ int main(void)
         swiWaitForVBlank();
         scanKeys();
         unsigned k = keysDown();
+        // A preview never changes the captured clip. Stop it before saving,
+        // discarding or allowing the microphone to reuse the sample buffer.
+        bool playing = channel >= 0;
+        if (playing && ((k & (KEY_X | KEY_A | KEY_B | KEY_START)) || !--remaining)) {
+            soundKill(channel);
+            channel = -1;
+            message = ui(UI_STOPPED);
+            last = ~0u;
+        }
         if ((k & KEY_START) && !used && !recording)
             break;
         if (recording && ((k & (KEY_A | KEY_B | KEY_START)) || used >= CAPACITY)) {
             stop();
+            last = ~0u;
             message = used ? ui(UI_STOPPED) : ui(UI_MIC);
         } else if (!recording && used) {
             if (k & KEY_A) {
@@ -112,6 +125,12 @@ int main(void)
             } else if (k & KEY_B) {
                 used = 0;
                 message = ui(UI_BACK_OUT);
+            } else if ((k & KEY_X) && !playing && used >= 4) {
+                unsigned bytes = used & ~3u;
+                DC_FlushRange(samples, bytes);
+                channel = soundPlaySample(samples, SoundFormat_16Bit, bytes, RATE, 96, 64, false, 0);
+                remaining = (bytes * 60 + 2 * RATE - 1) / (2 * RATE);
+                message = ui(channel < 0 ? UI_FAILED : UI_LISTEN);
             }
         } else if (!recording && (k & KEY_A)) {
             DC_FlushRange(mic, sizeof(mic));
@@ -123,7 +142,7 @@ int main(void)
                 message = ui(UI_RECORDING);
         }
         unsigned sec = used / (2 * RATE);
-        if (last == sec && !k && used < CAPACITY)
+        if (last == sec && !k)
             continue;
         last = sec;
         consoleClear();
@@ -131,7 +150,8 @@ int main(void)
         if (recording)
             printf(" A %s", ui(UI_STOP));
         else if (used)
-            printf(" A %s WAV\n B %s", ui(UI_SAVE_COPY), ui(UI_DISCARD));
+            printf(" X %s\n A %s WAV\n B %s", ui(channel < 0 ? UI_LISTEN : UI_STOP),
+                   ui(UI_SAVE_COPY), ui(UI_DISCARD));
         else
             printf(" A %s\n START %s", ui(UI_RECORD), ui(UI_EXIT));
     }
