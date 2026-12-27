@@ -446,7 +446,9 @@ static void draw(void)
         uint16_t ink = skin_ink(INK_READER, false);
         BG_PALETTE[16 + 15] = ink;
         consoleSetColor(&top, 1);
-        reader_render(wall, ink);
+        ReaderResult result = reader_render(wall, ink);
+        if (result != READER_OK)
+            notice = tr(result == READER_ERROR ? UI_READ_ERROR : UI_NEXT_LIMIT);
         consoleSetColor(&top, CONSOLE_WHITE);
     }
     preview_idle = 0;
@@ -756,7 +758,7 @@ static bool confirm_app(const char *application, const char *media)
     bool ipk = ext && !strcasecmp(ext, ".ipk");
     if (ipk) {
         consoleSetCursor(&bottom, 3, 14);
-        printf("X Moonshell-next IPK");
+        printf("X %s", tr(UI_NATIVE_IPK));
     }
     skin_confirm(sub);
     consoleSetCursor(&bottom, 4, 20);
@@ -1523,11 +1525,6 @@ static void choose_encoding(void)
     }
 }
 
-static int padding(unsigned lang, Label key, int cells)
-{
-    const char *s = translated(lang, key);
-    return cells + (int)strlen(s) - (int)label_cells(s);
-}
 static void options(void)
 {
     static Preferences draft;
@@ -1552,32 +1549,33 @@ static void options(void)
         if (redraw) {
             header(&bottom, translated(draft.language, UI_OPTIONS));
             for (int i = 0; i < total; i++) {
-                consoleSetCursor(&bottom, 1, 2 + 2 * i);
+                const char *name = translated(draft.language, names[i]);
+                const char *value;
+                char seconds[8];
+                if (!i)
+                    value = translated(draft.language, UI_NAME);
+                else if (i == 1)
+                    value = translated(draft.language, UI_ONCE + draft.order);
+                else if (i == total - 1) {
+                    snprintf(seconds, sizeof seconds, "%u s", draft.screen_timeout);
+                    value = draft.screen_timeout ? seconds : translated(draft.language, UI_OFF);
+                } else {
+                    bool on = *values[i - 1] != inverted[i - 1];
+                    skin_check(sub, i, on);
+                    value = translated(draft.language, on ? UI_ON : UI_OFF);
+                }
+                int line = 2 + 2 * i;
+                bool rtl = draft.language == 8;
                 consoleSetColor(&bottom, current == i ? CONSOLE_YELLOW : CONSOLE_WHITE);
-                if (i == total - 1) {
-                    printf("%c %-*s ", i == current ? '>' : ' ',
-                           padding(draft.language, UI_TIMEOUT, 19),
-                           translated(draft.language, UI_TIMEOUT));
-                    if (draft.screen_timeout)
-                        printf("%u s", draft.screen_timeout);
-                    else
-                        printf("%s", translated(draft.language, UI_OFF));
-                    continue;
+                if (current == i) {
+                    consoleSetCursor(&bottom, rtl ? 31 : 1, line);
+                    putchar(rtl ? '<' : '>');
                 }
-                if (i == 1) {
-                    printf("%c %-*s %s", i == current ? '>' : ' ',
-                           padding(draft.language, UI_ORDER, 17),
-                           translated(draft.language, UI_ORDER),
-                           translated(draft.language, UI_ONCE + draft.order));
-                    continue;
-                }
-                if (i >= 2)
-                    skin_check(sub, i, *values[i - 1] != inverted[i - 1]);
-                Label value =
-                    (i == 0) ? UI_NAME : (*values[i - 1] != inverted[i - 1] ? UI_ON : UI_OFF);
-                printf("%c %-*s %s", i == current ? '>' : ' ',
-                       padding(draft.language, names[i], i == 0 ? 15 : 19),
-                       translated(draft.language, names[i]), translated(draft.language, value));
+                int end = i >= 2 && i < total - 1 ? 28 : 31;
+                consoleSetCursor(&bottom, rtl ? end - label_cells(name) : 3, line);
+                printf("%s", name);
+                consoleSetCursor(&bottom, rtl ? 2 : end - label_cells(value), line);
+                printf("%s", value);
             }
             consoleSetColor(&bottom, CONSOLE_LIGHT_CYAN);
             consoleSetCursor(&bottom, 1, 20);
@@ -1806,7 +1804,7 @@ static bool startup_buttons(void)
     bool wrong = false;
     consoleSelect(&bottom);
     consoleClear();
-    printf("\n Moonshell-next\n\n A B X Y L R\n\n\n\n START %s", tr(UI_EXIT));
+    printf("\n %s\n A B X Y L R\n\n\n\n START %s", tr(UI_START_KEYS), tr(UI_EXIT));
     for (;;) {
         consoleSetCursor(&bottom, 1, 4);
         for (unsigned i = 0; sequence[i]; i++)

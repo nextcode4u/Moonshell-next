@@ -356,13 +356,11 @@ const char *encoding_name(Encoding enc)
 }
 const char *reader_encoding(void) { return encoding_name(encoding); }
 
-void reader_render(uint16_t *screen, uint16_t ink)
+ReaderResult reader_render(uint16_t *screen, uint16_t ink)
 {
     more = false;
-    if (fseek(file, pages[page], SEEK_SET)) {
-        printf(" Read failed");
-        return;
-    }
+    if (!file || page >= page_capacity || fseek(file, pages[page], SEEK_SET))
+        return READER_ERROR;
     int x = 0, y = 0;
     while (y < (glyphs ? 13 : 20)) {
         int ch = read_codepoint(file, encoding);
@@ -407,10 +405,15 @@ void reader_render(uint16_t *screen, uint16_t ink)
         }
     }
     long pos = ftell(file);
-    if (pos > pages[page] && pos < length && reader_reserve(page + 2)) {
+    if (pos < 0 || ferror(file))
+        return READER_ERROR;
+    if (pos > pages[page] && pos < length) {
+        if (!reader_reserve(page + 2))
+            return READER_FULL;
         pages[page + 1] = pos;
         more = true;
     }
+    return READER_OK;
 }
 
 uint32_t reader_layout(void)

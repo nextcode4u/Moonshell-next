@@ -134,3 +134,8 @@ LABEL(UI_LISTEN,14,"Listen","Escuchar","Ecouter","Anhoeren","Ascolta","Ouvir","B
 LABEL(UI_RINGTONE,15,"Alarm sound","Sonido","Sonnerie","Weckton","Suoneria","Som do alarme","Wekkergeluid","Heratysaani")
 LABEL(UI_TONE,12,"Beep","Pitido","Bip","Piepton","Bip","Bipe","Pieptoon","Piippaus")
 LABEL(UI_FREE,14,"Free","Libre","Libre","Frei","Libero","Livre","Vrij","Vapaana")
+LABEL(UI_NATIVE_IPK,24,"Open IPK here","Abrir IPK aqui","Ouvrir IPK ici","IPK hier oeffnen","Apri IPK qui","Abrir IPK aqui","IPK hier openen","Avaa IPK tassa")
+LABEL(UI_DIAG_SAVE,24,"Save report","Guardar informe","Sauver le rapport","Bericht speichern","Salva rapporto","Salvar relatorio","Rapport opslaan","Tallenna raportti")
+LABEL(UI_START_KEYS,27,"Enter startup buttons","Introduce la secuencia","Entrez la combinaison","Tastenfolge eingeben","Inserisci la sequenza","Digite a sequencia","Voer knoppenreeks in","Anna nappainsarja")
+LABEL(UI_READ_ERROR,24,"Read failed","Error de lectura","Lecture impossible","Lesefehler","Lettura fallita","Erro de leitura","Leesfout","Lukuvirhe")
+LABEL(UI_NEXT_LIMIT,29,"Page limit or memory full","Limite de paginas o memoria","Limite de pages ou memoire","Seitenlimit oder RAM voll","Limite pagine o memoria","Limite de paginas ou memoria","Pagina of geheugenlimiet","Sivu tai muisti taynna")

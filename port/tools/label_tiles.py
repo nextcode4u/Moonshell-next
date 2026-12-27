@@ -57,7 +57,19 @@ for lang,text in zip(lines[::2],lines[1::2]):
     assert len(text.split('|'))==len(keys)
     for (key,width),value in zip(keys,text.split('|')):
         if lang=='ar' and key!='UI_WEEK':
-            codes=[tile(g) for g in shaped(value)]
+            # Reuse the same joined word across Arabic-only labels. Keep
+            # mixed button/digit runs together so RAQM handles their order.
+            if ' ' in value and all(c == ' ' or 0x600 <= ord(c) < 0x700 for c in value):
+                words = [list(shaped(word)) for word in reversed(value.split())]
+                if sum(map(len, words)) + len(words)-1 <= int(width):
+                    codes=[]
+                    for word in words:
+                        if codes: codes.append(' ')
+                        codes.extend(tile(g) for g in word)
+                else:
+                    codes=[tile(g) for g in shaped(value)]
+            else:
+                codes=[tile(g) for g in shaped(value)]
         elif lang=='ar':
             codes=['   '.join(tile(next(shaped(c))) for c in value.split())]
         else:
@@ -69,7 +81,7 @@ for lang,text in zip(lines[::2],lines[1::2]):
                 else: codes.append(tile(font[c]))
         if len(codes)>int(width):raise ValueError((lang,key,value,len(codes),width))
         table[key]=''.join(codes)
-    assert len(mapping)<=640
+    assert len(mapping)<=640, (lang,len(mapping))
     print(lang,len(mapping))
     tables[lang]=table
 with (root/'source/label_tiles.inc').open('w') as out:
