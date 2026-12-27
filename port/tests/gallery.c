@@ -1,4 +1,5 @@
 #include "../source/gallery.h"
+#include "../source/expansion.h"
 #include <assert.h>
 #include <stdlib.h>
 #define STBI_ONLY_PNG
@@ -7,6 +8,10 @@
 static void check_body(void)
 {
     static uint16_t screen[256 * 192];
+    for (int mask = 0; mask < 8; mask++)
+        assert(expansion_allowed(mask & 1,mask & 2,mask & 4) == (mask == 2));
+    void *pool = malloc(ipk_pool_size());
+    assert(pool);
     FILE *f = fopen("tiles.ipk", "rb");
     assert(f && gallery_count(f) == 5);
     for (int page = 0; page < 5; page++) {
@@ -15,6 +20,11 @@ static void check_body(void)
         uint8_t *preview = gallery_open_page(f, page, &w, &h, &p);
         assert(preview && w == 2 && h == 1 && p);
         free(preview);
+        if (page == 4) {
+            assert(!ipk_set_pool(p,pool,ipk_pool_size()-1));
+            assert(ipk_set_pool(p,pool,ipk_pool_size()));
+            assert(!ipk_set_pool(p,pool,ipk_pool_size()));
+        }
         if (page == 1) {
             assert(ipk_width(p) == 64 && ipk_height(p) == 64);
             assert(ipk_draw(p, screen, 100, 0, 0));
@@ -37,6 +47,7 @@ static void check_body(void)
         ipk_close(p);
     }
     fclose(f);
+    free(pool);
     puts("PASS native IPK tiles, DCT coefficients, panning, zoom, corruption and page bounds");
 }
 

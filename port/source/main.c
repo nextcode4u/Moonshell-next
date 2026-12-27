@@ -611,7 +611,8 @@ static void draw(void)
         if (zoom)
             printf("\n %u%%", zoom);
         if (picture_count)
-            printf("\n L/R IPK %u/%u", picture_index + 1, picture_count);
+            printf("\n L/R IPK %u/%u%s", picture_index + 1, picture_count,
+                   picture_expanded() ? " Slot-2" : "");
     }
     if (mode == IMAGE && photo_preview)
         printf("\n\n %s", tr(UI_PREVIEW));

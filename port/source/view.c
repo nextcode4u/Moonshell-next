@@ -1,5 +1,6 @@
 #include <nds.h>
 #include "view.h"
+#include "expansion.h"
 #include "gallery.h"
 #include "photo.h"
 #include "art.h"
@@ -23,6 +24,30 @@ static unsigned orientation, original_width, original_height;
 bool photo_preview;
 static FILE *archive;
 static IpkBody *body;
+static void *expanded;
+bool picture_expanded(void) { return expanded != NULL; }
+
+static void close_body(void)
+{
+    ipk_close(body);
+    body = NULL;
+    if (expanded) {
+        slot2_free(expanded);
+        expanded = NULL;
+    }
+}
+
+static void expand_body(void)
+{
+    if (!body || !plugins.expansion || !expansion_detect() ||
+        peripheralSlot2RamSize() < ipk_pool_size() + 4096)
+        return;
+    void *pool = slot2_malloc(ipk_pool_size());
+    if (pool && !ipk_set_pool(body, pool, ipk_pool_size()))
+        slot2_free(pool);
+    else
+        expanded = pool;
+}
 unsigned picture_count, picture_index;
 static int last_w, last_h;
 
@@ -72,8 +97,7 @@ void picture_draw(unsigned zoom, int dx, int dy)
         if (ipk_draw(body, screen, zoom, left, top))
             return;
         // A damaged or unsupported tile should not strand the reader.
-        ipk_close(body);
-        body = NULL;
+        close_body();
         photo_preview = true;
         last_w = last_h = left = top = 0;
         picture_draw(zoom, 0, 0);
@@ -172,6 +196,7 @@ bool picture_open(const char *path)
         rewind(f);
         pixels = stbi_load_from_file(f, &width, &height, &channels, 3);
     }
+    expand_body();
     photo_preview = !pixels || (picture_count && !body);
     if (!pixels)
         pixels = embedded(f, info, &width, &height);
@@ -213,8 +238,9 @@ bool picture_move(int step)
     if (!rgb)
         return false;
     stbi_image_free(pixels);
-    ipk_close(body);
+    close_body();
     body = next_body;
+    expand_body();
     photo_preview = !body;
     pixels = rgb;
     width = original_width = w;
@@ -228,8 +254,7 @@ void picture_close(void)
 {
     if (archive)
         fclose(archive);
-    ipk_close(body);
-    body = NULL;
+    close_body();
     archive = NULL;
     picture_count = 0;
     stbi_image_free(pixels);

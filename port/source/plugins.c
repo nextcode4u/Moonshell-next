@@ -131,6 +131,8 @@ void plugins_read(FILE *f)
             if (!strcasecmp(key, "SlowDiskAccess") && value <= 1)
                 options.slow_disk = value;
         } else if (section == SYSTEM) {
+            if (!strcasecmp(key, "UseSlot2RAM") && value <= 1)
+                options.expansion = value;
             if (!strcasecmp(key, "ChildrenMode") && value <= 1)
                 options.children = value;
         } else if (section == REPEAT) {

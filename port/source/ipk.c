@@ -5,7 +5,7 @@
 #include <string.h>
 
 extern int stbi_zlib_decode_buffer(char *, int, const char *, int);
-enum { SIDE = 64, MAX_RAW = 384 + 192 * 64, MAX_PACKED = MAX_RAW + 128, CACHE = 24 };
+enum { SIDE = 64, MAX_RAW = 384 + 192 * 64, MAX_PACKED = MAX_RAW + 128, CACHE = 24, EXPANDED = 64 };
 typedef struct {
     unsigned id, stamp;
     uint16_t pixels[SIDE * SIDE];
@@ -15,7 +15,8 @@ struct IpkBody {
     unsigned w, h, columns, rows, mode, limit, indexed, clock;
     uint16_t quant[64];
     uint8_t input[MAX_PACKED], raw[MAX_RAW];
-    Tile *tiles[CACHE];
+    Tile *tiles[EXPANDED];
+    bool borrowed;
     unsigned offset[];
 };
 static unsigned half(const uint8_t *b) { return b[0] + 256u * b[1]; }
@@ -60,9 +61,23 @@ IpkBody *ipk_open(FILE *f, unsigned at, unsigned limit)
             p->quant[i] = half(b + 2 * i);
     return p;
 }
+unsigned ipk_pool_size(void) { return EXPANDED * sizeof(Tile); }
+bool ipk_set_pool(IpkBody *p, void *pool, unsigned bytes)
+{
+    if (!p || !pool || (uintptr_t)pool % _Alignof(Tile) || p->borrowed || p->clock ||
+        bytes < ipk_pool_size())
+        return false;
+    p->borrowed = true;
+    for (int i = 0; i < EXPANDED; i++) {
+        p->tiles[i] = (Tile *)pool + i;
+        p->tiles[i]->stamp = p->tiles[i]->id = 0;
+    }
+    return true;
+}
+
 void ipk_close(IpkBody *p)
 {
-    if (p)
+    if (p && !p->borrowed)
         for (int i = 0; i < CACHE; i++)
             free(p->tiles[i]);
     free(p);
@@ -156,7 +171,7 @@ static Tile *fetch(IpkBody *p, unsigned id)
     if (id >= p->rows * p->columns)
         return NULL;
     Tile **slot = &p->tiles[0];
-    for (int i = 0; i < CACHE; i++) {
+    for (int i = 0; i < (p->borrowed ? EXPANDED : CACHE); i++) {
         Tile *t = p->tiles[i];
         if (t && t->id == id + 1) {
             t->stamp = ++p->clock;
@@ -189,7 +204,9 @@ static Tile *fetch(IpkBody *p, unsigned id)
     if (!*slot)
         *slot = malloc(sizeof(Tile));
     if (!*slot)
-        slot = &p->tiles[CACHE - 1];
+        for (int i = 0; i < CACHE; i++)
+            if (p->tiles[i] && (!*slot || p->tiles[i]->stamp < (*slot)->stamp))
+                slot = &p->tiles[i];
     if (!*slot)
         return NULL;
     Tile *t = *slot;

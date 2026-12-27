@@ -3,6 +3,7 @@
 #include <string.h>
 int main(void)
 {
+    assert(!plugins.expansion);
     assert(plugin_extension(".mp4") && !plugin_extension(".3gp"));
     FILE *f = tmpfile();
     assert(f);
@@ -18,7 +19,7 @@ int main(void)
           "0\nGBS_EnabledMultiTrack=0\nAY_EnabledMultiTrack=0\nKSS_EnabledMultiTrack=0\nHES_"
           "MaxTrackNumber=32\n",
           f);
-    fputs("[System]\nChildrenMode=1\nChildrenMode=2\n[Other]\nChildrenMode=0\n", f);
+    fputs("[System]\nUseSlot2RAM=1\nUseSlot2RAM=2\nChildrenMode=1\nChildrenMode=2\n[Other]\nChildrenMode=0\n", f);
     fputs("[FileList]\nWhenMusicShowMP3Cnt=0\n[TextPlugin]\nAlwayUseTextEditor=1\n[DiskAdapter]"
           "\nSlowDiskAccess=1\n[Other]\nSlowDiskAccess=0\n",
           f);
@@ -29,7 +30,7 @@ int main(void)
     plugins_read(f);
     fclose(f);
     assert(!plugin_extension(".MP4") && plugin_extension(".3GP") && plugin_extension(".m4a"));
-    assert(plugins.children && plugins.edit_text && plugins.folder_player && plugins.slow_disk);
+    assert(plugins.expansion && plugins.children && plugins.edit_text && plugins.folder_player && plugins.slow_disk);
     assert(plugins.manual_order && !strcmp(plugins.startup_buttons, "ABXYLR"));
     assert(plugins.repeat_delay == 40 && plugins.repeat_rate == 10);
     assert(plugins.midi_volume == 85 && plugins.midi_voices == 4 && plugins.game_seconds == 90);

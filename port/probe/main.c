@@ -1,4 +1,5 @@
 #include "../source/ui_locale.h"
+#include "../source/expansion.h"
 // Read-only port bring-up. Keep the historical source tree intact.
 #include <dirent.h>
 #include <errno.h>
@@ -66,7 +67,10 @@ static void probe(void)
             printf("%.30s\n", entry->d_name);
     }
     closedir(dir);
-    printf("A %s\nX %s\nSTART %s\n", ui(UI_RESCAN), ui(UI_SCAN), ui(UI_EXIT));
+    printf("A %s\nX %s\n", ui(UI_RESCAN), ui(UI_SCAN));
+    if (!isDSiMode())
+        printf("Y Slot-2 RAM\n");
+    printf("START %s\n", ui(UI_EXIT));
 }
 
 int main(void)
@@ -81,6 +85,15 @@ int main(void)
             scanKeys();
             if (keysDown() & KEY_START)
                 return 0;
+            if ((keysDown() & KEY_Y) && !isDSiMode()) {
+                consoleClear();
+                if (expansion_detect())
+                    printf("Slot-2: %.23s\n%lu KiB\n", peripheralSlot2GetName(),
+                           (unsigned long)peripheralSlot2RamSize() / 1024);
+                else
+                    printf("Slot-2 RAM: %s\n", ui(UI_NONE));
+                printf("A %s\nSTART %s", ui(UI_BACK), ui(UI_EXIT));
+            }
             if (keysDown() & KEY_X)
                 check();
             if (keysDown() & KEY_A)
