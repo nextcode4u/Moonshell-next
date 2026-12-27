@@ -97,6 +97,8 @@ static enum Kind kind(const char *path)
         return OTHER;
     if (!strcasecmp(e, ".nds"))
         return plugins.children ? OTHER : APP;
+    if (plugins.internal_ipk && !strcasecmp(e, ".ipk"))
+        return IMAGE;
     if (!plugins.children && handler_for(path))
         return EXTERNAL;
     if (!strcasecmp(e, ".skn"))
