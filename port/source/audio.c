@@ -3,6 +3,7 @@
 #include <string.h>
 #include <strings.h>
 #include "audio.h"
+#include "mp3_index.h"
 #include "segment.h"
 #include "dpg_clock.h"
 #include "performance.h"
@@ -112,6 +113,7 @@ static unsigned char compressed[16384 + MAD_BUFFER_GUARD];
 static bool movie;
 static unsigned remaining;
 static unsigned pcm_index, first, end, bitrate;
+static Mp3Index mp3;
 static bool mpeg, final_block, running, eof;
 static mm_stream stream;
 static unsigned position, drained, seek_floor;
@@ -320,6 +322,7 @@ void audio_close(void)
     file = NULL;
     running = mpeg = movie = paused = eof = final_block = false;
     rate = position = drained = pcm_index = seek_floor = 0;
+    mp3 = (Mp3Index){0};
 }
 
 static void start(void)
@@ -418,10 +421,6 @@ bool audio_open(const char *path)
         if (size < 10)
             goto fail;
         end = size;
-        rewind(file);
-        unsigned char tag[10];
-        if (fread(tag, 1, 10, file) != 10)
-            goto fail;
         first = 0;
         if (ext && !strcasecmp(ext, ".dpg")) {
             uint32_t h[7];
@@ -448,18 +447,17 @@ bool audio_open(const char *path)
                 start();
                 return true;
             }
-        } else if (!memcmp(tag, "ID3", 3)) {
-            for (int i = 6; i < 10; i++) {
-                if (tag[i] & 128)
-                    goto fail;
-                first = first * 128 + tag[i];
-            }
-            first += 10;
+        } else if (!mpeg_start(file, end, &first)) {
+            audio_error = "Invalid MPEG audio";
+            goto fail;
         }
         if (first >= end || !reset_mpeg(first))
             goto fail;
         rate = synth.pcm.samplerate;
         bitrate = frame.header.bitrate;
+        if (!movie && frame.header.layer == MAD_LAYER_III && input.this_frame == compressed &&
+            input.next_frame && input.next_frame > compressed)
+            mp3 = mp3_index(compressed, input.next_frame - compressed, end - first);
         if (!bitrate || rate < 8000 || rate > 48000)
             goto fail;
     }
@@ -485,6 +483,8 @@ unsigned audio_length(void)
         return game_seconds;
     if (vorbis || flac || tta || wma)
         return decoded_frames / rate;
+    if (mp3.samples)
+        return mp3.samples / rate;
     return mpeg ? (uint64_t)(end - first) * 8 / bitrate : wave.bytes / wave.stride / rate;
 }
 
@@ -492,7 +492,9 @@ static bool seek_compressed(unsigned target)
 {
     unsigned skip = 0;
     uint64_t offset = (uint64_t)target * bitrate / 8;
-    if (movie && frame.header.layer == MAD_LAYER_II)
+    if (mp3.samples)
+        offset = mp3_offset(&mp3, position);
+    else if (movie && frame.header.layer == MAD_LAYER_II)
         offset = dpg_mp2_offset(position, rate, bitrate, &skip);
     if (offset >= end - first)
         return false;
