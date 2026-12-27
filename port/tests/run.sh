@@ -133,3 +133,8 @@ if [ -f "$base/../filesys/fishell2/skins/default.skn" ]; then
     set -- "$base/../filesys/fishell2/skins/default.skn" "$@"
 fi
 "$dir/check" MoonShell2.skn FishShell2.skn "$@"
+if [ "${CHECK_ROW_PIXELS:-0}" = 1 ]; then
+    cc -std=c11 -O1 -fsanitize=address,undefined -no-pie "$base/tests/skin_rows.c" \
+        "$base/source/skin.c" -lm -o "$dir/rows"
+    python3 "$base/tests/skin_rows.py" "$dir/rows" "$@"
+fi

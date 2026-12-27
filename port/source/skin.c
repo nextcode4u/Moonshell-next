@@ -162,7 +162,7 @@ static bool draw_layer_from(const Layer *layer, uint16_t *dst, int x, int y, uns
             if (end - p < 2 * n)
                 return false;
             for (unsigned i = 0; i < n; i++, p += 2, col++) {
-                if (!dst || row < first || row >= stop || (w == 256 && (row == 0 || row == h - 1)))
+                if (!dst || row < first || row >= stop)
                     continue;
                 uint16_t *out = dst + (y + (int)row) * 256 + x + col;
                 unsigned fg = half(p), bg = *out, result = 0x8000;
@@ -276,13 +276,13 @@ bool skin_playing(uint16_t *dst, unsigned row, bool large)
 {
     if (row >= (large ? DOUBLE_ROWS : SINGLE_ROWS))
         return false;
-    return part(large ? PLAY_LARGE : PLAY_SMALL, dst, 0, LIST_TOP - 1 + row * (large ? 32 : 16));
+    int rows = large ? DOUBLE_ROWS : SINGLE_ROWS;
+    return part(large ? PLAY_LARGE : PLAY_SMALL, dst, 0, list_top(rows) + row * list_pitch(rows));
 }
 
-enum { TRACK_TOP = LIST_TOP + 14, TRACK_HEIGHT = 192 - 14 - TRACK_TOP };
 static int grip_height(int count, int rows)
 {
-    int h = TRACK_HEIGHT * rows / count;
+    int h = (178 - list_top(rows) - 14) * rows / count;
     return h < 10 ? 10 : h;
 }
 
@@ -293,12 +293,12 @@ void skin_scroll(uint16_t *dst, int count, int rows, int cursor)
     if (rows <= 0 || count <= rows || cursor < 0 || cursor >= count)
         return;
     int h = grip_height(count, rows);
-    int top = TRACK_TOP + (TRACK_HEIGHT - h) * cursor / (count - 1);
-    for (int y = LIST_TOP; y < 192; y++)
+    int top = (list_top(rows) + 14) + ((178 - list_top(rows) - 14) - h) * cursor / (count - 1);
+    for (int y = list_top(rows); y < 192; y++)
         for (int x = 242; x < 256; x++)
             dst[y * 256 + x] = 0xaca4;
     for (int i = 0; i < 2; i++) {
-        int y = i ? 178 : LIST_TOP;
+        int y = i ? 178 : list_top(rows);
         bool down = pressed >= y && pressed < y + 14;
         if (!(down && part(i ? DOWN_ACTIVE : UP_ACTIVE, dst, 242, y)) &&
             !part(i ? DOWN : UP, dst, 242, y))
@@ -306,7 +306,7 @@ void skin_scroll(uint16_t *dst, int count, int rows, int cursor)
                 for (int x = 249 - j; x <= 249 + j; x++)
                     dst[(y + (i ? 9 - j : 4 + j)) * 256 + x] = 0xffff;
     }
-    if (pressed >= TRACK_TOP && pressed < 178 && active.part[TOP_ACTIVE].data &&
+    if (pressed >= (list_top(rows) + 14) && pressed < 178 && active.part[TOP_ACTIVE].data &&
         active.part[MID_ACTIVE].data && active.part[BOTTOM_ACTIVE].data) {
         part(TOP_ACTIVE, dst, 242, top);
         for (int j = 4; j < h - 4; j++)
@@ -328,12 +328,12 @@ int scroll_target(int cursor, int count, int rows, int y)
 {
     if (rows <= 0 || count <= rows)
         return cursor;
-    if (y < TRACK_TOP)
+    if (y < (list_top(rows) + 14))
         return cursor > 0 ? cursor - 1 : 0;
-    if (y >= TRACK_TOP + TRACK_HEIGHT)
+    if (y >= 178)
         return cursor < count - 1 ? cursor + 1 : count - 1;
-    int h = grip_height(count, rows), span = TRACK_HEIGHT - h;
-    int offset = y - TRACK_TOP - h / 2;
+    int h = grip_height(count, rows), span = (178 - list_top(rows) - 14) - h;
+    int offset = y - (list_top(rows) + 14) - h / 2;
     if (offset <= 0)
         return 0;
     if (offset >= span)
@@ -348,9 +348,10 @@ bool skin_item(uint16_t *dst, unsigned row, unsigned kind, bool large, bool sele
     unsigned side = large ? 32 : 16;
     if (kind >= 8 || row >= (large ? DOUBLE_ROWS : SINGLE_ROWS) || !walls || !skin_rows(large))
         return false;
-    unsigned y = LIST_TOP + row * side;
+    int rows = large ? DOUBLE_ROWS : SINGLE_ROWS;
+    unsigned y = list_top(rows) + row * list_pitch(rows) + 1;
     uint16_t *area = dst + y * 256;
-    memcpy(area, walls + PIXELS + y * 256, side * 256 * 2);
+    memcpy(area - 256, walls + PIXELS + (y - 1) * 256, (side + 2) * 256 * 2);
     draw_layer(&active.layers[large][selected ? 7 : 6], dst, 0, y - 1, 256, side + 2);
     if (kind < 6)
         draw_layer(&active.layers[large][kind], dst, 4, y, side, side);
@@ -389,7 +390,9 @@ static void read_colors(Art *art, FILE *f, unsigned offset, unsigned stored, uns
         raw[bytes] = 0;
         // Names follow the original skin_colortbl.h. FileNameText occurs
         // in more than one section, so a bare key is not sufficient.
-        static const struct { const char *section, *key; } keys[INK_COUNT] = {
+        static const struct {
+            const char *section, *key;
+        } keys[INK_COUNT] = {
             [INK_FILE] = {"[FileList]", "FileNameText"},
             [INK_FOLDER] = {"[FileList]", "FolderNameText"},
             [INK_SELECTED] = {"[FileList]", "SelectText"},

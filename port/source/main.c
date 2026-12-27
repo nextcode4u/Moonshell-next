@@ -546,8 +546,12 @@ static void draw(void)
             consoleSetCursor(&bottom, 0, 2);
         }
         char path[1024];
+        if (rows == DOUBLE_ROWS) {
+            consoleSetCursor(&bottom, 0, 1);
+            printf("                               ");
+        }
+        consoleSetCursor(&bottom, queue ? 1 : 0, rows == DOUBLE_ROWS ? 1 : 2);
         if (queue) {
-            consoleSetCursor(&bottom, 1, 2);
             printf("X %s  B %s", tr(queue_all ? UI_SONGS : UI_FILE_FOLDER), tr(UI_BACK));
         } else if (getcwd(path, sizeof(path)))
             label(path + (strlen(path) > 30 ? strlen(path) - 30 : 0), 30);
@@ -564,20 +568,21 @@ static void draw(void)
                 BG_PALETTE_SUB[slot * 16 + 15] = color;
                 consoleSetColor(&bottom, slot);
                 bool marked = queue && item == cursor && skin_playing(sub, i % rows, large);
-                consoleSetCursor(&bottom, large ? 5 : 3,
-                                 4 + (i % rows) * (large ? 4 : 2) + (large ? 1 : 0));
-                if (!label_bitmap(sub, large ? 40 : 24, 32 + (i % rows) * (large ? 32 : 16) + 2, 12,
+                int y = list_top(rows) + (i % rows) * list_pitch(rows);
+                int line = (y + (large ? 8 : 5) + 4) / 8;
+                consoleSetCursor(&bottom, large ? 5 : 3, line);
+                if (!label_bitmap(sub, large ? 40 : 24, y + (large ? 5 : 3), 12,
                                   1, color, items[item].name))
                     label(items[item].name, large ? 24 : 26);
                 if (queue && item == cursor && !marked) {
-                    consoleSetCursor(&bottom, 29, 4 + (i % rows) * (large ? 4 : 2));
+                    consoleSetCursor(&bottom, 29, line);
                     printf("*");
                 }
                 if (large) {
-                    consoleSetCursor(&bottom, 5, 6 + (i % rows) * 4);
+                    consoleSetCursor(&bottom, 5, (y + 24) / 8);
                     printf("%s", tr(UI_FILE_FOLDER + items[item].kind));
                     if (items[item].kind != FOLDER) {
-                        consoleSetCursor(&bottom, 19, 6 + (i % rows) * 4);
+                        consoleSetCursor(&bottom, 19, (y + 24) / 8);
                         file_size(items[item].bytes);
                     }
                 }
@@ -994,7 +999,7 @@ static void queue_input(unsigned k)
     if (k & KEY_TOUCH) {
         touchPosition touch;
         touchRead(&touch);
-        if (touch.py < LIST_TOP) {
+        if (touch.py < list_top(rows)) {
             close_queue();
             return;
         }
@@ -1003,7 +1008,7 @@ static void queue_input(unsigned k)
             queue_dirty = true;
             return;
         }
-        int row = (touch.py - LIST_TOP) / (rows == PLAIN_ROWS ? 8 : large ? 32 : 16);
+        int row = (touch.py - list_top(rows)) / list_pitch(rows);
         int index = queue_cursor / rows * rows + row;
         if (row >= rows || index >= queue_count)
             return;
@@ -1287,7 +1292,7 @@ static bool pen(unsigned keys)
             previous = y = last = p.py;
             velocity = 0;
             active = true;
-            scrolling = x >= 242 && y >= LIST_TOP && count > rows;
+            scrolling = x >= 242 && y >= list_top(rows) && count > rows;
             drag = scrolling;
             if (scrolling) {
                 skin_press(y);
@@ -1297,10 +1302,10 @@ static bool pen(unsigned keys)
             return false;
         }
         if (scrolling) {
-            if (y < 46 || y >= 178)
+            if (y < list_top(rows) + 14 || y >= 178)
                 return false;
             int target = scroll_target(cursor, count, rows,
-                                       p.py < 46    ? 46
+                                       p.py < list_top(rows) + 14 ? list_top(rows) + 14
                                        : p.py > 177 ? 177
                                                     : p.py);
             if (target == cursor)
@@ -1317,9 +1322,9 @@ static bool pen(unsigned keys)
         velocity = (velocity + dy * 8) / 2;
         if (abs(p.py - y) > 5 || abs(p.px - x) > 5)
             drag = true;
-        if (!drag || !count || y < LIST_TOP || y >= 192)
+        if (!drag || !count || y < list_top(rows) || y >= 192)
             return false;
-        int height = rows == PLAIN_ROWS ? 8 : large ? 32 : 16;
+        int height = list_pitch(rows);
         int steps = (last - p.py) / height;
         if (!steps)
             return false;
@@ -1340,7 +1345,7 @@ static bool pen(unsigned keys)
         return true;
     }
     if (drag) {
-        if (y >= LIST_TOP && count && abs(velocity) >= 40)
+        if (y >= list_top(rows) && count && abs(velocity) >= 40)
             motion = (Flick){velocity, 0};
         return false;
     }
@@ -1358,13 +1363,13 @@ static bool pen(unsigned keys)
         update_rows();
         return true;
     }
-    if (y >= 16 && y < 32 && !plugins.children) {
+    if (y >= 16 && y < list_top(rows) && !plugins.children) {
         accessories();
         return true;
     }
-    if (y < 32)
+    if (y < list_top(rows))
         return false;
-    int r = (y - 32) / (rows == PLAIN_ROWS ? 8 : large ? 32 : 16);
+    int r = (y - list_top(rows)) / list_pitch(rows);
     int index = cursor / rows * rows + r;
     if (r >= rows || index >= count)
         return false;
@@ -1864,7 +1869,7 @@ int main(int argc, char **argv)
             if (k || keysHeld() || mode != FOLDER)
                 motion = (Flick){0};
             if (motion.speed) {
-                int step = flick_step(&motion, rows == PLAIN_ROWS ? 8 : large ? 32 : 16);
+                int step = flick_step(&motion, list_pitch(rows));
                 if (step) {
                     int next = cursor + step;
                     if (next < 0 || next >= count)

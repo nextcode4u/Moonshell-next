@@ -7,7 +7,17 @@ void skin_draw(uint16_t *dst, bool sub, int row);
 bool skin_rows(bool large);
 bool skin_item(uint16_t *dst, unsigned row, unsigned kind, bool large, bool selected);
 
-enum { LIST_TOP = 32, PLAIN_ROWS = 19, SINGLE_ROWS = 10, DOUBLE_ROWS = 5 };
+enum { LIST_TOP = 32, PLAIN_ROWS = 19, SINGLE_ROWS = 9, DOUBLE_ROWS = 5 };
+
+// Classic item backgrounds include a one-pixel border above and below the icon.
+static inline int list_pitch(int rows)
+{
+    return rows == SINGLE_ROWS ? 18 : rows == DOUBLE_ROWS ? 34 : 8;
+}
+static inline int list_top(int rows)
+{
+    return rows == SINGLE_ROWS || rows == DOUBLE_ROWS ? 192 - rows * list_pitch(rows) : LIST_TOP;
+}
 
 void skin_check(uint16_t *dst, unsigned row, bool on);
 void skin_confirm(uint16_t *dst);
