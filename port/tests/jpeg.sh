@@ -7,3 +7,5 @@ for fixture in '3072x1536 yuvj420p 384 192' '1026x514 yuvj422p 257 129' '641x333
         -frames:v 1 -pix_fmt "$2" -threads 1 "$dir/photo.jpg"
     "$dir/jpeg" "$dir/photo.jpg" "$3" "$4"
 done
+python3 tests/progressive.py "$dir/progressive.jpg"
+"$dir/jpeg" "$dir/progressive.jpg" 384 192

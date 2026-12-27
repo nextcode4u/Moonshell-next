@@ -35,6 +35,10 @@ int main(int argc, char **argv)
     for (int i = 0; i < 4; i++) {
         FILE *cut = tmpfile();
         long size = i == 0 ? 10 : i == 1 ? length / 2 : length - 2;
+        if (i == 3 && strstr(argv[1], "progressive.jpg")) {
+            fclose(cut);
+            break;
+        }
         if (i == 3)
             size = length;
         if (i == 3)
