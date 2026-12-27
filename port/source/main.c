@@ -740,7 +740,8 @@ static void back(void)
     mode = FOLDER;
 }
 
-static void confirm_app(const char *application, const char *media)
+// True only when the user requests the built-in IPK viewer for this opening.
+static bool confirm_app(const char *application, const char *media)
 {
     skin_draw(sub, true, -1);
     selected_row = -2;
@@ -750,6 +751,12 @@ static void confirm_app(const char *application, const char *media)
     if (media) {
         printf("\n\n ");
         label(media, 89);
+    }
+    const char *ext = media ? strrchr(media, '.') : NULL;
+    bool ipk = ext && !strcasecmp(ext, ".ipk");
+    if (ipk) {
+        consoleSetCursor(&bottom, 3, 14);
+        printf("X Moonshell-next IPK");
     }
     skin_confirm(sub);
     consoleSetCursor(&bottom, 4, 20);
@@ -761,19 +768,21 @@ static void confirm_app(const char *application, const char *media)
         scanKeys();
         unsigned k = keysDown();
         if (k & (KEY_START | KEY_B))
-            return;
+            return false;
+        if (ipk && (k & KEY_X))
+            return true;
         if (k & KEY_TOUCH) {
             touchPosition touch;
             touchRead(&touch);
             int hit = skin_confirm_hit(touch.px, touch.py);
             if (hit < 0)
-                return;
+                return false;
             if (hit > 0)
                 k = KEY_A;
         }
         if (k & KEY_A) {
             notice = handoff(application, media);
-            return;
+            return false;
         }
     }
 }
@@ -786,20 +795,20 @@ static bool absolute_item(const char *name, char path[MEDIA_PATH])
                      folder[strlen(folder) - 1] == '/' ? "" : "/", name);
     return n > 0 && n < MEDIA_PATH;
 }
-static void launch_app(const char *path, const char *media)
+static bool launch_app(const char *path, const char *media)
 {
     char app[MEDIA_PATH], cwd[MEDIA_PATH];
     if (!getcwd(cwd, sizeof cwd) || !strchr(cwd, '/')) {
         notice = "Storage unavailable";
-        return;
+        return false;
     }
     *strchr(cwd, '/') = 0;
     int n = snprintf(app, sizeof app, "%s%s", cwd, path);
     if (n <= 0 || n >= MEDIA_PATH) {
         notice = tr(UI_BAD_PATH);
-        return;
+        return false;
     }
-    confirm_app(app, media);
+    return confirm_app(app, media);
 }
 static void accessory_list(void)
 {
@@ -902,11 +911,13 @@ static void open_item(void)
     if (item.kind == EXTERNAL) {
         char data[MEDIA_PATH];
         const char *app = handler_for(item.name);
-        if (!app || !absolute_item(item.name, data))
+        if (!app || !absolute_item(item.name, data)) {
             notice = tr(UI_MISSING);
-        else
-            launch_app(app, data);
-        return;
+            return;
+        }
+        if (!launch_app(app, data))
+            return;
+        item.kind = IMAGE;
     }
     if (item.kind == APP) {
         char path[MEDIA_PATH];
