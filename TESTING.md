@@ -18,6 +18,14 @@ The host tests need Linux, FFmpeg, Python 3 and C/C++ compilers with AddressSani
 
 Run `bash scripts/build_test.sh` in a complete Git checkout with BlocksDS 2.1.0, GCC, Python 3, zip and unzip. The script exports HEAD, runs the host suite, rebuilds all four targets and compares the compiled ARM7 with the SDK core. It keeps link maps and the diagnostic outside the installable ZIP. Uncommitted changes are excluded.
 
+## Media and launcher checks
+
+- A 3072 × 1536 baseline JPEG without an embedded thumbnail opened in both DS and DSi mode in melonDS. The DS run also covered zoom and returning to the file. Host tests cover 4:2:0, 4:2:2 and 4:4:4 color, odd dimensions, short input and the progressive fallback.
+- Two interleaved WMA streams and video with WMA audio passed host frequency and seek tests. The two-track file played in DS emulation. Video in ASF files is skipped.
+- The skin tests include six more color keys for the reader, bookmarks and launcher. The original zlib startup file still loads. The palette LZSS16 tests use generated frames, overlapping copies, cancellation and malformed lengths.
+- The DS recorder displayed recording, preview, stop and save for a three-second clip. The alarm recognized a PCM file, started and stopped preview, armed and cancelled. Listening and real microphone capture remain hardware checks.
+- The optional [large ARM9 probe](port/tests/large_arm9) checks a 3 MiB array inside the executable. Build it with `make -C port/tests/large_arm9`, then launch `large-arm9.nds` from the player. Both storage paths in melonDS reported a complete read. This complements the 8 MiB NitroFS test below. Large ARM7 sections and nonstandard returns remain untested.
+
 ## Storage and compatibility pass
 
 In melonDS, the DS image had a FAT16 volume and a WAV spread over 47 extents. The DSi image had FAT32 with 32 KiB clusters and a WAV in 94 extents. Each also contained 999 text files. Both listed 1,000 items and returned to the selected file after playback. The DSi test used silent PCM. The DS test used the stereo channel fixture.

@@ -29,8 +29,8 @@ once the full behavior inventory is available. Keep hardware results separate.
 | Reader | Encoding picker, CP932, touch paging and four bookmarks | More real documents, missing glyphs and editor coverage |
 | Languages | 132 labels across all 15 choices | Untranslated strings, Arabic layout and native review |
 | Preferences | Key repeat, game audio, MIDI, simplified ChildrenMode, optional startup buttons and slow-card buffering | Original password format, cache behavior, logging and expansion accessories |
-| Utilities | Recorder, alarm, accessories and read-only file scan | Alarm sound, recorder input, original disk checks and external tools |
-| Launcher | Direct NDS, argv, EXT0 output and cooperative return and an 8 MiB NitroFS payload in melonDS | Physical cards, large ARM sections and nonstandard exits |
+| Utilities | Recorder preview, WAV alarm, accessories and read-only file scan | Real mic and speaker checks, original disk checks and external tools |
+| Launcher | Direct NDS, argv, EXT0, cooperative return, 3 MiB ARM9 and 8 MiB NitroFS samples in melonDS | Physical cards, large ARM7 sections and nonstandard exits |
 | Devices | DS and DSi emulation | Physical DLDI and DSi SD, lid, memory and sustained playback |
 
 ## Next checks
