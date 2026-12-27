@@ -12,3 +12,5 @@ typedef struct {
 bool mpeg_start(FILE *file, unsigned end, unsigned *start);
 Mp3Index mp3_index(const uint8_t *frame, unsigned size, unsigned available);
 unsigned mp3_offset(const Mp3Index *index, unsigned samples);
+// Return the first verified Layer III header, or size if synchronization fails.
+unsigned mp3_sync(const uint8_t *buffer, unsigned size, unsigned rate);

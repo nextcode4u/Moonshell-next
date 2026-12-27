@@ -501,6 +501,17 @@ static bool seek_compressed(unsigned target)
         offset = dpg_mp2_offset(position, rate, bitrate, &skip);
     if (offset >= end - first)
         return false;
+    if (!movie && frame.header.layer == MAD_LAYER_III && offset) {
+        unsigned bytes = end - first - offset;
+        if (bytes > 8192)
+            bytes = 8192;
+        if (fseek(file, first + offset, SEEK_SET) || fread(compressed, 1, bytes, file) != bytes)
+            return false;
+        unsigned aligned = mp3_sync(compressed, bytes, rate);
+        if (aligned == bytes)
+            return false;
+        offset += aligned;
+    }
     if (movie)
         remaining = end - first - offset;
     if (!reset_mpeg(first + offset))

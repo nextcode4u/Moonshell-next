@@ -7,6 +7,17 @@ int main(int argc, char **argv)
     unsigned char tag[48] = "ID3\003\000\000\000\000\000\000ID3\004\000\020";
     FILE *f = tmpfile();
     unsigned at;
+    unsigned char stream[1600] = {0xff, 0xfd, 0x6a, 0x6f, 0xff, 0xfb, 0x94, 0};
+    for (int j = 0; j < 3; j++)
+        memcpy(stream + 66 + 384 * j, "\xff\xfb\x94\x64", 4);
+    assert(mp3_sync(stream, sizeof stream, 48000) == 66);
+    assert(mp3_sync(stream, sizeof stream, 44100) == sizeof stream);
+    for (unsigned n = 0; n < 66 + 3 * 384; n++)
+        assert(mp3_sync(stream, n, 48000) == n);
+    unsigned char lsf[600] = {0};
+    for (int j = 0; j < 3; j++)
+        memcpy(lsf + 17 + 192 * j, "\xff\xf3\x84\x00", 4);
+    assert(mp3_sync(lsf, sizeof lsf, 24000) == 17);
     assert(f && fwrite(tag, 1, sizeof tag, f) == sizeof tag);
     assert(mpeg_start(f, sizeof tag, &at) && at == 30);
     assert(!mpeg_start(f, 28, &at));

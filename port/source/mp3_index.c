@@ -88,3 +88,42 @@ unsigned mp3_offset(const Mp3Index *index, unsigned sample)
     unsigned fraction = ((scaled % index->samples) * (to - from) << 16) / index->samples;
     return ((uint64_t)((from << 16) + fraction) * index->bytes) >> 24;
 }
+
+static unsigned frame_bytes(const uint8_t *p, unsigned rate)
+{
+    static const uint16_t kbps[2][16] = {
+        {0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0},
+        {0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0}};
+    static const unsigned rates[4] = {44100, 48000, 32000, 0};
+    if (p[0] != 255 || (p[1] & 0xe6) != 0xe2 || !rate)
+        return 0;
+    unsigned v = p[1] >> 3 & 3;
+    if (v == 1 || (rates[p[2] >> 2 & 3] >> (v == 3 ? 0 : v == 2 ? 1 : 2)) != rate)
+        return 0;
+    unsigned br = kbps[v == 3][p[2] >> 4];
+    return br ? (v == 3 ? 144000u : 72000u) * br / rate + ((p[2] >> 1) & 1) : 0;
+}
+
+unsigned mp3_sync(const uint8_t *buffer, unsigned size, unsigned rate)
+{
+    // A seek can land in arbitrary compressed data. Verify three consecutive
+    // headers so embedded sync-like bytes cannot switch layer or sample rate.
+    if (size < 12)
+        return size;
+    for (unsigned i = 0; i <= size - 4; i++) {
+        if (buffer[i] != 255)
+            continue;
+        unsigned pos = i;
+        for (int n = 0; n < 3; n++) {
+            unsigned bytes = frame_bytes(buffer + pos, rate);
+            if (!bytes || bytes > size - pos)
+                break;
+            if (n == 2)
+                return i;
+            pos += bytes;
+            if (pos > size - 4)
+                break;
+        }
+    }
+    return size;
+}
