@@ -103,7 +103,7 @@ static const struct {
     {"mp_seekbar_on.b15", 256, 48},
 };
 typedef struct {
-    uint16_t text[3];
+    uint16_t text[INK_COUNT];
     Layer setup[WALL_COUNT];
     unsigned offset[WALL_COUNT], cached;
     char path[1024];
@@ -324,6 +324,16 @@ static uint32_t word(const unsigned char *p)
     return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24;
 }
 
+static char *trim(char *s)
+{
+    while (*s == ' ' || *s == '\t')
+        s++;
+    char *end = s + strlen(s);
+    while (end > s && (end[-1] == ' ' || end[-1] == '\t'))
+        *--end = 0;
+    return s;
+}
+
 static void read_colors(Art *art, FILE *f, unsigned offset, unsigned stored, unsigned bytes)
 {
     if (!bytes || bytes > 16384 || stored > 17408)
@@ -332,22 +342,38 @@ static void read_colors(Art *art, FILE *f, unsigned offset, unsigned stored, uns
     if (raw && src && !fseek(f, offset, SEEK_SET) && fread(src, 1, stored, f) == stored &&
         stbi_zlib_decode_buffer(raw, bytes, src, stored) == (int)bytes) {
         raw[bytes] = 0;
-        bool list = false;
-        const char *keys[] = {"FileNameText", "FolderNameText", "SelectText"};
-        for (char *line = strtok(raw, "\r\n"); line; line = strtok(NULL, "\r\n")) {
-            if (*line == '[')
-                list = !strcasecmp(line, "[FileList]");
-            if (!list)
+        // Names follow the original skin_colortbl.h. FileNameText occurs
+        // in more than one section, so a bare key is not sufficient.
+        static const struct { const char *section, *key; } keys[INK_COUNT] = {
+            [INK_FILE] = {"[FileList]", "FileNameText"},
+            [INK_FOLDER] = {"[FileList]", "FolderNameText"},
+            [INK_SELECTED] = {"[FileList]", "SelectText"},
+            [INK_READER] = {"[TextView]", "MainText"},
+            [INK_BOOK_TITLE] = {"[TextView]", "BookmarkMenu_TitleText"},
+            [INK_BOOK_EMPTY] = {"[TextView]", "BookmarkMenu_Empty"},
+            [INK_BOOK_PAGE] = {"[TextView]", "BookmarkMenu_Exists"},
+            [INK_APP] = {"[Launch]", "FileNameText"},
+            [INK_APP_EMPTY] = {"[Launch]", "EmptyText"},
+        };
+        const char *section = "";
+        char *start = bytes >= 3 && !memcmp(raw, "\xef\xbb\xbf", 3) ? raw + 3 : raw;
+        for (char *line = strtok(start, "\r\n"); line; line = strtok(NULL, "\r\n")) {
+            line = trim(line);
+            if (*line == '[') {
+                section = line;
                 continue;
+            }
             char *val = strchr(line, '=');
             if (!val)
                 continue;
             *val++ = 0;
+            val = trim(val);
+            line = trim(line);
             if (strlen(val) != 6 || strspn(val, "0123456789abcdefABCDEF") != 6)
                 continue;
             unsigned rgb = strtoul(val, NULL, 16);
-            for (int i = 0; i < 3; i++)
-                if (!strcasecmp(line, keys[i]))
+            for (int i = 0; i < INK_COUNT; i++)
+                if (!strcasecmp(section, keys[i].section) && !strcasecmp(line, keys[i].key))
                     art->text[i] =
                         0x8000 | (rgb >> 19) | ((rgb >> 6) & 0x3e0) | ((rgb << 7) & 0x7c00);
         }
@@ -358,7 +384,14 @@ static void read_colors(Art *art, FILE *f, unsigned offset, unsigned stored, uns
 
 uint16_t skin_text(bool light, bool folder, bool selected)
 {
-    uint16_t c = active.text[selected ? 2 : folder];
+    return skin_ink(selected ? INK_SELECTED : folder ? INK_FOLDER : INK_FILE, light);
+}
+
+uint16_t skin_ink(enum SkinInk id, bool light)
+{
+    uint16_t c = (unsigned)id < INK_COUNT ? active.text[id] : 0;
+    if (id == INK_SELECTED && !c)
+        c = active.text[INK_FILE];
     unsigned brightness = (c & 31) + 2 * ((c >> 5) & 31) + ((c >> 10) & 31);
     if (c && (light ? brightness <= 48 : brightness >= 76))
         return c;

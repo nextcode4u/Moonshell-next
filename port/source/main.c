@@ -441,7 +441,11 @@ static void draw(void)
     if (mode == TEXT) {
         header(&top, tr(UI_READER));
         skin_panel(wall, PAGE_WALL);
-        reader_render(wall);
+        uint16_t ink = skin_ink(INK_READER, false);
+        BG_PALETTE[16 + 15] = ink;
+        consoleSetColor(&top, 1);
+        reader_render(wall, ink);
+        consoleSetColor(&top, CONSOLE_WHITE);
     }
     preview_idle = 0;
     if (mode == FOLDER && preview_visible) {
@@ -785,17 +789,22 @@ static void accessories(void)
     for (;;) {
         skin_panel(sub, APP_WALL);
         header(&bottom, tr(UI_APPS));
-        if (!total)
+        if (!total) {
+            BG_PALETTE_SUB[16 + 15] = skin_ink(INK_APP_EMPTY, false);
+            consoleSetColor(&bottom, 1);
             printf(" %s", tr(UI_NONE));
+        }
         int start = current / 4 * 4;
         for (int row = 0; row < 4 && start + row < total; row++) {
             int i = start + row;
             bool light = skin_app_row(sub, row, i == current);
             const char *name = strrchr(accessory(i), '/') + 1;
             consoleSetCursor(&bottom, 2, 4 + row * 4 + (row >= 2));
-            consoleSetColor(&bottom, light ? CONSOLE_BLACK : CONSOLE_WHITE);
+            uint16_t ink = skin_ink(INK_APP, light);
+            BG_PALETTE_SUB[(row + 1) * 16 + 15] = ink;
+            consoleSetColor(&bottom, row + 1);
             putchar(i == current ? '>' : ' ');
-            if (!label_bitmap(sub, 32, 35 + row * 34, 12, 1, light ? 0x8000 : 0xffff, name))
+            if (!label_bitmap(sub, 32, 35 + row * 34, 12, 1, ink, name))
                 label(name, 26);
         }
         consoleSetColor(&bottom, CONSOLE_WHITE);
@@ -1346,11 +1355,14 @@ static void bookmark_slots(bool save)
         skin_panel(sub, save ? SAVE_WALL : LOAD_WALL);
         consoleSelect(&bottom);
         consoleClear();
-        consoleSetColor(&bottom, CONSOLE_WHITE);
+        BG_PALETTE_SUB[16 + 15] = skin_ink(INK_BOOK_TITLE, false);
+        consoleSetColor(&bottom, 1);
         printf(" %s", tr(save ? UI_MARK : UI_GOTO));
         for (int i = 0; i < 4; i++) {
-            consoleSetColor(&bottom,
-                            skin_slot(sub, i, i == current) ? CONSOLE_BLACK : CONSOLE_WHITE);
+            bool light = skin_slot(sub, i, i == current);
+            BG_PALETTE_SUB[(i + 2) * 16 + 15] =
+                skin_ink(pages_at[i] ? INK_BOOK_PAGE : INK_BOOK_EMPTY, light);
+            consoleSetColor(&bottom, i + 2);
             consoleSetCursor(&bottom, 6, 4 + (44 * i + 4) / 8);
             printf("%c %d   ", i == current ? '>' : ' ', i + 1);
             if (pages_at[i])

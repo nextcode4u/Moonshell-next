@@ -258,6 +258,13 @@ int main(int argc, char **argv)
             assert(skin_text(true, false, false) == 0x801f);
             assert(skin_text(false, false, false) == 0xffff);
             assert(skin_text(false, true, true) == 0x83ff);
+            assert(skin_ink(INK_READER, false) == 0xc3ff);
+            assert(skin_ink(INK_APP, false) == 0xffe0);
+            assert(skin_ink(INK_APP_EMPTY, false) == 0x83ff);
+            assert(skin_ink(INK_BOOK_TITLE, false) == 0xffe0);
+            assert(skin_ink(INK_BOOK_PAGE, false) == 0x83ff);
+            assert(skin_ink(INK_BOOK_EMPTY, true) == 0xfc00);
+            assert(skin_ink(INK_BOOK_EMPTY, false) == 0xffff);
         }
         if (strstr(argv[i], "fishell2/skins/default.skn"))
             assert(skin_music_ready());

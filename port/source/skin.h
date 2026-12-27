@@ -15,6 +15,11 @@ void skin_scroll(uint16_t *dst, int count, int rows, int cursor);
 int scroll_target(int cursor, int count, int rows, int y);
 bool skin_transport_ready(void);
 void skin_transport(uint16_t *dst, unsigned seconds, unsigned total, unsigned volume, bool paused);
+enum SkinInk {
+    INK_FILE, INK_FOLDER, INK_SELECTED, INK_READER, INK_BOOK_TITLE, INK_BOOK_EMPTY,
+    INK_BOOK_PAGE, INK_APP, INK_APP_EMPTY, INK_COUNT
+};
+uint16_t skin_ink(enum SkinInk id, bool light);
 uint16_t skin_text(bool light, bool folder, bool selected);
 void skin_options(uint16_t *dst, bool sub);
 bool skin_clock(uint16_t *dst, unsigned hour, unsigned minute, unsigned style);

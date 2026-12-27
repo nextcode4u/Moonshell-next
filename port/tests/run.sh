@@ -116,7 +116,11 @@ for i, name in enumerate(names):
     elif i == 4:
         raw = pack('<HH',16,16) + bytes([0,0]) # invalid zero-length run
     elif i == 5:
-        raw = b'[FileList]\r\nFileNameText=ff0000\r\nSelectText=ffff00\r\n[Other]\nSelectText=000000'
+        raw = (b'\xef\xbb\xbf[FileList]\r\nFileNameText=ff0000\r\nSelectText=ffff00\r\n'
+               b'[Launch]\n FileNameText = 00ffff \nEmptyText=ffff00\n'
+               b'[TextView]\nMainText=ffff80\nBookmarkMenu_TitleText=00ffff\n'
+               b'BookmarkMenu_Exists=ffff00\nBookmarkMenu_Empty=0000ff\n'
+               b'[Other]\nSelectText=000000\nFileNameText=000000')
     packed = zlib.compress(raw)
     directory[16*i:16*i+16] = pack('<IIII',directory.index(name)-1,len(raw),len(packed),
                                     52+len(directory)+len(data))

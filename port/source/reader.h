@@ -24,7 +24,7 @@ extern long pages[512];
 extern bool more;
 bool reader_open(const char *name);
 void reader_close(void);
-void reader_render(uint16_t *screen);
+void reader_render(uint16_t *screen, uint16_t ink);
 bool reader_select(Encoding enc);
 const char *encoding_name(Encoding enc);
 const char *reader_encoding(void);

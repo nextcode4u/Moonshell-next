@@ -334,7 +334,7 @@ const char *encoding_name(Encoding enc)
 }
 const char *reader_encoding(void) { return encoding_name(encoding); }
 
-void reader_render(uint16_t *screen)
+void reader_render(uint16_t *screen, uint16_t ink)
 {
     more = false;
     if (fseek(file, pages[page], SEEK_SET)) {
@@ -376,7 +376,7 @@ void reader_render(uint16_t *screen)
             for (int row = 0; row < 12; row++)
                 for (int col = 0; col < 16; col++)
                     if (g[row] & (1u << col))
-                        screen[(19 + y * 13 + row) * 256 + 4 + x + col] = 0xffff;
+                        screen[(19 + y * 13 + row) * 256 + 4 + x + col] = ink;
             x += w;
             if (x >= 232) {
                 x = 0;
