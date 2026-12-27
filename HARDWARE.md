@@ -12,19 +12,20 @@ Physical results are still pending. These checks use a separate folder and leave
 
 | File | What to check |
 |---|---|
-| 08 Lossless | Compare stereo playback with file 01. Seek both directions, pause and resume. |
-| 09 Vorbis sync | Repeat the channel and seek checks from file 04. |
-| 12 Preview and PCM | Leave highlighted to see the green and blue preview. Open it and compare channel timing before and after a seek. |
-| 10 Mono | Check low-bitrate WMAv1. Both speakers should sound alike. |
-| 11 Stereo | Listen for WMAv2 side changes and test seeking. |
 | 01 Left and right | Sound should start on the left and switch sides every two seconds. Pause with A, press Right once, resume with A and stop with B. The same file should stay selected. |
 | 02 Test pattern | Press A twice. Check that the original view returns without leftover pixels. |
 | 03 Stereo | Check the cover and title. Listen for skips. Press Y, move through the list and press B. The track should keep playing. |
 | 04 Channel sync | The cyan half should match the active speaker. Check the beginning, after seeking and near the end. Wait for the browser to return. |
 | 05 Bookmark | Turn a page, press Y, reopen and press SELECT. Check that the same page returns. |
 | 06 Unicode | With a compatible Japanese bitmap font, check the first line for 東京 and café. Without one, expect fallback characters. |
-| 08 Large photo | Open the color pattern, zoom with X and pan. B should return to the same file. |
-| 09 Two streams | Start at low volume. Listen for a steady tone on the first track, then seek. The second track is silent. |
+| 07 Long sync | Optional 30-minute test. Compare picture and sound near the start, middle and end. |
+| 08 Lossless | Compare stereo playback with file 01. Seek both directions, pause and resume. |
+| 09 Vorbis sync | Repeat the channel and seek checks from file 04. |
+| 10 Mono | Check low-bitrate WMAv1. Both speakers should sound alike. |
+| 11 Stereo | Listen for WMAv2 side changes and test seeking. |
+| 12 Preview and PCM | Leave highlighted to see the green and blue preview. Open it and compare channel timing before and after a seek. |
+| 13 Large photo | Open the color pattern, zoom with X and pan. B should return to the same file. |
+| 14 Two streams | Start at low volume. Listen for a steady tone on the first track, then seek. The second track is silent. |
 
 After a playback test, press **B** to stop, **SELECT** for Options, then **START** for Playback checks. Photograph that screen before starting another track. The longest service gap measures how long the player went between audio updates. A late gap is a warning, not proof of an audible dropout.
 
