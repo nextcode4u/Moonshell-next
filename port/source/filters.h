@@ -3,8 +3,11 @@
 #include "settings.h"
 
 enum {
-    FILTER_HIDDEN = 1, FILTER_SYSTEM = 2, FILTER_EMPTY = 4,
-    FILTER_READONLY = 8, FILTER_ARCHIVE = 16
+    FILTER_HIDDEN = 1,
+    FILTER_SYSTEM = 2,
+    FILTER_EMPTY = 4,
+    FILTER_READONLY = 8,
+    FILTER_ARCHIVE = 16
 };
 
 static inline unsigned file_filters(const FileInfo *f, const Preferences *p, bool private_name)
