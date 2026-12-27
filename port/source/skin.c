@@ -44,6 +44,8 @@ enum {
     SONG_PAUSE,
     SONG_NEXT,
     SONG_STOP,
+    RADIO_OFF,
+    RADIO_ON,
     CHECK_OFF,
     CHECK_ON,
     CONFIRM,
@@ -94,6 +96,8 @@ static const struct {
     {"MP3Cnt_p2_pause.tgf", 64, 40},
     {"MP3Cnt_p3_next.tgf", 64, 40},
     {"MP3Cnt_p2_stop.tgf", 64, 40},
+    {"cmps_RadioOff.tgf", 12, 12},
+    {"cmps_RadioOn.tgf", 12, 12},
     {"cmps_ChkOff.tgf", 13, 13},
     {"cmps_ChkOn.tgf", 13, 13},
     {"cmps_Ok.tgf", 16, 16},
@@ -255,12 +259,33 @@ void skin_check(uint16_t *dst, unsigned row, bool on)
     }
 }
 
-void skin_confirm(uint16_t *dst)
+int skin_radio_hit(unsigned x, unsigned y)
+{
+    if (x >= 256 || y < 20 || y >= 116)
+        return -1;
+    return (int)((y - 20) / 16 + (x / 128) * 6);
+}
+
+void skin_radio(uint16_t *dst, unsigned slot, bool on)
+{
+    if (slot >= 12)
+        return;
+    unsigned x = 4 + slot / 6 * 128, y = 22 + slot % 6 * 16;
+    fill_box(dst, x, y, 12, 12, 0x94a5);
+    if (!part(on ? RADIO_ON : RADIO_OFF, dst, x, y)) {
+        fill_box(dst, x + 1, y + 1, 10, 10, 0xc210);
+        fill_box(dst, x + 3, y + 3, 6, 6, on ? 0x83e0 : 0x8000);
+    }
+}
+
+void skin_confirm(uint16_t *dst) { skin_confirm_press(dst, 0); }
+
+void skin_confirm_press(uint16_t *dst, int pressed)
 {
     for (unsigned i = 0; i < 2; i++) {
         unsigned x = i * 128 + 4;
         fill_box(dst, x, 144, 120, 40, 0xc210);
-        fill_box(dst, x + 1, 145, 118, 38, 0x94a5);
+        fill_box(dst, x + 1, 145, 118, 38, pressed == (i ? -1 : 1) ? 0xa526 : 0x94a5);
         part(i ? CANCEL : CONFIRM, dst, x + 5, 156);
     }
 }

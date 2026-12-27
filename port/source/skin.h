@@ -21,6 +21,9 @@ static inline int list_top(int rows)
 
 void skin_check(uint16_t *dst, unsigned row, bool on);
 void skin_confirm(uint16_t *dst);
+void skin_confirm_press(uint16_t *dst, int pressed);
+void skin_radio(uint16_t *dst, unsigned slot, bool on);
+int skin_radio_hit(unsigned x, unsigned y);
 int skin_confirm_hit(unsigned x, unsigned y);
 bool skin_playing(uint16_t *dst, unsigned row, bool large);
 void skin_press(int y);

@@ -775,9 +775,24 @@ static bool confirm_app(const char *application, const char *media)
             touchPosition touch;
             touchRead(&touch);
             int hit = skin_confirm_hit(touch.px, touch.py);
-            if (hit < 0)
+            if (!hit)
+                continue;
+            skin_confirm_press(sub, hit);
+            int active = hit;
+            while (keysHeld() & KEY_TOUCH) {
+                swiWaitForVBlank();
+                scanKeys();
+                if (!(keysHeld() & KEY_TOUCH))
+                    break;
+                touchRead(&touch);
+                int next = skin_confirm_hit(touch.px, touch.py) == hit ? hit : 0;
+                if (next != active)
+                    skin_confirm_press(sub, active = next);
+            }
+            skin_confirm(sub);
+            if (active < 0)
                 return false;
-            if (hit > 0)
+            if (active > 0)
                 k = KEY_A;
         }
         if (k & KEY_A) {
@@ -1454,13 +1469,17 @@ static void bookmark_slots(bool save)
 }
 static void choose_encoding(void)
 {
+    _Static_assert(ENCODINGS == 12, "encoding picker has two columns of six");
+    selected_row = -2;
+    skin_draw(sub, true, -1);
     int current = encoding;
     bool failed = false, dirty = true;
     while (true) {
         if (dirty) {
             header(&bottom, tr(UI_ENCODING));
             for (int i = 0; i < ENCODINGS; i++) {
-                consoleSetCursor(&bottom, 2, 3 + i);
+                skin_radio(sub, i, i == (int)encoding);
+                consoleSetCursor(&bottom, 2 + i / 6 * 16, 3 + (i % 6) * 2);
                 consoleSetColor(&bottom, i == current ? CONSOLE_YELLOW : CONSOLE_WHITE);
                 printf("%c %s", i == current ? '>' : ' ', encoding_name(i));
             }
@@ -1482,10 +1501,12 @@ static void choose_encoding(void)
             current = (current + ENCODINGS - 1) % ENCODINGS;
         if (k & KEY_DOWN)
             current = (current + 1) % ENCODINGS;
+        if (k & (KEY_LEFT | KEY_RIGHT))
+            current = (current + 6) % ENCODINGS;
         if (k & KEY_TOUCH) {
             touchPosition p;
             touchRead(&p);
-            int i = p.py / 8 - 3;
+            int i = skin_radio_hit(p.px, p.py);
             if (i >= 0 && i < ENCODINGS) {
                 current = i;
                 k = KEY_A;

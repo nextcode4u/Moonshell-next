@@ -237,6 +237,17 @@ int main(int argc, char **argv)
             skin_scroll(bottom, 1000, 10, y);
         }
         skin_press(-1);
+        for (int slot = 0; slot < 12; slot++) {
+            int y = 20 + slot % 6 * 16, x = slot / 6 * 128;
+            assert(skin_radio_hit(x,y)==slot && skin_radio_hit(x+127,y+15)==slot);
+            skin_radio(bottom,slot,false);
+            skin_radio(bottom,slot,true);
+        }
+        assert(skin_radio_hit(0,19)<0 && skin_radio_hit(128,116)<0 && skin_radio_hit(256,25)<0);
+        skin_confirm_press(bottom,1);
+        assert(bottom[146*256+6] != bottom[146*256+134]);
+        skin_confirm_press(bottom,-1);
+        assert(bottom[146*256+6] != bottom[146*256+134]);
         for (int i = PAGE_WALL; i < WALL_COUNT; i++)
             skin_panel(bottom, i);
         for (int i = 0; i < 4; i++)
