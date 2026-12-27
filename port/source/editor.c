@@ -114,7 +114,10 @@ const char *edit_copy(const char *name, bool *saved_copy, uint16_t *screen)
     fclose(f);
     if (failed || n > LIMIT) {
         free(buf);
-        return failed ? ui(UI_BAD_TEXT) : "Editor limit is 128 KiB";
+        if (failed)
+            return ui(UI_BAD_TEXT);
+        snprintf(saved, sizeof saved, "%s (128 KiB)", ui(UI_LIMIT));
+        return saved;
     }
     bool bom = n >= 3 && !memcmp(buf, "\xef\xbb\xbf", 3);
     char *allocation = buf;

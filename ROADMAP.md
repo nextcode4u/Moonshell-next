@@ -27,7 +27,7 @@ once the full behavior inventory is available. Keep hardware results separate.
 | Movies | MP2, Vorbis and PCM WAV in DPG, THM0 previews | Remaining encodings and real-time sync on hardware |
 | Images | EXIF, 50/100/200% zoom, large BMP, baseline JPEG and IPK previews | Oversized progressive JPEGs without thumbnails and full-resolution IPK bodies |
 | Reader | Encoding picker, CP932, touch paging and four bookmarks | More real documents, missing glyphs and editor coverage |
-| Languages | 129 labels across all 15 choices | Untranslated strings, Arabic layout and native review |
+| Languages | 132 labels across all 15 choices | Untranslated strings, Arabic layout and native review |
 | Preferences | Key repeat, game audio, MIDI, simplified ChildrenMode, optional startup buttons and slow-card buffering | Original password format, cache behavior, logging and expansion accessories |
 | Utilities | Recorder, alarm, accessories and read-only file scan | Alarm sound, recorder input, original disk checks and external tools |
 | Launcher | Direct NDS, argv, EXT0 output and cooperative return and an 8 MiB NitroFS payload in melonDS | Physical cards, large ARM sections and nonstandard exits |

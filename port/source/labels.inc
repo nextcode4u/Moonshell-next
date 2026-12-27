@@ -130,3 +130,6 @@ LABEL(UI_FILES,14,"Files","Archivos","Fichiers","Dateien","File","Arquivos","Bes
 LABEL(UI_RESCAN,13,"Refresh","Actualizar","Actualiser","Aktualisieren","Aggiorna","Atualizar","Vernieuwen","Paivita")
 LABEL(UI_STORAGE,16,"Storage","Almacenamiento","Stockage","Speicher","Memoria","Armazenamento","Opslag","Tallennus")
 LABEL(UI_CHECK_LATE,29,"Late gaps can mean skips","Puede haber cortes","Coupures possibles","Aussetzer moeglich","Possibili interruzioni","Possiveis cortes","Mogelijke haperingen","Aani voi patkia")
+LABEL(UI_LISTEN,14,"Listen","Escuchar","Ecouter","Anhoeren","Ascolta","Ouvir","Beluisteren","Kuuntele")
+LABEL(UI_RINGTONE,15,"Alarm sound","Sonido","Sonnerie","Weckton","Suoneria","Som do alarme","Wekkergeluid","Heratysaani")
+LABEL(UI_TONE,12,"Beep","Pitido","Bip","Piepton","Bip","Bipe","Pieptoon","Piippaus")

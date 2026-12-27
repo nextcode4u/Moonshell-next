@@ -73,9 +73,16 @@ static void stop(void)
 int main(void)
 {
     consoleDemoInit()->PrintChar = label_character;
-    printf(" Moonshell-next\n Voice recorder\n\n");
-    if (!fatInitDefault() || !(samples = malloc(CAPACITY))) {
-        printf(" Storage or memory unavailable\n START Exit");
+    bool mounted = fatInitDefault();
+    if (mounted)
+        settings_load();
+    printf(" MoonShell-next\n %s\n\n", ui(UI_VOICE));
+    if (!mounted || !(samples = malloc(CAPACITY))) {
+        if (!mounted)
+            printf(" %s: %s", ui(UI_STORAGE), ui(UI_FAILED));
+        else
+            printf(" %s", ui(UI_MEMORY));
+        printf("\n START %s", ui(UI_EXIT));
         for (;;) {
             swiWaitForVBlank();
             scanKeys();
@@ -83,7 +90,6 @@ int main(void)
                 return 1;
         }
     }
-    settings_load();
     const char *message = ui(UI_READY);
     char path[48];
     unsigned last = ~0u;
