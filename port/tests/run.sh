@@ -58,7 +58,13 @@ b[256+0x82a0*2:258+0x82a0*2]=b'\x42\x30'
 (root/'cp932.tbl').write_bytes(b)
 (root/'cp936.tbl').write_bytes(b'bad')
 (root/'cp1252.tbl').write_bytes(bytes(256)+b'\xac\x20'+bytes(254))
+b = bytearray(65536)
+b[233] = b[0x661f] = 24
+(root/'font12.glf').write_bytes(b+bytes(24)+bytes([1])+bytes(23)+bytes([2])+bytes(23))
+(root/'font12.glw').write_bytes(bytes([8])*65536)
 PYMAP
+cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DFONT_ROOT="."' tests/font.c source/reader.c -o "$dir/font"
+(cd "$dir" && ./font cp932.tbl)
 "$dir/reader"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DROOT="marks"' tests/bookmark.c source/bookmark.c source/reader.c -o "$dir/marks-test"
 cc -std=c11 -fsanitize=address,undefined -no-pie '-DBANK_PATH="bank.sf2"' tests/midi.c source/midi.c source/plugins.c -lm -o "$dir/midi-test"

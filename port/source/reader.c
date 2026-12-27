@@ -27,7 +27,9 @@ bool reader_reserve(unsigned count)
 bool more;
 static FILE *file;
 static unsigned char *glyphs, *widths;
-static uint32_t block[256];
+// Each lookup walks at most 32 byte deltas, even for large CJK font banks.
+static uint32_t block[65536 / 32], layout_hash;
+static unsigned profile;
 static long length, bom;
 static Encoding detected;
 static unsigned char *map;
@@ -164,11 +166,15 @@ static bool font(const char *path)
                 ok = fread(widths, 1, 65536, w) == 65536;
                 fclose(w);
             }
+            // Skip incomplete width tables before reading any width bytes.
             glyphs[0] = 0;
+            layout_hash = 2166136261u;
             unsigned pos = 65536;
-            for (unsigned i = 0; i < 65536; i++) {
-                if (!(i & 255))
-                    block[i >> 8] = pos;
+            for (unsigned i = 0; ok && i < 65536; i++) {
+                if (!(i & 31))
+                    block[i >> 5] = pos;
+                unsigned w = profile == 11 ? reader_advance(i, widths[i]) : widths[i];
+                layout_hash = (layout_hash ^ w) * 16777619u;
                 pos += glyphs[i];
                 if (pos + 24 > (unsigned)size || widths[i] > 17 || (pos & 1))
                     ok = false;
@@ -185,7 +191,6 @@ static bool font(const char *path)
 }
 
 static bool missing;
-static unsigned profile;
 void reader_language(unsigned language)
 {
     if (profile == language || file)
@@ -204,13 +209,16 @@ unsigned reader_advance(unsigned code, unsigned original)
     return code < 128 || (code >= 0xff61 && code <= 0xff9f) ? 6 : 12;
 }
 
+#ifndef FONT_ROOT
+#define FONT_ROOT "/moonshell-next"
+#endif
 static bool reader_font(void)
 {
     if (glyphs)
         return true;
     if (missing)
         return false;
-    if (font("/moonshell-next/font12.glf"))
+    if (font(FONT_ROOT "/font12.glf"))
         return true;
     const char *family = profile == 13                    ? "tfontkor"
                          : profile == 12 || profile == 14 ? "tfontchn"
@@ -231,8 +239,8 @@ static bool reader_font(void)
 
 static const uint16_t *glyph(unsigned ch)
 {
-    unsigned offset = block[ch >> 8];
-    for (unsigned i = ch & ~255u; i <= ch; i++)
+    unsigned offset = block[ch >> 5];
+    for (unsigned i = ch & ~31u; i <= ch; i++)
         offset += glyphs[i];
     return (const uint16_t *)(glyphs + offset);
 }
@@ -418,12 +426,7 @@ ReaderResult reader_render(uint16_t *screen, uint16_t ink)
 
 uint32_t reader_layout(void)
 {
-    if (!widths)
-        return 0;
-    uint32_t hash = 2166136261u;
-    for (unsigned i = 0; i < 65536; i++)
-        hash = (hash ^ (profile == 11 ? reader_advance(i, widths[i]) : widths[i])) * 16777619u;
-    return hash;
+    return widths ? layout_hash : 0;
 }
 
 bool reader_cell(uint16_t *screen, unsigned x, unsigned y, const char *text)
