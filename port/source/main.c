@@ -94,7 +94,7 @@ static const char *skipped_page(unsigned index)
 }
 
 static unsigned zoom;
-static bool preview_visible;
+static bool preview_visible, error_visible;
 static unsigned preview_idle;
 static SleepTimer stop_timer;
 static unsigned remaining_seconds(void)
@@ -554,6 +554,44 @@ static bool folder_locked(void)
     return true;
 }
 
+static bool show_file_error(void)
+{
+    static const Label errors[] = {UI_BAD_DIR, UI_BAD_PATH, UI_READ_ERROR, UI_MISSING,
+                                   UI_BAD_PHOTO, UI_BAD_TEXT, UI_BAD_SKIN, UI_FULL, UI_FAILED};
+    if (!notice)
+        return false;
+    bool error = false;
+    for (unsigned i = 0; i < sizeof errors / sizeof *errors; i++)
+        if (notice == tr(errors[i]))
+            error = true;
+    if (!error)
+        return false;
+    uint16_t ink;
+    if (!skin_error(wall, &ink))
+        return false;
+    BG_PALETTE[16 + 15] = ink;
+    consoleSetColor(&top, 1);
+    // Each non-ASCII label cell is encoded by a pair of tile bytes.
+    unsigned line = 17;
+    for (const char *text = notice; *text && line < 22; line += 2) {
+        consoleSetCursor(&top, 2, line);
+        int count = 0, split = 0;
+        for (int i = 0; i < 21 && text[count]; i++) {
+            if (text[count] == ' ')
+                split = count;
+            count += (unsigned char)text[count] >= 128 && text[count + 1] ? 2 : 1;
+        }
+        if (text[count] && split)
+            count = split;
+        printf("%.*s", count, text);
+        text += count;
+        while (*text == ' ')
+            text++;
+    }
+    consoleSetColor(&top, CONSOLE_WHITE);
+    return true;
+}
+
 static void print_notice(void)
 {
     const char *text = display_notice(notice);
@@ -576,7 +614,7 @@ static void browser_display(bool upper)
 
 static void file_clock(void)
 {
-    if (mode != FOLDER || preview_visible)
+    if (mode != FOLDER || preview_visible || error_visible)
         return;
     static struct tm saved;
     static uint64_t last;
@@ -608,7 +646,8 @@ static void draw(void)
         consoleSetColor(&top, CONSOLE_WHITE);
     }
     preview_idle = 0;
-    if (mode == FOLDER && preview_visible) {
+    if (mode == FOLDER && (preview_visible || error_visible)) {
+        error_visible = false;
         skin_draw(wall, false, -1);
         preview_visible = false;
     }
@@ -658,12 +697,16 @@ static void draw(void)
                     file_size(item->bytes);
                 }
             }
-            file_clock();
+            error_visible = show_file_error();
+            if (!error_visible)
+                file_clock();
             consoleSetCursor(&top, 1, 10);
             printf("%s   %d / %d", isDSiMode() ? "DSi" : "DS", count ? cursor + 1 : 0, count);
             consoleSetCursor(&top, 1, 12);
             printf("%s %d / %d", tr(UI_PAGE), count ? cursor / rows + 1 : 0,
                    (count + rows - 1) / rows);
+        }
+        if (mode == FOLDER && !error_visible) {
             consoleSetCursor(&top, 1, 16);
             consoleSetColor(&top, CONSOLE_LIGHT_CYAN);
             if (plugins.children || *playlist_name)
@@ -2418,7 +2461,7 @@ int main(int argc, char **argv)
                 if (k & KEY_TOUCH)
                     k = media_key();
             }
-            if (mode == FOLDER && count && !prefs.hide_thumbnails &&
+            if (mode == FOLDER && count && !error_visible && !prefs.hide_thumbnails &&
                 (items[cursor].kind == IMAGE || items[cursor].kind == VIDEO) && !keysHeld() && !k &&
                 preview_idle < 30 && ++preview_idle == 30) {
                 skin_clear_clock(wall);

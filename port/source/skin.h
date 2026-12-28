@@ -25,6 +25,7 @@ static inline int list_top(int rows)
 
 bool skin_hold(uint16_t *dst, int x, int y, unsigned frame);
 void skin_check(uint16_t *dst, unsigned row, bool on);
+bool skin_error(uint16_t *dst, uint16_t *ink);
 void skin_confirm(uint16_t *dst);
 void skin_confirm_press(uint16_t *dst, int pressed);
 void skin_radio(uint16_t *dst, unsigned slot, bool on);
@@ -38,7 +39,7 @@ bool skin_transport_ready(void);
 void skin_transport(uint16_t *dst, unsigned seconds, unsigned total, unsigned volume, bool paused);
 enum SkinInk {
     INK_FILE, INK_FOLDER, INK_SELECTED, INK_READER, INK_BOOK_TITLE, INK_BOOK_EMPTY,
-    INK_BOOK_PAGE, INK_APP, INK_APP_EMPTY, INK_COUNT
+    INK_BOOK_PAGE, INK_APP, INK_APP_EMPTY, INK_ERROR, INK_COUNT
 };
 uint16_t skin_ink(enum SkinInk id, bool light);
 uint16_t skin_text(bool light, bool folder, bool selected);

@@ -41,6 +41,16 @@ int main(int argc, char **argv)
             skin_app_row(screen, i, selected);
         assert(fwrite(screen, 2, 49152, stdout) == 49152);
     }
+    skin_draw(screen, false, -1);
+    assert(skin_browser_clock(screen, 2026, 12, 28, 23, 59));
+    uint16_t ink;
+    assert(skin_error(screen, &ink) && (ink & 0x8000));
+    assert(fwrite(screen, 2, 49152, stdout) == 49152);
+    for (int pressed = -1; pressed <= 1; pressed++) {
+        skin_draw(screen, true, -1);
+        skin_confirm_press(screen, pressed);
+        assert(fwrite(screen, 2, 49152, stdout) == 49152);
+    }
     skin_panel(screen, BOOK_PREVIEW);
     assert(fwrite(screen, 2, 49152, stdout) == 49152);
     skin_draw(screen, false, -1);

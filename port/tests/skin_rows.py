@@ -15,7 +15,7 @@ def assets(path):
         key = data[name+1:name+1+data[name]]
         if key.startswith((b'FL_BG_Bottom', b'FL_Single_', b'FL_Double_', b'MP3Cnt_', b'mp_',
                            b'TV_Bookmark_', b'Launch_Item_', b'FLCLK_', b'LongTap_',
-                           b'FL_BG_Top', b'cmps_Radio')):
+                           b'FL_BG_Top', b'cmps_', b'ErrorDialogBG')):
             table[key.decode()] = zlib.decompress(data[pos:pos+size])
     return table
 
@@ -84,6 +84,21 @@ for path in sys.argv[2:]:
             blend(buf, pack[f'Launch_Item_{state}.tgf'], 12, 24+i*34)
         assert tuple(buf) == unpack_from('<49152H', actual), (path, 'apps', selected)
         actual = actual[98304:]
+    buf = [32768 | ((v & 0x739c) >> 2) for v in unpack_from('<49152H', pack['FL_BG_Top.b15'], 8)]
+    blend(buf, pack['ErrorDialogBG.tgf'], 2, 110)
+    assert tuple(buf) == unpack_from('<49152H', actual), (path, 'error panel')
+    actual = actual[98304:]
+    for pressed in (-1, 0, 1):
+        buf = wall.copy()
+        for x, button, state in [(4, 'Ok', 1), (132, 'Cancel', -1)]:
+            for y in range(144, 184):
+                at = y * 256 + x
+                buf[at:at+120] = [0xc210] * 120
+                if 144 < y < 183:
+                    buf[at+1:at+119] = [0xa526 if pressed == state else 0x94a5] * 118
+            blend(buf, pack[f'cmps_{button}.tgf'], x+5, 156)
+        assert tuple(buf) == unpack_from('<49152H', actual), (path, 'confirm', pressed)
+        actual = actual[98304:]
     preview = pack.get('TV_Bookmark_PreviewBG.b15', pack.get('TV_PageBG.b15', pack['FL_BG_Top.b15']))
     expected = tuple(32768 | ((v & 0x739c) >> 2) for v in unpack_from('<49152H', preview, 8))
     assert expected == unpack_from('<49152H', actual), (path, 'bookmark preview')
@@ -112,4 +127,4 @@ for path in sys.argv[2:]:
     assert tuple(buf) == unpack_from('<49152H',actual), (path,'long press and radios')
     actual = actual[98304:]
     assert not actual
-print('PASS folder, music, movie, bookmark, launcher, clock, long-press and radio pixels for', len(sys.argv)-2, 'skins')
+print('PASS folder, music, movie, bookmark, launcher, clock, long-press, error, confirmation and radio pixels for', len(sys.argv)-2, 'skins')

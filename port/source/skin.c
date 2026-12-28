@@ -70,6 +70,7 @@ enum {
     RADIO_ON,
     CHECK_OFF,
     CHECK_ON,
+    ERROR_BG,
     CONFIRM,
     CANCEL,
     PREV,
@@ -135,6 +136,7 @@ static const struct {
     {"cmps_RadioOn.tgf", 12, 12},
     {"cmps_ChkOff.tgf", 13, 13},
     {"cmps_ChkOn.tgf", 13, 13},
+    {"ErrorDialogBG.tgf", 192, 78},
     {"cmps_Ok.tgf", 16, 16},
     {"cmps_Cancel.tgf", 16, 15},
     {"mp_prev.tgf", 64, 64},
@@ -332,6 +334,25 @@ void skin_radio(uint16_t *dst, unsigned slot, bool on)
     }
 }
 
+bool skin_error(uint16_t *dst, uint16_t *ink)
+{
+    // Legacy ErrorDialog.cpp anchors the panel two pixels from the left
+    // and four above the bottom. Sample the composited message area.
+    if (!active.part[ERROR_BG].data)
+        return false;
+    skin_clear_clock(dst);
+    if (!part(ERROR_BG, dst, 2, 110))
+        return false;
+    unsigned brightness = 0;
+    for (unsigned y = 138; y < 170; y += 4)
+        for (unsigned x = 10; x < 186; x += 8) {
+            unsigned c = dst[y * 256 + x];
+            brightness += (c & 31) + 2 * ((c >> 5) & 31) + ((c >> 10) & 31);
+        }
+    *ink = skin_ink(INK_ERROR, brightness > 62 * 8 * 22);
+    return true;
+}
+
 void skin_confirm(uint16_t *dst) { skin_confirm_press(dst, 0); }
 
 void skin_confirm_press(uint16_t *dst, int pressed)
@@ -481,6 +502,7 @@ static void read_colors(Art *art, FILE *f, unsigned offset, unsigned stored, uns
             [INK_BOOK_EMPTY] = {"[TextView]", "BookmarkMenu_Empty"},
             [INK_BOOK_PAGE] = {"[TextView]", "BookmarkMenu_Exists"},
             [INK_APP] = {"[Launch]", "FileNameText"},
+            [INK_ERROR] = {"[ErrorDialog]", "MessageText"},
             [INK_APP_EMPTY] = {"[Launch]", "EmptyText"},
         };
         const char *section = "";
