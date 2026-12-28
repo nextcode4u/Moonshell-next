@@ -56,3 +56,15 @@ cover = zlib.compress(pack('<H', 31 << 10))
 for name, length in [('cover', len(cover)), ('bad-cover', len(cover)+1)]:
     ext = pack('<4s4I', b'EXT0', 1, 1, 2, length) + cover
     Path(name+'.ipk').write_bytes(prefix + pack('<II',1,520+len(ext)) + ext + a)
+
+# Unsupported YUV411 body with and without a thumbnail. No invented tile layout.
+unknown = pack('<IIIHH', 64, 64, 1, 1, 2) + pack('<64H', *([16]*64))
+broken = bytes(84) + unknown
+partial = bytes(4) + a[64:] + pack('<5I', 2, 1, 0, 4, 99999)
+parts = [broken, partial, broken, a + unknown] + [broken] * 4 + [a]
+offset = 516 + 4 * len(parts)
+table = bytearray()
+for part in parts:
+    table.extend(pack('<I', offset))
+    offset += len(part)
+Path('recover.ipk').write_bytes(prefix + pack('<I', len(parts)) + table + b''.join(parts))

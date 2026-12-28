@@ -14,16 +14,17 @@ static long file_size(FILE *f)
         return -1;
     return ftell(f);
 }
-unsigned gallery_count(FILE *f)
+static unsigned page_count(FILE *f, long bytes)
 {
     uint8_t h[16];
-    long bytes = file_size(f);
     if (bytes < 520 || bytes > INT_MAX || fseek(f, 0, SEEK_SET) || fread(h, 1, 16, f) != 16 ||
         memcmp(h, "PackedImages01", 15) || fseek(f, 512, SEEK_SET) || fread(h, 1, 4, f) != 4)
         return 0;
     unsigned n = word(h);
     return n <= 65535 && n <= (bytes - 516) / 4 ? n : 0;
 }
+
+unsigned gallery_count(FILE *f) { return page_count(f, file_size(f)); }
 
 static uint8_t *unpack(FILE *f, unsigned count, unsigned bytes, unsigned packed, bool cover)
 {
@@ -62,8 +63,8 @@ static uint8_t *page_image(FILE *f, unsigned page, int *width, int *height, IpkB
 {
     if (body)
         *body = NULL;
-    unsigned n = gallery_count(f);
     long length = file_size(f);
+    unsigned n = page_count(f, length);
     if (page >= n || length < 0 || fseek(f, 516 + 4 * page, SEEK_SET))
         return NULL;
     uint8_t h[20];
@@ -98,13 +99,22 @@ static uint8_t *page_image(FILE *f, unsigned page, int *width, int *height, IpkB
     struct {
         unsigned offset, w, h, raw, size;
     } preview[4] = {0};
+    // Earlier thumbnails are independently bounded. A damaged later header
+    // invalidates the native body offset, but needn't hide a usable preview.
+    bool complete = true;
     for (unsigned j = 0; j < 4; j++) {
-        if (limit - at < 20 || fseek(f, at, SEEK_SET) || fread(h, 1, 20, f) != 20)
+        if (limit - at < 20) {
+            complete = false;
+            break;
+        }
+        if (fseek(f, at, SEEK_SET) || fread(h, 1, 20, f) != 20)
             return NULL;
         at += 20;
         unsigned bytes = word(h + 16);
-        if (bytes > limit - at)
-            return NULL;
+        if (bytes > limit - at) {
+            complete = false;
+            break;
+        }
         preview[j].offset = at;
         preview[j].w = word(h);
         preview[j].h = word(h + 4);
@@ -120,7 +130,7 @@ static uint8_t *page_image(FILE *f, unsigned page, int *width, int *height, IpkB
             continue;
         uint8_t *pixels = unpack(f, w * hgt, preview[i].raw, preview[i].size, false);
         if (pixels) {
-            if (body)
+            if (body && complete)
                 *body = ipk_open(f, at, limit);
             *width = w;
             *height = hgt;
@@ -128,7 +138,7 @@ static uint8_t *page_image(FILE *f, unsigned page, int *width, int *height, IpkB
         }
     }
     // Avoid scanning/decompressing an entire picture on cursor idle.
-    if (browser)
+    if (browser || !complete)
         return NULL;
     IpkBody *native = ipk_open(f, at, limit);
     uint8_t *fit = ipk_fit(native, width, height);
@@ -142,6 +152,28 @@ static uint8_t *page_image(FILE *f, unsigned page, int *width, int *height, IpkB
 uint8_t *gallery_open_page(FILE *f, unsigned page, int *width, int *height, IpkBody **body)
 {
     return page_image(f, page, width, height, body, false);
+}
+
+// Bound the work per button press and keep the current page on a read error.
+// This is only used for explicit opens and page turns, never idle previews.
+uint8_t *gallery_find(FILE *f, unsigned count, unsigned *index, int step, int *width, int *height,
+                      IpkBody **body)
+{
+    *body = NULL;
+    if (step != 1 && step != -1)
+        return NULL;
+    unsigned candidate = *index;
+    for (int attempt = 0; attempt < 4 && candidate < count; attempt++) {
+        uint8_t *rgb = gallery_open_page(f, candidate, width, height, body);
+        if (rgb) {
+            *index = candidate;
+            return rgb;
+        }
+        if (ferror(f) || (!candidate && step < 0))
+            break;
+        candidate += step;
+    }
+    return NULL;
 }
 
 uint8_t *gallery_page(FILE *f, unsigned page, int *width, int *height)

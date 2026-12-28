@@ -86,6 +86,13 @@ static void restore_top(void)
     skin_draw(wall, false, -1);
 }
 static const char *notice;
+static const char *skipped_page(unsigned index)
+{
+    static char detail[96];
+    snprintf(detail, sizeof detail, "%s %u / %s", tr(UI_PAGE), index + 1, tr(UI_READ_ERROR));
+    return detail;
+}
+
 static unsigned zoom;
 static bool preview_visible;
 static unsigned preview_idle;
@@ -1183,6 +1190,8 @@ static void open_item(void)
         notice = tr(UI_BAD_PHOTO);
         return;
     }
+    if (item.kind == IMAGE && picture_index)
+        notice = skipped_page(0);
     if (item.kind == TEXT && !reader_open(item.name)) {
         notice = tr(UI_BAD_TEXT);
         return;
@@ -2465,9 +2474,12 @@ int main(int argc, char **argv)
                 if (k & (KEY_L | KEY_R)) {
                     int delta = (k & KEY_L) ? -1 : 1;
                     if (picture_count) {
-                        if (picture_move(delta))
+                        unsigned expected = picture_index + delta;
+                        if (picture_move(delta)) {
                             zoom = 0;
-                        else if ((delta < 0 && picture_index) ||
+                            if (picture_index != expected)
+                                notice = skipped_page(expected);
+                        } else if ((delta < 0 && picture_index) ||
                                  (delta > 0 && picture_index + 1 < picture_count))
                             notice = tr(UI_BAD_PHOTO);
                     } else {

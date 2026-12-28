@@ -62,6 +62,25 @@ static void check_body(void)
     f = fopen("bad-index.ipk", "rb");
     assert(f && !gallery_open_page(f, 0, &w, &h, &body) && !body);
     fclose(f);
+    f = fopen("recover.ipk", "rb");
+    assert(f && gallery_count(f) == 9);
+    unsigned index = 0;
+    uint8_t *rgb = gallery_find(f, 9, &index, 1, &w, &h, &body);
+    assert(rgb && index == 1 && !body && w == 2 && h == 1 && rgb[0] == 248);
+    free(rgb);
+    index = 2;
+    rgb = gallery_find(f, 9, &index, 1, &w, &h, &body);
+    assert(rgb && index == 3 && !body);
+    free(rgb);
+    index = 2;
+    rgb = gallery_find(f, 9, &index, -1, &w, &h, &body);
+    assert(rgb && index == 1 && !body);
+    free(rgb);
+    index = 4;
+    assert(!gallery_find(f, 9, &index, 1, &w, &h, &body) && index == 4 && !body);
+    index = 0;
+    assert(!gallery_find(f, 9, &index, -1, &w, &h, &body) && index == 0);
+    fclose(f);
     free(pool);
     puts("PASS native IPK tiles, DCT coefficients, panning, zoom, corruption and page bounds");
 }

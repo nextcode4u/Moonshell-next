@@ -197,7 +197,7 @@ bool picture_open(const char *path)
     if (ext && !strcasecmp(ext, ".ipk")) {
         picture_count = gallery_count(f);
         if (picture_count)
-            pixels = gallery_open_page(f, 0, &width, &height, &body);
+            pixels = gallery_find(f, picture_count, &picture_index, 1, &width, &height, &body);
     } else if (stbi_info_from_file(f, &width, &height, &channels) && width > 0 && height > 0 &&
                width <= 2048 && height <= 2048 &&
                width * height <= (isDSiMode() ? 1500000 : 262144)) {
@@ -242,7 +242,7 @@ bool picture_move(int step)
     int w, h;
     unsigned next = (int)picture_index + step;
     IpkBody *next_body;
-    unsigned char *rgb = gallery_open_page(archive, next, &w, &h, &next_body);
+    unsigned char *rgb = gallery_find(archive, picture_count, &next, step, &w, &h, &next_body);
     if (!rgb)
         return false;
     stbi_image_free(pixels);
