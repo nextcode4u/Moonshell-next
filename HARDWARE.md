@@ -4,7 +4,7 @@ Physical results are still pending. These checks use a separate folder and leave
 
 ## Set up once
 
-1. Back up any previous test files. Copy the test kit’s `apps` and `Moon tests` folders to the card root.
+1. Back up any previous test files. Merge the kit’s `apps`, `moonshell-next` and `Moon tests` folders into the card root. Back up any custom conversion tables first. Keep your settings and bookmarks.
 2. Start at low volume. Open **Apps → Moonshell-next → moonshell-next.nds**, then **Moon tests**.
 3. On a flashcart, open the NDS file directly. The optional `Channel check.argv` shortcut uses the DSi SD path.
 
@@ -30,6 +30,9 @@ Physical results are still pending. These checks use a separate folder and leave
 | 16 Picture book | Press A to zoom the red and blue checkerboard. Pan across several squares. R switches to a gray pattern. Try A, X and Y on both pages. |
 | 17 Split scans and 18 CMYK | Both should show red on the left and blue on the right. Check the colors at the bottom too. |
 | 19 No previews | Expect the same patterns as file 16. The player builds each preview from tiles. If prompted to launch an external app, press X to open once in MoonShell-next. |
+| 25 Page recovery | Expect the red and blue checkerboard on page 2/4 and a notice about page 1. R skips page 3 and opens the gray pattern on page 4. L returns to page 2. |
+| 26 Big5 | Press X, select CP950 and confirm with A. Check for 漢字. Press A again to edit and START to write a UTF-8 copy. Check the copy after reopening it. |
+| 27 Mixed scripts | With the compact font, check the accented Latin, Japanese, two Chinese lines and Korean. Test both the reader and the editor. |
 
 After a playback test, press **B** to stop, **SELECT** for Options, then **START** for Playback checks. Photograph that screen before starting another track. The longest service gap measures how long the player went between audio updates. A late gap is a warning, not proof of an audible dropout.
 

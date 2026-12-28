@@ -2,7 +2,7 @@
 
 ## Install or update
 
-Copy `apps/Moonshell-next` from the test kit to the same place on your SD card. Launch `moonshell-next.nds`. No extra files are required for basic playback.
+Copy `apps/Moonshell-next` from the test kit to the same place on your SD card. Launch `moonshell-next.nds`. For text support, merge the kit’s `moonshell-next` folder into the SD root. Back up any existing tables or fonts first. Keep your settings and bookmarks. Basic playback only needs the app.
 
 To update, back up the app files you use and replace them. To roll back, restore those copies. Keep `/moonshell-next/` for your preferences and bookmarks. The player does not replace your launcher or an existing MoonShell installation.
 

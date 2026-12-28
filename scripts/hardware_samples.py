@@ -13,7 +13,7 @@ def ffmpeg(*args):
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", *map(str, args)], check=True)
 
 
-def picture_book(previews=True):
+def picture_book(previews=True, recovery=False):
     """Two 512 by 384 pages with checkerboard previews and native tile data."""
     pack = struct.pack
 
@@ -48,7 +48,16 @@ def picture_book(previews=True):
                     raw = pack('<H', colors[bit]) * 4096
                 page += tile(raw)
         pages.append(page)
-    return (b'PackedImages01'.ljust(512, b'\0') + pack('<III', 2, 524, 524 + len(pages[0]))
+    if recovery:
+        # A bounded malformed record before each independently readable page.
+        bad = pack('<I', 0xffffffff)
+        pages = [bad, pages[0], bad, pages[1]]
+    offset = 516 + len(pages) * 4
+    index = bytearray()
+    for page in pages:
+        index += pack('<I', offset)
+        offset += len(page)
+    return (b'PackedImages01'.ljust(512, b'\0') + pack('<I', len(pages)) + index
             + b''.join(pages))
 
 
@@ -152,6 +161,10 @@ def samples(root, long_test=False):
     (root / "24 Music.m3u8").write_text(
         "#EXTM3U\n23 Variable.mp3\n22 Stereo.mp3\nmissing.mp3\n23 Variable.mp3\n",
         encoding="utf-8-sig")
+    (root / "25 Page recovery.ipk").write_bytes(picture_book(recovery=True))
+    (root / "26 Big5.txt").write_bytes("Big5 / 漢字\r\n繁體中文".encode("cp950"))
+    (root / "27 Mixed scripts.txt").write_text(
+        "Café\n日本語\n繁體中文\n简体中文\n한국어\n", encoding="utf-8")
     lines = [f"Line {n:03} / bookmark test" for n in range(1, 90)]
     (root / "05 Bookmark.txt").write_text("\n".join(lines), encoding="ascii")
     (root / "06 Unicode.txt").write_text("東京 / café\n" + "\n".join(lines),
