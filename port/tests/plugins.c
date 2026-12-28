@@ -32,8 +32,12 @@ int main(void)
     fputs("[GMEPlugin]\nReverbLevel=64\nSimpleLPF=2\nReverbLevel=129\nSimpleLPF=3\n", f);
     fputs("[FileList]\nSwapTopBottomDisplay=1\nSwapTopBottomDisplay=7\n"
           "PowerOffTimerWhileNoInput=210\nPowerOffTimerWhileNoInput=99999\n",f);
+    fputs("[MIDPlugin]\nShowInfomationMessages=1\nShowEventMessage=1\n"
+          "ReverbFactor_ToneMap=64\nReverbFactor_DrumMap=48\nReverbFactor_ToneMap=128\n"
+          "ShowEventMessage=2\n[Other]\nReverbFactor_DrumMap=2\n",f);
     rewind(f);
     plugins_read(f);
+    assert(plugins.midi_info && plugins.midi_events && plugins.midi_tone==64 && plugins.midi_drum==48);
     assert(plugins.swap_browser && plugins.idle_seconds==210);
     assert(plugins.gme_reverb == 64 && plugins.gme_filter == 2);
     int16_t light[] = {0,0,400,-400,0,0}, heavy[] = {0,0,400,-400,0,0};

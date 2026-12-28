@@ -149,6 +149,15 @@ void plugins_read(FILE *f)
                     options.repeat_rate = value;
             }
         } else if (section == MIDI) {
+            if (!strcasecmp(key, "ReverbFactor_ToneMap") && value <= 127)
+                options.midi_tone = value;
+            if (!strcasecmp(key, "ReverbFactor_DrumMap") && value <= 127)
+                options.midi_drum = value;
+            if (!strcasecmp(key, "ShowEventMessage") && value <= 1)
+                options.midi_events = value;
+            if ((!strcasecmp(key, "ShowInfomationMessages") ||
+                 !strcasecmp(key, "ShowInformationMessages")) && value <= 1)
+                options.midi_info = value;
             if (!strcasecmp(key, "MaxVoiceCount") && value >= 1 && value <= 64)
                 options.midi_voices = value;
             if (!strcasecmp(key, "GenVolume") && value <= 200)

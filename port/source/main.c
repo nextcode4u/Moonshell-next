@@ -15,6 +15,7 @@
 #include <errno.h>
 #include <sys/stat.h>
 #include "audio.h"
+#include "midi.h"
 #include "performance.h"
 #include "tracker.h"
 #include "aac.h"
@@ -582,6 +583,13 @@ static void draw(void)
             }
         }
         if (mode == MUSIC) {
+            char info[32], event[32];
+            if (midi_status(info, event)) {
+                consoleSetCursor(&top, 1, 6);
+                printf("%s", info);
+                consoleSetCursor(&top, 1, 7);
+                printf("%s", event);
+            }
             if (tracks) {
                 consoleSetCursor(&top, 1, 7);
                 printf("%s %u / %u", tr(UI_FILE_AUDIO), track + 1, tracks);

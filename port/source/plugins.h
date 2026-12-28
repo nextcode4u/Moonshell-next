@@ -9,6 +9,8 @@ typedef struct {
     bool children, folder_player, edit_text, slow_disk, manual_order, expansion, internal_ipk;
     char startup_buttons[13];
     unsigned gme_reverb, gme_filter, idle_seconds;
+    unsigned midi_tone, midi_drum;
+    bool midi_info, midi_events;
     bool swap_browser;
     bool nsf_multi, gbs_multi, ay_multi, kss_multi;
 } PluginOptions;
