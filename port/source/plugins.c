@@ -65,7 +65,7 @@ void plugins_read(FILE *f)
         FILES,
         TEXT_PLUGIN,
         PLAYLIST,
-        DISK
+        DISK, FLAC
     } section = OTHER;
     bool explicit_pool = false;
     char line[256];
@@ -81,7 +81,8 @@ void plugins_read(FILE *f)
         line[strcspn(line, ";\r\n")] = 0;
         char *key = trim(line);
         if (*key == '[') {
-            section = !strcasecmp(key, "[PlayList]")       ? PLAYLIST
+            section = !strcasecmp(key, "[FLACPlugin]")     ? FLAC
+                      : !strcasecmp(key, "[PlayList]")       ? PLAYLIST
                       : !strcasecmp(key, "[FileList]")     ? FILES
                       : !strcasecmp(key, "[TextPlugin]")   ? TEXT_PLUGIN
                       : !strcasecmp(key, "[DiskAdapter]")  ? DISK
@@ -119,7 +120,13 @@ void plugins_read(FILE *f)
         if (strspn(v, "0123456789") != strlen(v))
             continue;
         unsigned long value = strtoul(v, NULL, 10);
-        if (section == PLAYLIST) {
+        if (section == FLAC) {
+            if ((!strcasecmp(key, "AcculacySeeking") || !strcasecmp(key, "AccuracySeeking")) &&
+                value <= 1)
+                options.accurate_flac = value;
+        } else if (section == PLAYLIST) {
+            if (!strcasecmp(key, "IgnoreComplexDecoderFlag") && value <= 1)
+                options.full_draw = value;
             if (!strcasecmp(key, "IgnorePlayMode_AlwaysOne_FromUserRequest") && value <= 1)
                 options.manual_order = value;
         } else if (section == FILES) {
@@ -146,6 +153,8 @@ void plugins_read(FILE *f)
             if (!strcasecmp(key, "SlowDiskAccess") && value <= 1)
                 options.slow_disk = value;
         } else if (section == SYSTEM) {
+            if (!strcasecmp(key, "DetailsDebugLog") && value <= 1)
+                options.debug_log = value;
             if (!strcasecmp(key, "UseInternalIPK") && value <= 1)
                 options.internal_ipk = value;
             if (!explicit_pool && !strcasecmp(key, "UseGBACartForSwapMemory") && value <= 1)
@@ -243,6 +252,7 @@ void plugins_load(void)
         plugins.idle_seconds = 0;
         plugins.expansion = false;
         plugins.disk_auto = false;
+        plugins.debug_log = false;
     }
 }
 

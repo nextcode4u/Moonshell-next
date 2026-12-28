@@ -26,7 +26,13 @@ static inline void sample_stream(StreamStats *stats, uint64_t tick, bool paused)
     stats->armed = true;
 }
 
+static inline bool light_refresh(const StreamStats *s, bool slow_disk, bool force_full)
+{
+    return !force_full && (slow_disk || (s->budget && s->longest >= s->budget - s->budget / 4));
+}
+
 extern StreamStats timing;
+bool performance_save(char name[16]);
 void heap_sample(void);
 struct PrintConsole;
 void performance_view(struct PrintConsole *screen);

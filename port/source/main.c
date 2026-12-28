@@ -337,6 +337,16 @@ static void control_box(int x, int y, int w, int h, uint16_t color)
     }
 }
 
+static void playback_progress(unsigned sec, unsigned total)
+{
+    consoleSetCursor(&bottom, 1, 3);
+    printf("%02u:%02u / %02u:%02u   Vol %3u", sec / 60, sec % 60, total / 60, total % 60, volume);
+    control_box(8, 36, 240, 19, 0xaca4);
+    unsigned fill = total ? (uint64_t)sec * 240 / total : 0;
+    if (fill)
+        control_box(8, 36, fill > 240 ? 240 : fill, 19, 0xeb24);
+}
+
 static void playback_controls(void)
 {
     unsigned sec = audio_seconds(), total = audio_length();
@@ -355,12 +365,7 @@ static void playback_controls(void)
             printf("SELECT %-12s %s", tr(UI_TIMER), tr(UI_OFF));
         return;
     }
-    consoleSetCursor(&bottom, 1, 3);
-    printf("%02u:%02u / %02u:%02u   Vol %3u", sec / 60, sec % 60, total / 60, total % 60, volume);
-    control_box(8, 36, 240, 19, 0xaca4);
-    unsigned fill = total ? (uint64_t)sec * 240 / total : 0;
-    if (fill)
-        control_box(8, 36, fill > 240 ? 240 : fill, 19, 0xeb24);
+    playback_progress(sec, total);
     if (mode == MUSIC) {
         consoleSetCursor(&bottom, 1, 0);
         printf("%s", tr(UI_QUEUE));
@@ -2105,6 +2110,15 @@ int main(int argc, char **argv)
                 select_hold = 0;
             if (k & KEY_START) {
                 back();
+                if (plugins.debug_log) {
+                    char filename[16];
+                    if (!performance_save(filename)) {
+                        notice = tr(UI_FAILED);
+                        draw();
+                        plugins.debug_log = false;
+                        continue;
+                    }
+                }
                 return 0;
             }
             if (mode != VIDEO && mode != MUSIC) {
@@ -2146,7 +2160,17 @@ int main(int argc, char **argv)
                 }
                 if (second != audio_seconds()) {
                     second = audio_seconds();
-                    draw();
+                    if (!queue && !midi_length() &&
+                        light_refresh(&timing, plugins.slow_disk, plugins.full_draw)) {
+                        // Keep both time displays and progress live. Leave the
+                        // static labels and blended transport art untouched.
+                        consoleSelect(&top);
+                        consoleSetCursor(&top, 1, 9);
+                        printf("%s  %02u:%02u", tr(paused ? UI_PAUSED : UI_ONE), second / 60, second % 60);
+                        consoleSelect(&bottom);
+                        playback_progress(second, audio_length());
+                    } else
+                        draw();
                 }
             }
             if (mode == VIDEO && second != audio_seconds()) {

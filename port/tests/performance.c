@@ -15,5 +15,11 @@ int main(void)
     sample_stream(&stats, start + 1200, false);
     sample_stream(&stats, start + 1201, false);
     assert(stats.count == 4 && stats.longest == 101 && stats.late == 2);
+    stats.longest = 74;
+    assert(!light_refresh(&stats,false,false));
+    assert(light_refresh(&stats,true,false));
+    stats.longest++;
+    assert(light_refresh(&stats,false,false));
+    assert(!light_refresh(&stats,true,true));
     puts("PASS audio service timing, pause exclusion and tick rollover");
 }

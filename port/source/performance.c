@@ -38,6 +38,14 @@ void heap_sample(void)
 
 static unsigned milliseconds(uint64_t ticks) { return ticks * 1000 / (BUS_CLOCK / 64); }
 
+bool performance_save(char name[16])
+{
+    heap_sample();
+    Report report = {isDSiMode(), smallest, stack_high, folder_ms, files, chunks,
+                     milliseconds(timing.budget), milliseconds(timing.longest), timing};
+    return report_save(&report, name);
+}
+
 void performance_view(PrintConsole *screen)
 {
     heap_sample();
@@ -66,9 +74,7 @@ void performance_view(PrintConsole *screen)
             return;
         if (keysDown() & KEY_X) {
             char name[16];
-            Report report = {isDSiMode(), smallest, stack_high, folder_ms, files, chunks,
-                             milliseconds(timing.budget), milliseconds(timing.longest), timing};
-            bool saved = report_save(&report, name);
+            bool saved = performance_save(name);
             consoleSetCursor(screen, 1, 21);
             printf("                             ");
             consoleSetCursor(screen, 1, 21);

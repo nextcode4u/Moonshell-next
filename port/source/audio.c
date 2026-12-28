@@ -407,6 +407,10 @@ bool audio_open(const char *path)
             flac->sampleRate < 8000 || flac->sampleRate > 48000 || flac->channels < 1 ||
             flac->channels > 2)
             goto fail;
+        // A damaged embedded seek table can point at the wrong frame. In
+        // accuracy mode use the decoder's independent frame search instead.
+        if (plugins.accurate_flac)
+            flac->_noSeekTableSeek = 1;
         rate = flac->sampleRate;
         channels = flac->channels;
         decoded_frames = flac->totalPCMFrameCount;
