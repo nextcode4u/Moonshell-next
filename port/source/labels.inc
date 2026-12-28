@@ -147,3 +147,4 @@ LABEL(UI_NDS_FILES,19,"Show NDS files","Archivos NDS","Fichiers NDS","NDS-Dateie
 LABEL(UI_FILE_SIZE,19,"File sizes","Tamano de archivo","Taille des fichiers","Dateigroessen","Dimensioni file","Tamanho do arquivo","Bestandsgrootte","Tiedostokoot")
 LABEL(UI_THUMBNAILS,19,"Thumbnails","Miniaturas","Miniatures","Vorschaubilder","Miniature","Miniaturas","Miniaturen","Pienoiskuvat")
 LABEL(UI_NAVIGATE,19,"Change folders","Cambiar carpeta","Changer de dossier","Ordner wechseln","Cambia cartella","Mudar pasta","Map wisselen","Vaihda kansiota")
+LABEL(UI_START_RECENT,19,"Recent on startup","Recientes al inicio","Recents au debut","Zuletzt beim Start","Recenti all'avvio","Recentes ao iniciar","Recent bij start","Viimeiset alussa")

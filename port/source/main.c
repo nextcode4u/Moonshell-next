@@ -1454,15 +1454,19 @@ static unsigned swipe(unsigned keys)
 }
 
 static void launch_path(const char *path);
-static void recents(void)
+static void recents(bool startup)
 {
     static History history;
     int current = 0;
-    bool ok = history_read(&history), confirm = false, dirty = true;
-    skin_draw(sub, true, -1);
+    history.count = 0;
+    bool ok = !prefs.history || history_read(&history), confirm = false, dirty = true;
+    if (startup && (!ok || !history.count))
+        return;
+    browser_display(false);
     selected_row = -2;
     for (;;) {
         if (dirty) {
+            skin_draw(sub, true, -1);
             header(&bottom, tr(UI_RECENT));
             consoleSetCursor(&bottom, 1, 2);
             printf("X %s  %s", tr(UI_RECENT), tr(prefs.history ? UI_ON : UI_OFF));
@@ -1474,7 +1478,10 @@ static void recents(void)
                 for (unsigned i = 0; i < history.count; i++) {
                     consoleSetCursor(&bottom, 1, 4 + i * 2);
                     consoleSetColor(&bottom, (int)i == current ? CONSOLE_YELLOW : CONSOLE_WHITE);
-                    label(strrchr(history.files[i], '/') + 1, 29);
+                    const char *name = strrchr(history.files[i], '/') + 1;
+                    uint16_t ink = (int)i == current ? 0x83ff : 0xffff;
+                    if (!label_bitmap(sub, 8, 32 + 16 * i, 12, 1, ink, name))
+                        label(name, 29);
                 }
             consoleSetColor(&bottom, CONSOLE_LIGHT_CYAN);
             consoleSetCursor(&bottom, 1, 20);
@@ -1522,6 +1529,9 @@ static void recents(void)
                 notice = tr(UI_RECENT_ERROR);
                 return;
             }
+            current = 0;
+            history.count = 0;
+            ok = !prefs.history || history_read(&history);
         }
         if (!prefs.history || !ok || !history.count)
             continue;
@@ -1715,7 +1725,7 @@ static bool pen(unsigned keys)
         return false;
     }
     if (y < 16 && x < 112 && !plugins.children) {
-        recents();
+        recents(false);
         return true;
     }
     if (y < 16 && x >= 112 && x < 168) {
@@ -1906,9 +1916,9 @@ static void options(void)
                       &draft.hide_readonly,
                       &draft.hide_archive};
     const bool inverted[] = {false, true, false, true, true, true, true};
-    const Label files[] = {UI_EXTENSIONS, UI_NDS_FILES, UI_FILE_SIZE, UI_THUMBNAILS, UI_NAVIGATE};
-    bool *disabled[] = {&draft.hide_extensions, &draft.hide_nds, &draft.hide_sizes,
-                        &draft.hide_thumbnails, &draft.lock_folder};
+    const Label files[] = {UI_EXTENSIONS, UI_NDS_FILES, UI_FILE_SIZE, UI_THUMBNAILS, UI_NAVIGATE, UI_START_RECENT};
+    bool *browser_values[] = {&draft.hide_extensions, &draft.hide_nds, &draft.hide_sizes,
+                        &draft.hide_thumbnails, &draft.lock_folder, &draft.start_recent};
     int current = 0;
     bool second = false, redraw = true, failed = false;
     skin_options(wall, false);
@@ -1926,7 +1936,7 @@ static void options(void)
                 const char *value;
                 char seconds[8];
                 if (second) {
-                    bool on = !*disabled[i];
+                    bool on = files[i] == UI_START_RECENT ? *browser_values[i] : !*browser_values[i];
                     skin_check(sub, offset + i, on);
                     value = translated(draft.language, on ? UI_ON : UI_OFF);
                 } else if (!i)
@@ -2018,7 +2028,7 @@ static void options(void)
             current = (current + 1) % total;
         if (k & (KEY_A | KEY_LEFT | KEY_RIGHT)) {
             if (second)
-                *disabled[current] = !*disabled[current];
+                *browser_values[current] = !*browser_values[current];
             else if (current == total - 1)
                 draft.screen_timeout = (draft.screen_timeout + ((k & KEY_LEFT) ? 15 : 5)) % 20;
             else if (current == 1)
@@ -2080,7 +2090,7 @@ static void browser(unsigned keys)
         if (keysHeld() & KEY_R)
             accessories();
         else if (keysHeld() & KEY_L)
-            recents();
+            recents(false);
         else {
             options();
             skin_draw(wall, false, -1);
@@ -2280,6 +2290,10 @@ int main(int argc, char **argv)
             scan(NULL);
         }
         keysSetRepeat(plugins.repeat_delay, plugins.repeat_rate);
+        if (open_recent_on_start(&prefs, plugins.children, argc > 1 && argv[1])) {
+            draw();
+            recents(true);
+        }
         draw();
         unsigned second = 0, last_remaining = 0;
         unsigned sample_tick = 0, select_hold = 0;

@@ -21,13 +21,13 @@ once the full behavior inventory is available. Keep hardware results separate.
 
 | Area | Checked locally | Still open |
 |---|---|---|
-| Browser | Filter recovery, upper-screen browsing, flick scrolling, natural ordering, screenshots, 1,000 files on fragmented images | Slow physical card latency and larger real libraries |
-| Theme | File and standby clocks, long-press frames, pressed scrollbar, reader, bookmark previews, setup, accessory and media panels, checkboxes and launch confirmation, zlib and palette LZSS16 splash | Real palette files, remaining dialogs and whole-screen reference comparison |
+| Browser | Optional startup history, filter recovery, upper-screen browsing, flick scrolling, natural ordering, screenshots, 1,000 files on fragmented images | Slow physical card latency and larger real libraries |
+| Theme | File and standby clocks, long-press frames, pressed scrollbar, reader, bookmark previews, error dialogs, setup, accessory and media panels, checkboxes and launch confirmation, zlib and palette LZSS16 splash | Real palette files, remaining dialogs and whole-screen reference comparison |
 | Playback | MP3 Info and Xing, M3U and M3U8 lists, common audio, TTA1 8/16/24-bit input, WMAv1/2 including variable packets, grouped and interleaved payloads, play order | More independent ASF encoders and physical listening tests |
 | Movies | MP2, Vorbis and PCM/float WAV in DPG, DPG0–4 THM0 previews | Remaining encodings and real-time sync on hardware |
-| Images | EXIF, 50/100/200% zoom, large BMP, baseline and progressive JPEG previews, separate DC scans, Adobe CMYK, IPK zoom and preview recovery | More independent IPK samples and exact decoder comparison |
+| Images | EXIF, 50/100/200% zoom, large BMP, baseline and progressive JPEG previews, separate DC scans, Adobe CMYK, IPK zoom and damaged-page recovery | More independent IPK samples and exact decoder comparison |
 | Reader | Eight legacy tables, mixed-script editor copies, exact-width wrapping, 16,384-page limit, touch paging and four bookmark previews | More real documents, missing glyphs and editor coverage |
-| Languages | 146 labels across all 15 choices and mirrored Arabic settings | Untranslated strings, Arabic layout and native review |
+| Languages | 147 labels across all 15 choices and mirrored Arabic settings | Untranslated strings, Arabic layout and native review |
 | Preferences | Browser idle shutdown, key repeat, GME filtering and reverb, MIDI, simplified ChildrenMode, optional startup buttons and slow-card buffering | Original password format, ROMEO2, ARM7 logs and real power transitions |
 | Utilities | Recorder preview, WAV alarm, counter reports and read-only file scan | Real mic and speaker checks, physical disk checks and original Image Viewer 1.2 startup |
 | Launcher | Direct NDS, argv, EXT0, cooperative return, 3 MiB ARM9, 192 KiB ARM7 and 8 MiB NitroFS samples in melonDS | Physical cards, more memory layouts and nonstandard exits |

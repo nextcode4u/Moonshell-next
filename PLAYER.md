@@ -10,7 +10,7 @@ To update, back up the app files you use and replace them. To roll back, restore
 
 - Move with Up/Down and change pages with Left/Right or L/R. A opens your selection and B goes up a folder.
 - Tap **Clock** in the header for the time. Use L/R to change the style, Left/Right to browse months, A for today and B to return.
-- Tap **Recent** or hold L and press SELECT. X turns history on or off and saves the current settings. History starts off. When enabled it remembers up to eight files as you close them. Press Y twice to clear the list. Turning it off keeps the saved list.
+- Tap **Recent** or hold L and press SELECT. X turns history on or off and saves the current settings. History starts off. When enabled it remembers up to eight files as you close them. Press Y twice to clear the list. Turning it off keeps the saved list. Enable **Options → page 2 → Recent on startup** to open a nonempty history at boot. History must also be on. ChildrenMode and direct launches skip this menu.
 - Drag the right edge to jump through a long folder. Tap its arrows to move one item. In the song list, tap the bar to jump.
 - Flick the list to keep moving after release. Touch again or press a key to stop it. Numbers sort naturally, so Volume 2 comes before Volume 10.
 - Hold SELECT for three seconds in the browser to save a BMP of both screens under `/moonshell-next/screenshots/`. A short press opens Options when released.

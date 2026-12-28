@@ -67,6 +67,8 @@ static bool load(const char *path, bool apply)
             tmp.order = value;
         else if (!strcmp(line, "play_order") && value < ORDER_COUNT)
             tmp.order = value;
+        else if (!strcmp(line, "start_recent") && value <= 1)
+            tmp.start_recent = value;
         else if (!strcmp(line, "history") && value <= 1)
             tmp.history = value;
         else if (!strcmp(line, "show_hidden") && value <= 1)
@@ -150,12 +152,12 @@ bool settings_save(void)
                      "system=%d\ndouble_rows=%d\nhide_empty=%d\nhide_readonly=%d\nhide_archive=%"
                      "d\nhide_covers=%d\nlanguage=%u\nscreen_timeout=%u\n"
                      "hide_extensions=%d\nhide_nds=%d\nhide_sizes=%d\nhide_thumbnails=%d\n"
-                     "lock_folder=%d\nskin=%s\n; end\n",
+                     "lock_folder=%d\nstart_recent=%d\nskin=%s\n; end\n",
                      prefs.music, prefs.movie, prefs.order == IN_ORDER, prefs.order, prefs.history,
                      prefs.show_hidden, prefs.hide_system, prefs.double_rows, prefs.hide_empty,
                      prefs.hide_readonly, prefs.hide_archive, prefs.hide_covers, prefs.language,
                      prefs.screen_timeout, prefs.hide_extensions, prefs.hide_nds, prefs.hide_sizes,
-                     prefs.hide_thumbnails, prefs.lock_folder, prefs.skin);
+                     prefs.hide_thumbnails, prefs.lock_folder, prefs.start_recent, prefs.skin);
     if (n < 0 || (size_t)n >= sizeof(text) || strpbrk(prefs.skin, "\r\n"))
         return false;
     FILE *f = fopen(CFG, "rb");

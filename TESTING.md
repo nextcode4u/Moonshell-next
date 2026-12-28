@@ -58,7 +58,7 @@ Tested 29 skin files from 28 entries in the [Kernel Themes collection](https://t
 
 - An authored NDS probe launched from both a DLDI image and DSi SD in melonDS. A separate TXT handler received two arguments, read the file with a space in its name and found the short alias in the generated EXT0 record. A second player launched by full path opened the storage probe and returned to the player on START in both modes.
 - Tested accessory paging with six entries, including touch selection. The Japanese menu launched the alarm in Japanese. The reader saved page five in the second slot, moved away and restored it. The host skin tests include the original FishShell default, six Stable skins and synthetic partial packs. The original zlib startup file decoded in the host suite.
-- The host label checks cover 146 entries in 15 profiles. The controls use eight-pixel tiles. Screenshot checks included both Chinese variants, Japanese, Korean, Russian and Arabic. These checks do not establish native translation quality.
+- The host label checks cover 147 entries in 15 profiles. The controls use eight-pixel tiles. Screenshot checks included both Chinese variants, Japanese, Korean, Russian and Arabic. These checks do not establish native translation quality.
 - Four WMAv1/2 fixtures cover mono at 22,050 Hz and 32 kbps and stereo at 44,100 Hz and 128 kbps. Tests check output length, channel duplication, tone frequency, seeking and truncated input. DS emulation ran mono WMAv1 and stereo WMAv2 without late service intervals in the short samples. These tests do not verify audible quality.
 - TTA tests now cover 24 combinations of bit depth, sample rate and channel count. They compare the 16-bit output with FFmpeg including ten seeks per input.
 
@@ -254,3 +254,18 @@ In DS emulation the second Options page switched with R. Turning off extensions
 and NDS files hid the probe and shortened `Article.v2.txt` to `Article.v2` in
 the list. The upper screen kept the full name. Reopening Options showed both
 choices. The host checks cover persistence for all five switches.
+
+## Classic controls and damaged books
+
+The independent pixel comparison covered 36 packs including the six Stable
+skins. It checks error panels after clock removal and both pressed states of
+the launch dialog as well as the normal state. In DS emulation, a malformed
+JPEG showed the classic error panel. Moving away restored the clock. The
+startup history opened a saved document with A. Empty histories, direct
+launches and ChildrenMode skip automatic history.
+
+A nine-page synthetic IPK in melonDS opened at page two after an unreadable
+first page. R advanced to four and L returned to two. Both used embedded
+previews. The host test also checks a broken later header and stops after
+four failed candidates. This tests recovery only. The native YUV411 tile
+layout remains unverified.
