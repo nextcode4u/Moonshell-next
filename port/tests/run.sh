@@ -25,6 +25,8 @@ cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DROOT="recent"'
 (cd "$dir" && ./history)
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/playlist.c source/playlist.c -o "$dir/playlist"
 "$dir/playlist"
+cc -std=c11 -Wall -fsanitize=address,undefined -no-pie tests/hidden.c source/hidden.c -o "$dir/hidden"
+"$dir/hidden"
 cc -std=c11 -Wall -fsanitize=address,undefined -no-pie tests/filters.c -o "$dir/filters"
 "$dir/filters"
 cc -std=c11 -Wall -fsanitize=address,undefined -no-pie tests/listing.c source/listing.c -o "$dir/listing"

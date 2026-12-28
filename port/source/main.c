@@ -8,6 +8,7 @@
 #include <string.h>
 #include "folder.h"
 #include "filters.h"
+#include "hidden.h"
 #include "listing.h"
 #include "playlist.h"
 #include "capture.h"
@@ -190,11 +191,13 @@ static void scan_folder(const char *select, bool explicit_target, bool reveal)
         return;
     }
     char cwd[1024];
+    hidden_folder("");
     bool root = false;
     if (getcwd(cwd, sizeof cwd)) {
         const char *slash = strchr(cwd, '/');
         root = slash && !slash[1];
         folder_tail(folder_caption, cwd);
+        hidden_folder(cwd);
     }
     for (;;) {
         FileInfo info;
@@ -212,6 +215,8 @@ static void scan_folder(const char *select, bool explicit_target, bool reveal)
             continue;
         total_entries++;
         bool private_name = *name == '.' || (root && !strcasecmp(name, "moonshell-next"));
+        if (info.folder && !prefs.show_hidden && hidden_child(name))
+            private_name = true;
         unsigned mask = file_filters(&info, &prefs, private_name);
         if (mask && !direct && plugins.children)
             continue;
@@ -2047,6 +2052,7 @@ int main(int argc, char **argv)
         settings_load();
         reader_language(prefs.language);
         plugins_load();
+        hidden_load();
         if (!startup_buttons())
             return 0;
         if (!plugins.children)
