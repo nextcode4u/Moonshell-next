@@ -33,7 +33,7 @@ cc -std=c11 -Wall -fsanitize=address,undefined -no-pie tests/listing.c source/li
 "$dir/listing"
 cc -O1 -Wall -std=c11 -fsanitize=address,undefined -no-pie -DHOST_CHECK tests/gallery.c source/gallery.c source/ipk.c -lm -o "$dir/gallery"
 (cd "$dir" && python3 "$base/tests/gallery.py" && ./gallery)
-cc -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/edit_text.c source/edit_text.c -o "$dir/edit"
+cc -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/edit_text.c source/edit_text.c source/reader.c -o "$dir/edit"
 "$dir/edit"
 cc -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/capture.c source/capture.c -o "$dir/capture"
 "$dir/capture"
@@ -65,7 +65,7 @@ cc -std=c11 -Wall -Wextra -fsanitize=undefined -no-pie tests/clock.c -o "$dir/cl
 "$dir/clock"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/photo.c source/photo.c -o "$dir/photo"
 "$dir/photo"
-cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie -DCODEPAGES=\"$dir\" tests/reader.c source/reader.c -o "$dir/reader"
+cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie -DCODEPAGES=\"$dir\" tests/reader.c source/reader.c source/edit_text.c -o "$dir/reader"
 python3 - "$dir" <<'PYMAP'
 from pathlib import Path
 import sys

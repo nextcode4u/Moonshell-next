@@ -139,7 +139,7 @@ For multilingual filenames and text, supply matching MoonShell `font12.glf` and 
 
 Press L to save to one of four slots. R opens the load screen. Use Up/Down and A, or tap a row to select and again to confirm. B cancels. Y saves directly to slot one and SELECT reloads it. Existing Next bookmarks occupy slot one. Use the same font layout. The reader indexes up to 16,384 pages as you read, subject to free memory. Earlier bookmarks still load.
 
-Press A to edit an ASCII, UTF-8 or BOM-marked UTF-16 document. UTF-16 opens as a UTF-8 copy. The converted copy must fit in 128 KiB. The cursor and backspace move by code point. The on-screen keyboard inserts ASCII. UTF-8 byte-order marks are preserved. Use the keyboard and move with the D-pad. L/R jumps to the beginning or end. START writes a numbered copy in the same folder with LF line endings. B cancels.
+Press A to edit using the current reader encoding. For older documents or UTF-16 without a byte-order mark, first press X and choose the correct encoding. The editor converts UTF-16, Latin-1 and supported code pages to UTF-8. Invalid sequences and unmapped bytes stop conversion. The converted copy must fit in 128 KiB. The cursor and backspace move by code point. The on-screen keyboard inserts ASCII. UTF-8 byte-order marks are preserved. Use the keyboard and move with the D-pad. L/R jumps to the beginning or end. START writes a numbered copy in the same folder with LF line endings. B cancels.
 
 ## Voice recorder
 

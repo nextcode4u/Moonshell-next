@@ -1,4 +1,5 @@
 #include "edit_text.h"
+#include "reader.h"
 static bool continuation(unsigned char c) { return (c & 192) == 128; }
 int edit_next(const char *buf, int pos, int len)
 {
@@ -84,6 +85,36 @@ int edit_move_line(const char *buf, int pos, int length, int step)
     return start;
 }
 
+static int emit_utf8(char *dst, int limit, int c)
+{
+    int n = c < 128 ? 1 : c < 2048 ? 2 : c < 65536 ? 3 : 4;
+    if (n > limit)
+        return -2;
+    for (int i = n - 1; i > 0; i--) {
+        dst[i] = 128 | (c & 63);
+        c >>= 6;
+    }
+    dst[0] = c | (int[]){0, 0, 192, 224, 240}[n];
+    return n;
+}
+
+// Only use the active reader map. Refuse unmapped bytes instead of saving a lossy copy.
+int edit_legacy(FILE *f, char *dst, int limit)
+{
+    if (encoding < LATIN1 || encoding >= ENCODINGS)
+        return -1;
+    int used = 0, c;
+    while ((c = read_codepoint(f, encoding)) != EOF) {
+        if (c == 0xfffd)
+            return -1;
+        int n = emit_utf8(dst + used, limit - used, c);
+        if (n < 0)
+            return n;
+        used += n;
+    }
+    return ferror(f) ? -1 : used;
+}
+
 // Read a BOM-marked UTF-16 document into the editor's existing UTF-8 buffer.
 // The caller saves a separate UTF-8 copy. Never replace invalid code units.
 static int unit16(FILE *f, bool be)
@@ -112,14 +143,9 @@ int edit_utf16(FILE *f, bool be, char *dst, int limit)
                 return -1;
             c = 65536 + (c - 0xd800) * 1024 + (d - 0xdc00);
         }
-        int n = c < 128 ? 1 : c < 2048 ? 2 : c < 65536 ? 3 : 4;
-        if (n > limit - used)
-            return -2;
-        for (int i = n - 1; i > 0; i--) {
-            dst[used+i] = 128 | (c & 63);
-            c >>= 6;
-        }
-        dst[used] = c | (int[]){0, 0, 192, 224, 240}[n];
+        int n = emit_utf8(dst + used, limit - used, c);
+        if (n < 0)
+            return n;
         used += n;
     }
 }

@@ -109,16 +109,29 @@ const char *edit_copy(const char *name, bool *saved_copy, uint16_t *screen)
         fclose(f);
         return ui(UI_MEMORY);
     }
-    int n = fread(buf, 1, 2, f);
-    if (n == 2 && (!memcmp(buf, "\xff\xfe", 2) || !memcmp(buf, "\xfe\xff", 2))) {
-        bool be = (unsigned char)buf[0] == 0xfe;
+    int n;
+    if (encoding == UTF8) {
+        n = fread(buf, 1, LIMIT + 1, f);
+    } else {
+        bool be = encoding == UTF16BE;
+        if (encoding == UTF16LE || be) {
+            unsigned char mark[2];
+            if (fread(mark, 1, 2, f) != 2 || mark[be] != 0xff || mark[!be] != 0xfe) {
+                if (ferror(f) || fseek(f, 0, SEEK_SET)) {
+                    free(buf);
+                    fclose(f);
+                    return ui(UI_BAD_TEXT);
+                }
+            }
+        }
         memcpy(buf, "\xef\xbb\xbf", 3);
-        int bytes = edit_utf16(f, be, buf + 3, LIMIT - 3);
+        int bytes = encoding >= LATIN1 ? edit_legacy(f, buf + 3, LIMIT - 3)
+                                      : edit_utf16(f, be, buf + 3, LIMIT - 3);
         n = bytes == -2 ? LIMIT + 1 : bytes < 0 ? -1 : bytes + 3;
-    } else if (n == 2)
-        n += fread(buf + n, 1, LIMIT + 1 - n, f);
+    }
     bool failed = n < 0 || ferror(f);
-    fclose(f);
+    if (fclose(f))
+        failed = true;
     if (failed || n > LIMIT) {
         free(buf);
         if (failed)

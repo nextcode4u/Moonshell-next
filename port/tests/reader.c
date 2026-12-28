@@ -1,4 +1,5 @@
 #include "../source/reader.h"
+#include "../source/edit_text.h"
 #include <assert.h>
 #include <string.h>
 
@@ -12,6 +13,24 @@ static void chars(Encoding e, const unsigned char *data, size_t size, int first,
     assert(read_codepoint(f, e) == EOF);
     fclose(f);
 }
+static void legacy(const char *data, const char *expected)
+{
+    FILE *f = tmpfile();
+    assert(f && fwrite(data, 1, strlen(data), f) == strlen(data));
+    rewind(f);
+    char buf[32];
+    int n = expected ? (int)strlen(expected) : -1;
+    assert(edit_legacy(f, buf, sizeof buf) == n);
+    if (expected) {
+        assert(!memcmp(buf, expected, n));
+        rewind(f);
+        assert(edit_legacy(f, buf, n - 1) == -2);
+        rewind(f);
+        assert(edit_legacy(f, buf, n) == n);
+    }
+    fclose(f);
+}
+
 int main(void)
 {
     chars(UTF8, (unsigned char *)"\xe6\x97\xa5\xc3\xa9", 5, 0x65e5, 233);
@@ -21,11 +40,17 @@ int main(void)
     chars(UTF16BE, (unsigned char *)"\x65\xe5\x00!", 4, 0x65e5, 33);
     chars(UTF16BE, (unsigned char *)"\xd8\x00\x00!", 4, 0xfffd, 33);
     chars(LATIN1, (unsigned char *)"\xe9!", 2, 233, 33);
+    assert(reader_select(LATIN1));
+    legacy("caf\xe9", "café");
     assert(reader_select(CP932));
+    legacy("A\x82\xa0!", "Aあ!");
+    legacy("\x82", NULL);
+    legacy("\x82\x81", NULL);
     chars(CP932, (unsigned char *)"\x82\xa0!", 3, 0x3042, 33);
     chars(CP932, (unsigned char *)"\x82\n", 2, 0xfffd, 10);
     assert(!reader_select(CP936) && encoding == CP932);
     assert(reader_select(CP1252));
+    legacy("\x80 12", "€ 12");
     chars(CP1252, (unsigned char *)"\x80!", 2, 0x20ac, 33);
     assert(reader_select(UTF8));
     reader_close();
