@@ -51,6 +51,8 @@ cc -std=c11 -D_DEFAULT_SOURCE -DHOST_CHECK -DCLASSIC_ROOT=\"classic\" -DNEXT_ROO
 sh tests/wma.sh "$dir"
 sh tests/tracker.sh
 sh tests/aac.sh
+cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/stable_ini.c source/plugins.c -o "$dir/stable_ini"
+"$dir/stable_ini" ${STABLE_INI:+"$STABLE_INI"}
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/plugins.c source/plugins.c -o "$dir/plugins"
 "$dir/plugins"
 cc -std=c11 -g -Wall -Wextra -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
