@@ -98,7 +98,7 @@ All four runs had zero late updates. The DPG result on DS leaves little margin. 
 
 - **Tracker and game audio**. Silent MOD, XM, IT and S3M test files opened in both modes. Host tests cover end of loop, restart and seeking. A silent SPC ran at 32 kHz with a 30-second duration override.
 - **Backlight**. The five-second timeout blanked the lower display in DS emulation. Touch woke the controls without stopping audio. Physical backlight operation remains unchecked.
-- **Settings**. The player reads the two M4A extension switches, artwork background color, module voice limit, interpolation, surround, high-quality mixing, channel count, frequency and SPC duration. Host tests cover parsing and bounds. In DSi emulation the reference INI enabled MP4, hid 3GP and selected 32,768 Hz for modules. The DS mixer caps voices at 16. High-quality mixing uses spline interpolation. FLAC uses native sample seeking and ignores the reference setting `AcculacySeeking`.
+- **Settings**. The player reads the two M4A extension switches, artwork background color, module voice limit, interpolation, surround, high-quality mixing, channel count, frequency and SPC duration. Host tests cover parsing and bounds. In DSi emulation the reference INI enabled MP4, hid 3GP and selected 32,768 Hz for modules. The DS mixer caps voices at 16. High-quality mixing uses spline interpolation. The newer FLAC accuracy option bypasses embedded seek tables.
 - **Reference companions**. Stable includes the disk checker, image viewer, language selector, morning alarm and recorder. Its handlers include the editor, IPK, NES and two large-file loaders. Next handles pictures, language selection and editing inside the player, and recording in a separate app. That earlier build only listed files. Current builds include a read-only check, an alarm and external homebrew handlers. The current player also includes native IPK viewing. The probe does not repair disks.
 
 ## December 25, 2026
@@ -216,3 +216,15 @@ card timing still need verification.
 - DS emulation covered a 640 × 640 MP3 cover, playback, seeking, skipping, ordered playlist duplicates and returning to the original file. Audio output levels were measured on selected tracks. This was not a listening test of the whole library.
 - Upper-screen browsing, the first touch, D-pad navigation and normal bottom-screen settings were checked in melonDS. Idle expiration, range checks and both GME filter strengths have host coverage. Actual power-off and listening checks remain for hardware.
 - A temporary DSi instrumentation build scanned the entire FAT32 music folder, opened each track with the player's audio code, checked for its seek table, decoded more frames, sought to the midpoint and decoded again. Two of 183 tracks failed at the seek. After verifying three consecutive matching Layer III headers before restarting the decoder, all 183 passed. A separate host check found matching frame boundaries at 1,830 sampled positions. These checks do not assess hardware sound quality or playback through every track to its end.
+
+
+## Stable configuration and controls
+
+Run the full host checks with the original Stable INI and complete skin packs by setting `STABLE_INI` to the INI path and `CHECK_ROW_PIXELS=1` before `sh port/tests/run.sh /absolute/path/to/skin.skn`. Without an original configuration the test still varies every key independently and rejects the same key under an unrelated section.
+
+- All 42 original keys have independent parsing checks. The original unedited INI also produced the expected values. The player deliberately limits side effects from inherited settings. See the [player guide](PLAYER.md).
+- The DS emulator showed the MIDI voice and event panel with a silent event fixture. The mixer tests exercise tone and drum sends, feedback, clipping and reset. Listening quality remains unverified.
+- Both FLAC seek strategies produced the same samples as sequential decoding at six positions. Slow-disk MP3 playback kept the artwork and time displays and saved an exit report.
+- In DS emulation the storage probe accepted both alignments of the generated 512-byte pattern and rejected a damaged copy. Alignment tests stop on baseline failure. SDK buffering and physical drivers may differ.
+- The original hide list hid SYSTEM. Toggling hidden entries restored it. Selecting a picture book replaced the file clock with the preview and moving away restored the clock. Holding an item opened the text, picture and movie choices. Paused video showed its first frame.
+- Using a generated stereo diagnostic signal, emulator output contained only the selected channel after each change and both channels after returning to stereo. Closing and reopening the emulated lid paused and resumed output. Physical power loss, backlights and the ten-minute cutoff remain unverified.

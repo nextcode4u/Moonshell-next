@@ -20,6 +20,10 @@ To update, back up the app files you use and replace them. To roll back, restore
 
 If a folder looks empty, check the lower screen. **Filtered items** lists the settings that hid supported files. Press **A** or tap **Show once** to reveal them until the next scan. For a lasting change, press **SELECT**, turn on **Show archive** and press **SELECT** again. The archive attribute is common on copied MP3s and other ordinary files. **Show once** is unavailable in ChildrenMode. If the card could not be read, A retries the scan.
 
+Hold a text file, picture or DPG still for about two thirds of a second, then lift the stylus. Pick an encoding before reading, choose picture zoom or start the video paused on its first frame. Dragging cancels the hold. ChildrenMode keeps the normal tap controls.
+
+To hide specific folders, list their full card paths in `/moonshell-next/hidepath.ini`. Use UTF-8 and one path per line, up to 64. For example, `/media/private` hides only that folder. X shows hidden entries. An existing `/moonshl2/hidepath.ini` or `/fishell2/hidepath.ini` works as a fallback. These are display filters and do not block explicit file launches.
+
 Options include language, cover art, folder playback and file filters. **Bottom light** turns off the lower screen during playback after 5, 10 or 15 seconds. The default is off. Tap once to wake the controls. The language picker has 15 choices. Arabic, Russian, both Japanese profiles, Simplified Chinese, Traditional Chinese and Korean have built-in control fonts. The Japanese entries share menu glyphs. Fixed Japanese uses half and full cells for reader text and bitmap filenames. Next looks for a matching installed Japanese, Korean, Chinese or Western font pair when a custom pair is absent. Save the selection with SELECT before opening the separate tools. Some startup errors and technical details remain English.
 
 ## Accessories and homebrew
@@ -81,7 +85,15 @@ Other optional switches belong in their own sections of the same INI file. Leave
 
 | Section | Key | Behavior in Next |
 |---|---|---|
+| System | `VRAMCacheEnabled=1` | Precompute the lower wallpaper in 96 KiB of RAM when available. The SDK controls VRAM. |
+| System | `DetailsDebugLog=1` | Save one numbered counter report on START exit. No filenames or continuous playback log. |
+| System | `UseGBACartForSwapMemory=1` | Permit the IPK expansion cache. An explicit `UseSlot2RAM` takes priority. |
 | DiskAdapter | `SlowDiskAccess=1` | Doubles the playback buffer to 8,192 output frames. This uses extra memory and can increase control latency. |
+| PlayList | `IgnoreComplexDecoderFlag=1` | Force full music redraws. Otherwise the clock and progress bar can update alone under load. |
+| FLACPlugin | `AcculacySeeking=1` | Search for FLAC frames independently of the embedded seek table. Both modes target PCM samples. |
+| MIDPlugin | `ShowInfomationMessages=1` | Show tempo and active voices during MIDI playback. |
+| MIDPlugin | `ShowEventMessage=1` | Show the last MIDI event number, channel and type, or tempo change. |
+| MIDPlugin | `ReverbFactor_ToneMap=64` and `ReverbFactor_DrumMap=48` | Set effects sends from 0 to 127 for melody and percussion. Both default to zero without an INI. |
 | PlayList | `IgnorePlayMode_AlwaysOne_FromUserRequest=1` | Manual previous and next use folder order even during shuffle. |
 | FileList | `SwapTopBottomDisplay=1` | Put the file list on top. Tap once to move it to the touch screen. Directional navigation moves it back up. |
 | FileList | `PowerOffTimerWhileNoInput=3600` | **Powers off the console** after one idle hour in the browser. Set seconds from 1 to 86400 or 0 to disable. Only enabled by an explicit setting in `/moonshell-next/moonshl2.ini`. Playback and dialog time do not count. |
@@ -92,6 +104,10 @@ Other optional switches belong in their own sections of the same INI file. Leave
 | System | `UseInternalIPK=1` | Use the built-in picture book viewer even with an IPK handler installed. |
 | System | `UseSlot2RAM=1` | On DS or DS Lite with a Slot-1 storage driver, try a compatible RAM expansion for the IPK cache. Off by default. |
 | System | `StartupButtons` | Optional Next-only prompt. Enter 4 to 12 uppercase letters from A, B, X, Y, L and R. Press those keys one at a time at startup. START exits. |
+
+**Car playback is opt-in.** Set `CarSupplyMode=1` in `[FileList]` to cycle stereo, left only and right only with SELECT while music plays. Closing the lid or disconnecting external power pauses music and turns off the backlights. Open the lid and restore power or press a key with the lid open to resume. **The console powers off after ten minutes of waiting.** The charger signal and shutdown still need physical tests. Use the normal mode for ordinary lid sleep.
+
+Only the INI in `/moonshell-next/` can opt into car playback, idle shutdown, automatic alignment tests, expansion RAM or automatic exit reports. These settings stay off when loading the original installation as a fallback.
 
 The optional startup sequence is visible in the INI file. Anyone with access to the card can remove it. Delete the line or set it to 0 to disable the prompt. It provides no protection for card contents.
 
@@ -135,7 +151,11 @@ Open `moonshell-alarm.nds`. Press X to test the sound and X again to stop. For a
 
 Set the hour with Left/Right and minutes with Up/Down. Press A to arm the next occurrence. A snoozes for five minutes while ringing. B cancels. Leave the console powered on with the lid open.
 
-Open `moonshell-probe.nds`. SELECT reports used and free space. Y checks expansion RAM on DS or DS Lite with supported Slot-1 storage. A returns to the overview. Press X to read every accessible file from the root. Hold B to stop. START exits the overview or report. This test checks readable file lengths and reports the first problem. It does no repairs or write tests. Paths longer than 1,023 bytes or more than 31 folders deep count as errors.
+Open `moonshell-probe.nds`. Press L to compare word and halfword reads of `/Moon tests/chk16bit.bin`. Use the supplied pattern or the original internal file. A baseline error can mean the file itself is damaged. The result describes the mounted FAT path, which may buffer reads. The probe leaves disk drivers unchanged.
+
+Under `[DiskAdapter]`, `AutoDetect1632bitsReadAccessMode=1` runs this diagnostic when the probe opens. `AlwaysDisabledCheckDisk=1` suppresses the automatic check. `Ignore16bitReadTest=1` skips the halfword pass. `CheckDiskType1=1` shows more frequent scan progress without logging paths to the card.
+
+SELECT reports used and free space. Y checks expansion RAM on DS or DS Lite with supported Slot-1 storage. A returns to the overview. Press X to read every accessible file from the root. Hold B to stop. START exits the overview or report. This test checks readable file lengths and reports the first problem. It does no repairs or write tests. Paths longer than 1,023 bytes or more than 31 folders deep count as errors.
 
 ## Launcher shortcuts
 

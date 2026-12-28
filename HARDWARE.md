@@ -93,3 +93,11 @@ Record the card and launcher, then run the same track with SlowDiskAccess disabl
 - Compare the duration of 23 Variable.mp3 with file 22. Both should be about 24 seconds.
 - Open 24 Music.m3u8. Check for file 23, then 22, then 23 again. The missing path should be skipped.
 - In a folder containing only copied MP3s with the archive attribute, disable **Show archive**. Confirm the filter message and press A to reveal the tracks. Leave the folder and return to confirm the filter remains active. Restore **Show archive** and save.
+
+### New compatibility checks
+
+1. In the storage probe press L. Check that the 32-bit and 16-bit reads both finish using the included pattern. If the first read fails, compare the pattern with the original archive before diagnosing the card.
+2. Hold file 06 until the indicator fills, then release. Check encoding selection and B to cancel. Repeat on file 16 for zoom and file 12 for paused video. Drag instead of holding and confirm no menu appears.
+3. With a complete skin, check the browser clock, selected file, thumbnail and scrollbar in both row sizes. Test `VRAMCacheEnabled` at 0 and 1.
+4. With `SlowDiskAccess=1`, play file 22, seek, pause and resume. Stop and save a report. Compare with the default on the same card.
+5. Only on a test card, enable car playback explicitly. Use file 22 to check SELECT channel switching. Verify the pause state survives lid changes and reconnection. Expect shutdown if left in the waiting state for ten minutes. Remove the option afterwards.
