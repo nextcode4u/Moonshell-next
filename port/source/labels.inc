@@ -142,3 +142,8 @@ LABEL(UI_NEXT_LIMIT,29,"Page limit or memory full","Limite de paginas o memoria"
 LABEL(UI_FILTERED,20,"Filtered items","Elementos filtrados","Elements filtres","Gefilterte Eintraege","Elementi filtrati","Itens filtrados","Gefilterde items","Suodatettu")
 LABEL(UI_SHOW_ONCE,24,"Show once","Mostrar una vez","Afficher une fois","Einmal anzeigen","Mostra una volta","Mostrar uma vez","Een keer tonen","Nayta kerran")
 LABEL(UI_EMPTY_DIR,28,"Folder is empty","Carpeta vacia","Dossier vide","Ordner ist leer","Cartella vuota","Pasta vazia","De map is leeg","Tyhja kansio")
+LABEL(UI_EXTENSIONS,19,"File extensions","Extensiones","Extensions","Dateiendungen","Estensioni","Extensoes","Extensies","Tiedostopaatteet")
+LABEL(UI_NDS_FILES,19,"Show NDS files","Archivos NDS","Fichiers NDS","NDS-Dateien","File NDS","Arquivos NDS","NDS-bestanden","NDS-tiedostot")
+LABEL(UI_FILE_SIZE,19,"File sizes","Tamano de archivo","Taille des fichiers","Dateigroessen","Dimensioni file","Tamanho do arquivo","Bestandsgrootte","Tiedostokoot")
+LABEL(UI_THUMBNAILS,19,"Thumbnails","Miniaturas","Miniatures","Vorschaubilder","Miniature","Miniaturas","Miniaturen","Pienoiskuvat")
+LABEL(UI_NAVIGATE,19,"Change folders","Cambiar carpeta","Changer de dossier","Ordner wechseln","Cambia cartella","Mudar pasta","Map wisselen","Vaihda kansiota")

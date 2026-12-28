@@ -16,13 +16,15 @@ To update, back up the app files you use and replace them. To roll back, restore
 - Hold SELECT for three seconds in the browser to save a BMP of both screens under `/moonshell-next/screenshots/`. A short press opens Options when released.
 - Drag the list to scroll. Tap an item to select it and tap it again to open it.
 - X toggles hidden files. Y toggles system files. START exits to the environment provided by your launcher.
-- Press SELECT for **Options**. Use Up/Down to choose a setting and A or Left/Right to change it. Press SELECT again to save, or B to cancel.
+- Press SELECT for **Options**. Use L/R or tap the heading to switch pages. Use Up/Down to choose a setting and A or Left/Right to change it. Press SELECT again to save, or B to cancel.
 
 If a folder looks empty, check the lower screen. **Filtered items** lists the settings that hid supported files. Press **A** or tap **Show once** to reveal them until the next scan. For a lasting change, press **SELECT**, turn on **Show archive** and press **SELECT** again. The archive attribute is common on copied MP3s and other ordinary files. **Show once** is unavailable in ChildrenMode. If the card could not be read, A retries the scan.
 
 Hold a text file, picture or DPG still for about two thirds of a second, then lift the stylus. Pick an encoding before reading, choose picture zoom or start the video paused on its first frame. Dragging cancels the hold. ChildrenMode keeps the normal tap controls.
 
 To hide specific folders, list their full card paths in `/moonshell-next/hidepath.ini`. Use UTF-8 and one path per line, up to 64. For example, `/media/private` hides only that folder. X shows hidden entries. An existing `/moonshl2/hidepath.ini` or `/fishell2/hidepath.ini` works as a fallback. These are display filters and do not block explicit file launches.
+
+On page two you can show or hide filename extensions in list rows, NDS files, file sizes and image or movie thumbnails. The upper screen keeps the full filename. Turn **Change folders** off to keep A and B from changing directories. This is a navigation preference. Recent files and direct launches can still open another path.
 
 Options include language, cover art, folder playback and file filters. **Bottom light** turns off the lower screen during playback after 5, 10 or 15 seconds. The default is off. Tap once to wake the controls. The language picker has 15 choices. Arabic, Russian, both Japanese profiles, Simplified Chinese, Traditional Chinese and Korean have built-in control fonts. The Japanese entries share menu glyphs. Fixed Japanese uses half and full cells for reader text and bitmap filenames. Next looks for a matching installed Japanese, Korean, Chinese or Western font pair when a custom pair is absent. Save the selection with SELECT before opening the separate tools. Some startup errors and technical details remain English.
 

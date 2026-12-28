@@ -537,6 +537,16 @@ static const char *display_notice(const char *detail)
         }
     return detail;
 }
+static bool folder_locked(void)
+{
+    if (!prefs.lock_folder)
+        return false;
+    static char msg[64];
+    snprintf(msg, sizeof msg, "%s: %s", tr(UI_NAVIGATE), tr(UI_OFF));
+    notice = msg;
+    return true;
+}
+
 static void print_notice(void)
 {
     const char *text = display_notice(notice);
@@ -636,7 +646,7 @@ static void draw(void)
             if (count) {
                 Entry *item = &items[cursor];
                 printf("%s", tr(UI_FILE_FOLDER + item->kind));
-                if (item->kind != FOLDER) {
+                if (item->kind != FOLDER && !prefs.hide_sizes) {
                     printf("  ");
                     file_size(item->bytes);
                 }
@@ -708,9 +718,9 @@ static void draw(void)
             if (!queue && scan_failed)
                 printf("%s\n\n A %s", tr(UI_BAD_DIR), tr(UI_RESCAN));
             else if (!queue && hidden_count && !plugins.children) {
-                static const Label reasons[] = {UI_HIDDEN, UI_SYSTEM, UI_EMPTY, UI_READONLY, UI_ARCHIVE};
+                static const Label reasons[] = {UI_HIDDEN, UI_SYSTEM, UI_EMPTY, UI_READONLY, UI_ARCHIVE, UI_NDS_FILES};
                 printf("%s %u", tr(UI_FILTERED), hidden_count);
-                for (unsigned i = 0; i < 5; i++)
+                for (unsigned i = 0; i < sizeof reasons / sizeof *reasons; i++)
                     if (hidden_reasons & (1u << i))
                         printf("\n %s: %s", tr(reasons[i]), tr(UI_OFF));
                 consoleSetCursor(&bottom, 1, 13);
@@ -722,6 +732,9 @@ static void draw(void)
         for (int i = selection / rows * rows; i < length && i < selection / rows * rows + rows;
              i++) {
             int item = queue ? queue[i] : i;
+            static char short_name[MEDIA_PATH];
+            const char *caption = row_caption(display_name(items[item].name),
+                prefs.hide_extensions && items[item].kind != FOLDER, short_name, sizeof short_name);
             if (rows != PLAIN_ROWS) {
                 bool light = skin_item(sub, i % rows, items[item].kind, large, i == selection);
                 uint16_t color = skin_text(light, items[item].kind == FOLDER, i == selection);
@@ -734,8 +747,8 @@ static void draw(void)
                 int line = (y + (large ? 8 : 5) + 4) / 8;
                 consoleSetCursor(&bottom, large ? 5 : 3, line);
                 if (!label_bitmap(sub, large ? 40 : 24, y + (large ? 5 : 3), 12,
-                                  1, color, display_name(items[item].name)))
-                    label(display_name(items[item].name), large ? 24 : 26);
+                                  1, color, caption))
+                    label(caption, large ? 24 : 26);
                 if (queue && item == cursor && !marked) {
                     consoleSetCursor(&bottom, 29, line);
                     printf("*");
@@ -743,7 +756,7 @@ static void draw(void)
                 if (large) {
                     consoleSetCursor(&bottom, 5, (y + 24) / 8);
                     printf("%s", tr(UI_FILE_FOLDER + items[item].kind));
-                    if (items[item].kind != FOLDER) {
+                    if (items[item].kind != FOLDER && !prefs.hide_sizes) {
                         consoleSetCursor(&bottom, 19, (y + 24) / 8);
                         file_size(items[item].bytes);
                     }
@@ -759,8 +772,8 @@ static void draw(void)
                    (const char *[]){"DIR", "MUS", "IMG", "TXT", "DPG", "SKN", "NDS",
                                     "EXT"}[items[item].kind]);
             if (!label_bitmap(sub, 48, 32 + (i % rows) * 8, 8, 1, i == selection ? 0x83ff : 0xffff,
-                              display_name(items[item].name)))
-                label(display_name(items[item].name), 23);
+                              caption))
+                label(caption, 23);
         }
         skin_scroll(sub, length, rows, selection);
     } else if (mode == MUSIC || mode == VIDEO)
@@ -1091,6 +1104,8 @@ static void open_item(void)
         return;
     }
     if (item.kind == FOLDER) {
+        if (folder_locked())
+            return;
         if (chdir(item.name))
             notice = tr(UI_BAD_DIR);
         else
@@ -1839,20 +1854,30 @@ static void options(void)
                       &draft.hide_readonly,
                       &draft.hide_archive};
     const bool inverted[] = {false, true, false, true, true, true, true};
-    const int total = sizeof(names) / sizeof(names[0]);
+    const Label files[] = {UI_EXTENSIONS, UI_NDS_FILES, UI_FILE_SIZE, UI_THUMBNAILS, UI_NAVIGATE};
+    bool *disabled[] = {&draft.hide_extensions, &draft.hide_nds, &draft.hide_sizes,
+                        &draft.hide_thumbnails, &draft.lock_folder};
     int current = 0;
-    bool redraw = true, failed = false;
+    bool second = false, redraw = true, failed = false;
     skin_options(wall, false);
     skin_options(sub, true);
     selected_row = -2;
     for (;;) {
+        int total = second ? (int)(sizeof files / sizeof *files) : (int)(sizeof names / sizeof *names);
+        int offset = second ? 2 : 0;
         if (redraw) {
             header(&bottom, translated(draft.language, UI_OPTIONS));
+            consoleSetCursor(&bottom, 21, 0);
+            printf("L/R  %d/2", second ? 2 : 1);
             for (int i = 0; i < total; i++) {
-                const char *name = translated(draft.language, names[i]);
+                const char *name = translated(draft.language, second ? files[i] : names[i]);
                 const char *value;
                 char seconds[8];
-                if (!i)
+                if (second) {
+                    bool on = !*disabled[i];
+                    skin_check(sub, offset + i, on);
+                    value = translated(draft.language, on ? UI_ON : UI_OFF);
+                } else if (!i)
                     value = translated(draft.language, UI_NAME);
                 else if (i == 1)
                     value = translated(draft.language, UI_ONCE + draft.order);
@@ -1864,14 +1889,14 @@ static void options(void)
                     skin_check(sub, i, on);
                     value = translated(draft.language, on ? UI_ON : UI_OFF);
                 }
-                int line = 2 + 2 * i;
+                int line = 2 + 2 * (offset + i);
                 bool rtl = draft.language == 8;
                 consoleSetColor(&bottom, current == i ? CONSOLE_YELLOW : CONSOLE_WHITE);
                 if (current == i) {
                     consoleSetCursor(&bottom, rtl ? 31 : 1, line);
                     putchar(rtl ? '<' : '>');
                 }
-                int end = i >= 2 && i < total - 1 ? 28 : 31;
+                int end = second || (i >= 2 && i < total - 1) ? 28 : 31;
                 consoleSetCursor(&bottom, rtl ? end - label_cells(name) : 3, line);
                 printf("%s", name);
                 consoleSetCursor(&bottom, rtl ? 2 : end - label_cells(value), line);
@@ -1904,12 +1929,20 @@ static void options(void)
                 show_report();
                 continue;
             }
-            if (p.py >= 168 && p.py < 176)
+            if (p.py < 12)
+                k = KEY_R;
+            else if (p.py >= 168 && p.py < 176)
                 k = KEY_SELECT;
-            else if (p.py >= 12 && p.py < 12 + 16 * total) {
-                current = (p.py - 12) / 16;
+            else if (p.py >= 12 + offset * 16 && p.py < 12 + 16 * (total + offset)) {
+                current = (p.py - 12) / 16 - offset;
                 k = KEY_A;
             }
+        }
+        if (k & (KEY_L | KEY_R)) {
+            second = !second;
+            current = 0;
+            skin_options(sub, true);
+            continue;
         }
         if (k & KEY_SELECT) {
             Preferences saved = prefs;
@@ -1923,7 +1956,7 @@ static void options(void)
             notice = tr(UI_SAVED);
             if (saved.show_hidden != prefs.show_hidden || saved.hide_system != prefs.hide_system ||
                 saved.hide_empty != prefs.hide_empty || saved.hide_archive != prefs.hide_archive ||
-                saved.hide_readonly != prefs.hide_readonly)
+                saved.hide_readonly != prefs.hide_readonly || saved.hide_nds != prefs.hide_nds)
                 refresh();
             return;
         }
@@ -1932,7 +1965,9 @@ static void options(void)
         if (k & KEY_DOWN)
             current = (current + 1) % total;
         if (k & (KEY_A | KEY_LEFT | KEY_RIGHT)) {
-            if (current == total - 1)
+            if (second)
+                *disabled[current] = !*disabled[current];
+            else if (current == total - 1)
                 draft.screen_timeout = (draft.screen_timeout + ((k & KEY_LEFT) ? 15 : 5)) % 20;
             else if (current == 1)
                 draft.order = (draft.order + ((k & KEY_LEFT) ? ORDER_COUNT - 1 : 1)) % ORDER_COUNT;
@@ -1984,7 +2019,7 @@ static void browser(unsigned keys)
             scan(path);
             return;
         }
-        if (!getcwd(path, sizeof(path)))
+        if (folder_locked() || !getcwd(path, sizeof(path)))
             return;
         char *name = strrchr(path, '/');
         if (name && name[1] && !chdir(".."))
@@ -2374,7 +2409,7 @@ int main(int argc, char **argv)
                 if (k & KEY_TOUCH)
                     k = media_key();
             }
-            if (mode == FOLDER && count &&
+            if (mode == FOLDER && count && !prefs.hide_thumbnails &&
                 (items[cursor].kind == IMAGE || items[cursor].kind == VIDEO) && !keysHeld() && !k &&
                 preview_idle < 30 && ++preview_idle == 30) {
                 skin_clear_clock(wall);

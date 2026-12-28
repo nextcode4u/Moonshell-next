@@ -79,6 +79,16 @@ static bool load(const char *path, bool apply)
             tmp.hide_readonly = value;
         else if (!strcmp(line, "hide_archive") && value <= 1)
             tmp.hide_archive = value;
+        else if (!strcmp(line, "hide_extensions") && value <= 1)
+            tmp.hide_extensions = value;
+        else if (!strcmp(line, "hide_nds") && value <= 1)
+            tmp.hide_nds = value;
+        else if (!strcmp(line, "hide_sizes") && value <= 1)
+            tmp.hide_sizes = value;
+        else if (!strcmp(line, "hide_thumbnails") && value <= 1)
+            tmp.hide_thumbnails = value;
+        else if (!strcmp(line, "lock_folder") && value <= 1)
+            tmp.lock_folder = value;
         else if (!strcmp(line, "hide_covers") && value <= 1)
             tmp.hide_covers = value;
         else if (!strcmp(line, "double_rows") && value <= 1)
@@ -138,11 +148,14 @@ bool settings_save(void)
                      "1\nmusic_volume=%u\nmovie_volume=%u\nautoplay=%d\nplay_order=%u\nhistory=%"
                      "d\nshow_hidden=%d\nhide_"
                      "system=%d\ndouble_rows=%d\nhide_empty=%d\nhide_readonly=%d\nhide_archive=%"
-                     "d\nhide_covers=%d\nlanguage=%u\nscreen_timeout=%u\nskin=%s\n; end\n",
+                     "d\nhide_covers=%d\nlanguage=%u\nscreen_timeout=%u\n"
+                     "hide_extensions=%d\nhide_nds=%d\nhide_sizes=%d\nhide_thumbnails=%d\n"
+                     "lock_folder=%d\nskin=%s\n; end\n",
                      prefs.music, prefs.movie, prefs.order == IN_ORDER, prefs.order, prefs.history,
                      prefs.show_hidden, prefs.hide_system, prefs.double_rows, prefs.hide_empty,
                      prefs.hide_readonly, prefs.hide_archive, prefs.hide_covers, prefs.language,
-                     prefs.screen_timeout, prefs.skin);
+                     prefs.screen_timeout, prefs.hide_extensions, prefs.hide_nds, prefs.hide_sizes,
+                     prefs.hide_thumbnails, prefs.lock_folder, prefs.skin);
     if (n < 0 || (size_t)n >= sizeof(text) || strpbrk(prefs.skin, "\r\n"))
         return false;
     FILE *f = fopen(CFG, "rb");

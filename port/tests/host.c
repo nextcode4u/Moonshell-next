@@ -336,6 +336,7 @@ int main(int argc, char **argv)
     }
     puts("PASS skin loading and selection highlight");
     prefs.hide_readonly = prefs.hide_archive = prefs.hide_covers = true;
+    prefs.hide_extensions = prefs.hide_nds = prefs.hide_sizes = prefs.hide_thumbnails = prefs.lock_folder = true;
     prefs.order = 4;
     prefs.hide_empty = false;
     prefs.screen_timeout = 10;
@@ -348,6 +349,7 @@ int main(int argc, char **argv)
     assert(settings_save());
     assert(settings_save());
     prefs.hide_readonly = prefs.hide_archive = prefs.hide_covers = false;
+    prefs.hide_extensions = prefs.hide_nds = prefs.hide_sizes = prefs.hide_thumbnails = prefs.lock_folder = false;
     prefs.order = 0;
     prefs.hide_empty = true;
     prefs.screen_timeout = 0;
@@ -358,6 +360,7 @@ int main(int argc, char **argv)
     settings_load();
     assert(prefs.music == 33 && prefs.language == 3 && prefs.screen_timeout == 10);
     assert(prefs.order == 4);
+    assert(prefs.hide_extensions && prefs.hide_nds && prefs.hide_sizes && prefs.hide_thumbnails && prefs.lock_folder);
     assert(prefs.hide_readonly && prefs.hide_archive && prefs.hide_covers && !prefs.hide_empty);
     assert(prefs.double_rows && !strcmp(prefs.skin, "/Theme folder/Space = Moon.skn"));
     FILE *invalid = fopen("data/settings.ini", "wb");
