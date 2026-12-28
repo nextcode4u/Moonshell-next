@@ -41,4 +41,15 @@ int main(int argc, char **argv)
             skin_app_row(screen, i, selected);
         assert(fwrite(screen, 2, 49152, stdout) == 49152);
     }
+    skin_draw(screen, false, -1);
+    assert(skin_browser_clock(screen, 2026, 12, 28, 23, 59));
+    assert(fwrite(screen, 2, 49152, stdout) == 49152);
+    skin_clear_clock(screen);
+    assert(fwrite(screen, 2, 49152, stdout) == 49152);
+    skin_draw(screen, true, -1);
+    for (int frame = 0; frame < 8; frame++)
+        assert(skin_hold(screen, frame * 32 + 16, 144, frame));
+    for (int i = 0; i < 12; i++)
+        skin_radio(screen, i, i == 3);
+    assert(fwrite(screen, 2, 49152, stdout) == 49152);
 }

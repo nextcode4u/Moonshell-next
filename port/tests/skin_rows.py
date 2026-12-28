@@ -14,12 +14,13 @@ def assets(path):
         name += 52
         key = data[name+1:name+1+data[name]]
         if key.startswith((b'FL_BG_Bottom', b'FL_Single_', b'FL_Double_', b'MP3Cnt_', b'mp_',
-                           b'TV_Bookmark_', b'Launch_Item_')):
+                           b'TV_Bookmark_', b'Launch_Item_', b'FLCLK_', b'LongTap_',
+                           b'FL_BG_Top', b'cmps_Radio')):
             table[key.decode()] = zlib.decompress(data[pos:pos+size])
     return table
 
 
-def blend(buf, layer, x, y):
+def blend(buf, layer, x, y, first=0, stop=None):
     width, height = unpack_from('<HH', layer)
     pos = 4
     for row in range(height):
@@ -35,6 +36,8 @@ def blend(buf, layer, x, y):
             for i in range(start, start+count):
                 fg, = unpack_from('<H', layer, pos)
                 pos += 2
+                if row < first or (stop is not None and row >= stop):
+                    continue
                 buf[i] = 32768 + sum(min(31, ((fg >> s) & 31) +
                                      ((buf[i] >> s) & 31)*alpha//32) << s for s in (0,5,10))
 
@@ -81,5 +84,28 @@ for path in sys.argv[2:]:
             blend(buf, pack[f'Launch_Item_{state}.tgf'], 12, 24+i*34)
         assert tuple(buf) == unpack_from('<49152H', actual), (path, 'apps', selected)
         actual = actual[98304:]
+    top = [32768 | ((v & 0x739c) >> 2)
+           for v in unpack_from('<49152H', pack['FL_BG_Top.b15'], 8)]
+    buf = top.copy()
+    blend(buf, pack['FLCLK_BG.tgf'], 172, 88)
+    for text, x, y in [('2026/12/28', 179, 93), ('23:59', 196, 105)]:
+        for c in text:
+            glyph = '0123456789:/APM'.index(c)
+            pad = {':': 2, '/': 1}.get(c, 0)
+            blend(buf, pack['FLCLK_digits.tgf'], x-pad, y-10*glyph, 10*glyph, 10*glyph+10)
+            x += 7 - 2*pad
+    assert tuple(buf) == unpack_from('<49152H', actual), (path, 'file clock')
+    assert tuple(top) == unpack_from('<49152H', actual,98304), (path, 'clock restore')
+    actual = actual[196608:]
+    buf = wall.copy()
+    for i in range(8):
+        blend(buf, pack[f'LongTap_f{i}.tgf'], i*32, 128)
+    for i in range(12):
+        x, y = 4+i//6*128, 22+i%6*16
+        for j in range(y,y+12):
+            buf[j*256+x:j*256+x+12] = [0x94a5]*12
+        blend(buf, pack['cmps_RadioOn.tgf' if i==3 else 'cmps_RadioOff.tgf'], x, y)
+    assert tuple(buf) == unpack_from('<49152H',actual), (path,'long press and radios')
+    actual = actual[98304:]
     assert not actual
-print('PASS folder, music, movie, bookmark and launcher pixels for', len(sys.argv)-2, 'skins')
+print('PASS folder, music, movie, bookmark, launcher, clock, long-press and radio pixels for', len(sys.argv)-2, 'skins')
