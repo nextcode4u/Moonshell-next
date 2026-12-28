@@ -167,6 +167,8 @@ if __name__ == "__main__":
         root = Path(tmp) / "Moon tests"
         samples(root, args.long)
         with ZipFile(args.output, "x", ZIP_DEFLATED) as target:
+            pattern = bytes(byte for i in range(256) for byte in (i, 255-i))
+            target.writestr("Moon tests/chk16bit.bin", pattern)
             numbers = set()
             for sample in sorted(root.iterdir()):
                 number = sample.name.split(" ", 1)[0]

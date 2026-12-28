@@ -12,6 +12,7 @@ typedef struct {
     unsigned midi_tone, midi_drum;
     bool midi_info, midi_events;
     bool swap_browser;
+    bool disk_verbose, disk_skip_half, disk_auto, disk_off;
     bool nsf_multi, gbs_multi, ay_multi, kss_multi;
 } PluginOptions;
 unsigned plugin_tracks(const char *extension, unsigned count);

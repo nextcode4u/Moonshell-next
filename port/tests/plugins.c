@@ -35,8 +35,13 @@ int main(void)
     fputs("[MIDPlugin]\nShowInfomationMessages=1\nShowEventMessage=1\n"
           "ReverbFactor_ToneMap=64\nReverbFactor_DrumMap=48\nReverbFactor_ToneMap=128\n"
           "ShowEventMessage=2\n[Other]\nReverbFactor_DrumMap=2\n",f);
+    fputs("[System]\nUseGBACartForSwapMemory=0\nDetailsDebugLog=1\n[DiskAdapter]\n"
+          "CheckDiskType1=1\nIgnore16bitReadTest=1\nAutoDetect1632bitsReadAccessMode=1\n"
+          "AlwaysDisabledCheckDisk=1\nCheckDiskType1=2\n[PlayList]\nIgnoreComplexDecoderFlag=1\n",f);
     rewind(f);
     plugins_read(f);
+    assert(plugins.disk_verbose && plugins.disk_skip_half && plugins.disk_auto && plugins.disk_off);
+    assert(plugins.expansion);
     assert(plugins.midi_info && plugins.midi_events && plugins.midi_tone==64 && plugins.midi_drum==48);
     assert(plugins.swap_browser && plugins.idle_seconds==210);
     assert(plugins.gme_reverb == 64 && plugins.gme_filter == 2);

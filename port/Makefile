@@ -12,6 +12,8 @@ else ifeq ($(PROBE),1)
 NAME := moonshell-probe
 GAME_SUBTITLE := Storage probe
 SOURCEDIRS := probe
+SOURCES_C += source/plugins.c
+LIBDIRS += $(BLOCKSDS)/libs/version
 else ifeq ($(RECORDER),1)
 NAME := moonshell-recorder
 GAME_SUBTITLE := Voice recorder

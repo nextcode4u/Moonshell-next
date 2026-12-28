@@ -67,6 +67,7 @@ void plugins_read(FILE *f)
         PLAYLIST,
         DISK
     } section = OTHER;
+    bool explicit_pool = false;
     char line[256];
     while (fgets(line, sizeof(line), f)) {
         if (!strchr(line, '\n') && !feof(f)) {
@@ -132,13 +133,27 @@ void plugins_read(FILE *f)
             if (!strcasecmp(key, "AlwayUseTextEditor") && value <= 1)
                 options.edit_text = value;
         } else if (section == DISK) {
+            if (value > 1)
+                continue;
+            if (!strcasecmp(key, "CheckDiskType1"))
+                options.disk_verbose = value;
+            if (!strcasecmp(key, "Ignore16bitReadTest"))
+                options.disk_skip_half = value;
+            if (!strcasecmp(key, "AutoDetect1632bitsReadAccessMode"))
+                options.disk_auto = value;
+            if (!strcasecmp(key, "AlwaysDisabledCheckDisk"))
+                options.disk_off = value;
             if (!strcasecmp(key, "SlowDiskAccess") && value <= 1)
                 options.slow_disk = value;
         } else if (section == SYSTEM) {
             if (!strcasecmp(key, "UseInternalIPK") && value <= 1)
                 options.internal_ipk = value;
-            if (!strcasecmp(key, "UseSlot2RAM") && value <= 1)
+            if (!explicit_pool && !strcasecmp(key, "UseGBACartForSwapMemory") && value <= 1)
                 options.expansion = value;
+            if (!strcasecmp(key, "UseSlot2RAM") && value <= 1) {
+                explicit_pool = true;
+                options.expansion = value;
+            }
             if (!strcasecmp(key, "ChildrenMode") && value <= 1)
                 options.children = value;
         } else if (section == REPEAT) {
@@ -224,8 +239,11 @@ void plugins_load(void)
     fclose(f);
     // The stock INI requests automatic power-off by default. A separate
     // installation must not opt this player into shutting down the console.
-    if (legacy)
+    if (legacy) {
         plugins.idle_seconds = 0;
+        plugins.expansion = false;
+        plugins.disk_auto = false;
+    }
 }
 
 int moonshell_surround(void) { return plugins.surround && plugins.channels == 2; }

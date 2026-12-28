@@ -5,10 +5,13 @@
 #include <errno.h>
 #include <fat.h>
 #include <nds.h>
+#include <nds/system_counter.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <sys/statvfs.h>
 #include "verify.h"
+#include "alignment.h"
+#include "../source/plugins.h"
 #include "../../source/arm9/source/extlink_filestruct.h"
 
 _Static_assert(sizeof(TExtLinkBody) == 4624, "EXT0 size changed");
@@ -17,9 +20,10 @@ _Static_assert(offsetof(TExtLinkBody, DataFullPathFilenameUnicode) == 1552,
 
 static bool progress(const Report *r, const char *path)
 {
-    static unsigned turns;
-    if (!(turns++ % 16)) {
-        swiWaitForVBlank();
+    static uint64_t last;
+    uint64_t now = systemCounterGetTicks();
+    if (!last || now - last >= (BUS_CLOCK / 64) / (plugins.disk_verbose ? 15 : 4)) {
+        last = now;
         scanKeys();
         if (keysHeld() & KEY_B)
             return false;
@@ -29,9 +33,28 @@ static bool progress(const Report *r, const char *path)
     }
     return true;
 }
+static void alignment(void)
+{
+    consoleClear();
+    Alignment status = alignment_probe(plugins.disk_skip_half);
+    printf("FAT / CHK16BIT.BIN\n\n");
+    if (status == ALIGN_MISSING)
+        printf("%s\n/Moon tests/chk16bit.bin\n", ui(UI_MISSING));
+    else {
+        printf("32-bit  %s\n", ui(status == ALIGN_ERROR ? UI_FAILED : UI_DONE));
+        if (status != ALIGN_ERROR)
+            printf("16-bit  %s\n", ui(plugins.disk_skip_half ? UI_OFF
+                                      : status == ALIGN_BOTH ? UI_DONE
+                                                             : UI_FAILED));
+    }
+    printf("\nA %s   START %s", ui(UI_BACK), ui(UI_EXIT));
+}
+
 static void check(void)
 {
     static Report result;
+    consoleClear();
+    printf("%s\nB %s", ui(UI_SCAN), ui(UI_STOP));
     verify_files(&result, "/", progress);
     consoleClear();
     printf("%s\n%s\n%s %u\n%s %u\n%u MiB\n%u %s\n", ui(UI_SCAN),
@@ -48,8 +71,7 @@ static void volume(void)
     struct statvfs v;
     consoleClear();
     printf("MoonShell / %s\n\n", ui(UI_STORAGE));
-    if (statvfs("/", &v) || !v.f_blocks || v.f_bfree > v.f_blocks ||
-        (!v.f_frsize && !v.f_bsize)) {
+    if (statvfs("/", &v) || !v.f_blocks || v.f_bfree > v.f_blocks || (!v.f_frsize && !v.f_bsize)) {
         printf("%s\n", ui(UI_FAILED));
     } else {
         uint64_t unit = v.f_frsize ? v.f_frsize : v.f_bsize;
@@ -89,6 +111,7 @@ static void probe(void)
     printf("A %s\nX %s\n", ui(UI_RESCAN), ui(UI_SCAN));
     if (!isDSiMode())
         printf("Y Slot-2 RAM\n");
+    printf("L 16/32-bit FAT\n");
     printf("SELECT %s\nSTART %s\n", ui(UI_STORAGE), ui(UI_EXIT));
 }
 
@@ -98,12 +121,18 @@ int main(void)
     printf("Moonshell-next / storage probe\nMounting storage...\n");
     if (fatInitDefault()) {
         settings_load();
-        probe();
+        plugins_load();
+        if (plugins.disk_auto && !plugins.disk_off)
+            alignment();
+        else
+            probe();
         for (;;) {
             swiWaitForVBlank();
             scanKeys();
             if (keysDown() & KEY_START)
                 return 0;
+            if (keysDown() & KEY_L)
+                alignment();
             if (keysDown() & KEY_SELECT)
                 volume();
             if ((keysDown() & KEY_Y) && !isDSiMode()) {

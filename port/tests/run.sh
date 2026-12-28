@@ -10,6 +10,8 @@ cc -std=c11 -Wall -Wextra -fsanitize=undefined tests/schedule.c -o "$dir/schedul
 TZ=UTC "$dir/schedule"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/tone.c alarm/tone.c source/wave.c -o "$dir/tone"
 "$dir/tone"
+cc -std=c11 -DHOST_CHECK -Wall -fsanitize=address,undefined -no-pie tests/alignment.c probe/alignment.c -o "$dir/alignment"
+"$dir/alignment"
 cc -std=c11 -D_DEFAULT_SOURCE -Wall -fsanitize=address,undefined -no-pie tests/verify.c probe/verify.c -o "$dir/verify"
 mkdir -p "$dir/sd/A folder"
 truncate -s 131073 "$dir/sd/A folder/large file"
