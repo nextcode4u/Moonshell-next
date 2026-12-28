@@ -30,31 +30,37 @@ int main(void)
           "[PlayList]\nIgnorePlayMode_AlwaysOne_FromUserRequest=1\n",
           f);
     fputs("[GMEPlugin]\nReverbLevel=64\nSimpleLPF=2\nReverbLevel=129\nSimpleLPF=3\n", f);
-    fputs("[FileList]\nSwapTopBottomDisplay=1\nSwapTopBottomDisplay=7\n"
-          "PowerOffTimerWhileNoInput=210\nPowerOffTimerWhileNoInput=99999\n",f);
+    fputs("[FileList]\nCarSupplyMode=1\nCarSupplyMode=3\nSwapTopBottomDisplay="
+          "1\nSwapTopBottomDisplay=7\n"
+          "PowerOffTimerWhileNoInput=210\nPowerOffTimerWhileNoInput=99999\n",
+          f);
     fputs("[MIDPlugin]\nShowInfomationMessages=1\nShowEventMessage=1\n"
           "ReverbFactor_ToneMap=64\nReverbFactor_DrumMap=48\nReverbFactor_ToneMap=128\n"
-          "ShowEventMessage=2\n[Other]\nReverbFactor_DrumMap=2\n",f);
-    fputs("[System]\nUseGBACartForSwapMemory=0\nVRAMCacheEnabled=1\nVRAMCacheEnabled=9\nDetailsDebugLog=1\n[DiskAdapter]\n"
+          "ShowEventMessage=2\n[Other]\nReverbFactor_DrumMap=2\n",
+          f);
+    fputs("[System]\nUseGBACartForSwapMemory=0\nVRAMCacheEnabled=1\nVRAMCacheEnabled="
+          "9\nDetailsDebugLog=1\n[DiskAdapter]\n"
           "CheckDiskType1=1\nIgnore16bitReadTest=1\nAutoDetect1632bitsReadAccessMode=1\n"
-          "AlwaysDisabledCheckDisk=1\nCheckDiskType1=2\n[PlayList]\nIgnoreComplexDecoderFlag=1\n",f);
+          "AlwaysDisabledCheckDisk=1\nCheckDiskType1=2\n[PlayList]\nIgnoreComplexDecoderFlag=1\n",
+          f);
     fputs("[FLACPlugin]\nAcculacySeeking=1\nAcculacySeeking=9\n", f);
     rewind(f);
     plugins_read(f);
-    assert(plugins.cache_wall);
+    assert(plugins.cache_wall && plugins.car_supply);
     assert(plugins.disk_verbose && plugins.disk_skip_half && plugins.disk_auto && plugins.disk_off);
     assert(plugins.expansion && plugins.full_draw && plugins.debug_log && plugins.accurate_flac);
-    assert(plugins.midi_info && plugins.midi_events && plugins.midi_tone==64 && plugins.midi_drum==48);
-    assert(plugins.swap_browser && plugins.idle_seconds==210);
+    assert(plugins.midi_info && plugins.midi_events && plugins.midi_tone == 64 &&
+           plugins.midi_drum == 48);
+    assert(plugins.swap_browser && plugins.idle_seconds == 210);
     assert(plugins.gme_reverb == 64 && plugins.gme_filter == 2);
-    int16_t light[] = {0,0,400,-400,0,0}, heavy[] = {0,0,400,-400,0,0};
-    game_filter(NULL,0,1);
-    game_filter(light,3,0);
-    assert(light[2]==400 && light[3]==-400);
-    game_filter(light,3,1);
-    game_filter(heavy,3,2);
-    assert(light[2]==300 && light[3]==-300 && light[4]==75 && light[5]==-75);
-    assert(heavy[2]==200 && heavy[3]==-200 && heavy[4]==100 && heavy[5]==-100);
+    int16_t light[] = {0, 0, 400, -400, 0, 0}, heavy[] = {0, 0, 400, -400, 0, 0};
+    game_filter(NULL, 0, 1);
+    game_filter(light, 3, 0);
+    assert(light[2] == 400 && light[3] == -400);
+    game_filter(light, 3, 1);
+    game_filter(heavy, 3, 2);
+    assert(light[2] == 300 && light[3] == -300 && light[4] == 75 && light[5] == -75);
+    assert(heavy[2] == 200 && heavy[3] == -200 && heavy[4] == 100 && heavy[5] == -100);
     fclose(f);
     assert(!plugin_extension(".MP4") && plugin_extension(".3GP") && plugin_extension(".m4a"));
     assert(plugins.internal_ipk && plugins.expansion && plugins.children && plugins.edit_text &&

@@ -11,7 +11,7 @@ typedef struct {
     unsigned gme_reverb, gme_filter, idle_seconds;
     unsigned midi_tone, midi_drum;
     bool midi_info, midi_events;
-    bool cache_wall;
+    bool cache_wall, car_supply;
     bool swap_browser, full_draw, debug_log, accurate_flac;
     bool disk_verbose, disk_skip_half, disk_auto, disk_off;
     bool nsf_multi, gbs_multi, ay_multi, kss_multi;

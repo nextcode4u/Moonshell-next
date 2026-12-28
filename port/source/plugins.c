@@ -130,6 +130,8 @@ void plugins_read(FILE *f)
             if (!strcasecmp(key, "IgnorePlayMode_AlwaysOne_FromUserRequest") && value <= 1)
                 options.manual_order = value;
         } else if (section == FILES) {
+            if (!strcasecmp(key, "CarSupplyMode") && value <= 1)
+                options.car_supply = value;
             if (!strcasecmp(key, "SwapTopBottomDisplay") && value <= 1)
                 options.swap_browser = value;
             if (!strcasecmp(key, "PowerOffTimerWhileNoInput") && value <= 86400)
@@ -254,6 +256,7 @@ void plugins_load(void)
         plugins.idle_seconds = 0;
         plugins.expansion = false;
         plugins.disk_auto = false;
+        plugins.car_supply = false;
         plugins.debug_log = false;
     }
 }

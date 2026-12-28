@@ -15,3 +15,4 @@ unsigned audio_milliseconds(void);
 extern unsigned track, tracks;
 bool game_step(int delta);
 bool game_extension(const char *ext);
+extern unsigned output_side;

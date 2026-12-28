@@ -3,6 +3,7 @@
 #include <string.h>
 #include <strings.h>
 #include "audio.h"
+#include "car.h"
 #include "mp3_index.h"
 #include "segment.h"
 #include "dpg_clock.h"
@@ -119,7 +120,7 @@ static Mp3Index mp3;
 static bool mpeg, final_block, running, eof;
 static mm_stream stream;
 static unsigned position, drained, seek_floor;
-unsigned rate, volume = 96;
+unsigned rate, volume = 96, output_side;
 bool paused;
 const char *audio_error;
 
@@ -278,6 +279,8 @@ static mm_word fill(mm_word count, mm_addr buffer, mm_stream_formats format)
                 audio_error = "Audio read failed";
         }
     }
+    if (output_side && !movie)
+        car_channels(buffer, got, output_side);
     if (got < count)
         memset((char *)buffer + got * 4, 0, (count - got) * 4);
     if (eof)

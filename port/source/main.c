@@ -15,6 +15,7 @@
 #include <errno.h>
 #include <sys/stat.h>
 #include "audio.h"
+#include "car.h"
 #include "midi.h"
 #include "performance.h"
 #include "tracker.h"
@@ -394,7 +395,9 @@ static void playback_controls(void)
         printf("\n L / R  %s / %s\n X %s  %s", tr(UI_PREV), tr(UI_NEXT), tr(UI_ORDER),
                tr(UI_ONCE + prefs.order));
     consoleSetCursor(&bottom, 1, 22);
-    if (stop_timer.choice) {
+    if (plugins.car_supply && mode == MUSIC)
+        printf("SELECT  %s", (const char *[]){"L + R", "L", "R"}[output_side]);
+    else if (stop_timer.choice) {
         unsigned left = remaining_seconds();
         printf("SELECT %-12s %02u:%02u", tr(UI_TIMER), left / 60, left % 60);
     } else
@@ -861,6 +864,8 @@ static void back(void)
     if (queue)
         close_queue();
     if (mode == MUSIC) {
+        if (plugins.car_supply)
+            enableSleep();
         prefs.music = volume;
         skin_draw(wall, false, -1);
         cover = false;
@@ -1164,6 +1169,8 @@ static void open_item(void)
     }
     heap_sample();
     mode = item.kind;
+    if (mode == MUSIC && plugins.car_supply)
+        disableSleep();
     if (mode == MUSIC && plugins.folder_player)
         browse_music(true);
     if (mode == TEXT && plugins.edit_text && !plugins.children) {
@@ -2066,6 +2073,7 @@ int main(int argc, char **argv)
         draw();
         unsigned second = 0, last_remaining = 0;
         unsigned sample_tick = 0, select_hold = 0;
+        CarSupply supply = {0};
         uint64_t idle_since = systemCounterGetTicks();
         for (;;) {
             swiWaitForVBlank();
@@ -2080,6 +2088,37 @@ int main(int argc, char **argv)
             if (queue || (mode != MUSIC && mode != VIDEO))
                 repeat |= KEY_LEFT | KEY_RIGHT;
             unsigned k = keysDown() | (keysDownRepeat() & repeat);
+            if (plugins.car_supply && mode == MUSIC) {
+                bool connected = supply.connected;
+                if (!(sample_tick % 60))
+                    connected = (getBatteryLevel() & BATTERY_CHARGER_CONNECTED) != 0;
+                CarAction action = car_update(&supply, systemCounterGetTicks(), BUS_CLOCK / 64,
+                                              connected, keysHeld() & KEY_LID, k & ~KEY_LID, !paused);
+                if (action == CAR_PAUSE) {
+                    wake_controls();
+                    if (supply.resume)
+                        audio_pause();
+                    powerOff(PM_BACKLIGHT_TOP | PM_BACKLIGHT_BOTTOM);
+                }
+                if (action == CAR_OFF) {
+                    back();
+                    systemShutDown();
+                    return 0;
+                }
+                if (action == CAR_RESTORE) {
+                    powerOn(PM_BACKLIGHT_TOP | PM_BACKLIGHT_BOTTOM);
+                    if (supply.resume)
+                        audio_pause();
+                    draw();
+                    continue;
+                }
+                if (supply.waiting) {
+                    audio_update();
+                    continue;
+                }
+            } else {
+                supply = (CarSupply){0};
+            }
             if (plugins.idle_seconds && browser_expired(&idle_since, systemCounterGetTicks(),
                     BUS_CLOCK / 64, plugins.idle_seconds, mode != FOLDER || keysHeld() || k || motion.speed)) {
                 browser_display(false);
@@ -2234,6 +2273,8 @@ int main(int argc, char **argv)
             }
             else if (k & KEY_B)
                 back();
+            else if (mode == MUSIC && plugins.car_supply && (k & KEY_SELECT))
+                output_side = (output_side + 1) % 3;
             else if ((mode == VIDEO || mode == MUSIC) && (k & KEY_SELECT))
                 sleep_cycle(&stop_timer, systemCounterGetTicks());
             else if (mode == VIDEO) {
