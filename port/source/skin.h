@@ -23,6 +23,7 @@ static inline int list_top(int rows)
     return rows == SINGLE_ROWS || rows == DOUBLE_ROWS ? 192 - rows * list_pitch(rows) : LIST_TOP;
 }
 
+bool skin_hold(uint16_t *dst, int x, int y, unsigned frame);
 void skin_check(uint16_t *dst, unsigned row, bool on);
 void skin_confirm(uint16_t *dst);
 void skin_confirm_press(uint16_t *dst, int pressed);

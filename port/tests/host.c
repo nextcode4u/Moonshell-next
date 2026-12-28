@@ -249,6 +249,11 @@ int main(int argc, char **argv)
             skin_press(y);
             skin_scroll(bottom, 1000, 10, y);
         }
+        for (unsigned frame = 0; frame < 8; frame++) {
+            assert(skin_hold(bottom, 0, 0, frame));
+            assert(skin_hold(bottom, 255, 191, frame));
+        }
+        assert(!skin_hold(bottom, 0, 0, 8));
         skin_press(-1);
         for (int slot = 0; slot < 12; slot++) {
             int y = 20 + slot % 6 * 16, x = slot / 6 * 128;

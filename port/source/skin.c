@@ -24,6 +24,14 @@ typedef struct {
 } Layer;
 // Optional layers are independent. A partial pack keeps working controls.
 enum {
+    HOLD0,
+    HOLD1,
+    HOLD2,
+    HOLD3,
+    HOLD4,
+    HOLD5,
+    HOLD6,
+    HOLD7,
     LIST_CLOCK,
     LIST_DIGITS,
     SCROLL_WALL,
@@ -81,6 +89,14 @@ static const struct {
     const char *name;
     unsigned w, h;
 } spec[PARTS] = {
+    {"LongTap_f0.tgf", 32, 32},
+    {"LongTap_f1.tgf", 32, 32},
+    {"LongTap_f2.tgf", 32, 32},
+    {"LongTap_f3.tgf", 32, 32},
+    {"LongTap_f4.tgf", 32, 32},
+    {"LongTap_f5.tgf", 32, 32},
+    {"LongTap_f6.tgf", 32, 32},
+    {"LongTap_f7.tgf", 32, 32},
     {"FLCLK_BG.tgf", 80, 32},
     {"FLCLK_digits.tgf", 8, 150},
     {"SB_BG.tgf", 14, 192},
@@ -263,6 +279,19 @@ static void fill_box(uint16_t *dst, unsigned x, unsigned y, unsigned w, unsigned
     for (unsigned row = y; row < y + h; row++)
         for (unsigned col = x; col < x + w; col++)
             dst[row * 256 + col] = color;
+}
+
+bool skin_hold(uint16_t *dst, int x, int y, unsigned frame)
+{
+    if (frame > 7)
+        return false;
+    x = x < 16 ? 0 : x > 240 ? 224 : x - 16;
+    y = y < 16 ? 0 : y > 176 ? 160 : y - 16;
+    if (!part(HOLD0 + frame, dst, x, y)) {
+        fill_box(dst, x, y + 12, 32, 8, 0x94a5);
+        fill_box(dst, x, y + 13, 4 * (frame + 1), 6, 0xeb24);
+    }
+    return true;
 }
 
 void skin_check(uint16_t *dst, unsigned row, bool on)

@@ -1474,8 +1474,86 @@ static void recents(void)
     }
 }
 
+static bool choose_encoding(void);
+
+// Open the relevant controls before playback. Do not start the editor or
+// apply a new volume when the user backs out of the long-press menu.
+static void held_item(void)
+{
+    enum Kind kind = items[cursor].kind;
+    selected_row = -2;
+    if (kind == TEXT) {
+        if (!reader_open(items[cursor].name)) {
+            notice = tr(UI_BAD_TEXT);
+            return;
+        }
+        if (!choose_encoding()) {
+            reader_close();
+            return;
+        }
+        mode = TEXT;
+        return;
+    }
+    const char *choices[] = {tr(UI_ZOOM), "50%", "100%", "200%"};
+    int n = 4, choice = 0;
+    if (kind == VIDEO) {
+        choices[0] = tr(UI_PLAY);
+        choices[1] = tr(UI_PAUSED);
+        n = 2;
+    }
+    skin_draw(sub, true, -1);
+    for (;;) {
+        header(&bottom, tr(kind == VIDEO ? UI_FILE_VIDEO : UI_FILE_IMAGE));
+        for (int i=0; i<n; i++) {
+            consoleSetCursor(&bottom, 1, 4 + i * 4);
+            consoleSetColor(&bottom, choice == i ? CONSOLE_YELLOW : CONSOLE_WHITE);
+            printf("%c %s", choice == i ? '>' : ' ', choices[i]);
+        }
+        consoleSetColor(&bottom, CONSOLE_LIGHT_CYAN);
+        consoleSetCursor(&bottom, 1, 21);
+        printf("A %s   B %s", tr(UI_RUN), tr(UI_BACK));
+        unsigned key;
+        do {
+            swiWaitForVBlank();
+            scanKeys();
+            key = keysDown() | (keysDownRepeat() & (KEY_UP | KEY_DOWN));
+        } while (!key);
+        if (key & (KEY_B | KEY_START))
+            return;
+        if (key & KEY_TOUCH) {
+            touchPosition pos;
+            touchRead(&pos);
+            if (pos.py >= 152) {
+                if (pos.px >= 112)
+                    return;
+                break;
+            }
+            int row = ((int)pos.py - 20) / 32;
+            if (pos.py < 20 || row >= n)
+                continue;
+            choice = row;
+            key = KEY_A;
+        }
+        if (key & KEY_UP)
+            choice = (choice+n-1)%n;
+        if (key & KEY_DOWN)
+            choice = (choice+1)%n;
+        if (key & KEY_A)
+            break;
+    }
+    open_item();
+    if (mode == IMAGE && choice) {
+        zoom = (unsigned[]){0,50,100,200}[choice];
+        picture_draw(zoom,0,0);
+    }
+    if (mode == VIDEO && choice && !paused)
+        audio_pause();
+}
+
 static bool pen(unsigned keys)
 {
+    static unsigned hold;
+    static int candidate;
     static bool active, drag, scrolling;
     static int x, y, last, previous, velocity;
     if (mode != FOLDER || (keys & ~KEY_TOUCH)) {
@@ -1492,6 +1570,15 @@ static bool pen(unsigned keys)
             x = p.px;
             previous = y = last = p.py;
             velocity = 0;
+            hold = 0;
+            candidate = -1;
+            if (y >= list_top(rows) && !plugins.children) {
+                int row = (y - list_top(rows)) / list_pitch(rows);
+                int index = cursor / rows * rows + row;
+                if (row < rows && index < count &&
+                    (items[index].kind == TEXT || items[index].kind == IMAGE || items[index].kind == VIDEO))
+                    candidate = index;
+            }
             active = true;
             scrolling = x >= 242 && y >= list_top(rows) && count > rows;
             drag = scrolling;
@@ -1523,6 +1610,16 @@ static bool pen(unsigned keys)
         velocity = (velocity + dy * 8) / 2;
         if (abs(p.py - y) > 5 || abs(p.px - x) > 5)
             drag = true;
+        if (!drag && candidate >= 0 && hold < 40) {
+            if (!(++hold % 5)) {
+                draw();
+                skin_hold(sub, x, y, hold / 5 - 1);
+            }
+        }
+        if (drag && hold) {
+            hold = 0;
+            draw();
+        }
         if (!drag || !count || y < list_top(rows) || y >= 192)
             return false;
         int height = list_pitch(rows);
@@ -1578,7 +1675,11 @@ static bool pen(unsigned keys)
     if (r >= rows || index >= count)
         return false;
     notice = NULL;
-    if (index == cursor)
+    if (index == candidate && hold == 40) {
+        cursor = index;
+        draw();
+        held_item();
+    } else if (index == cursor)
         open_item();
     else
         cursor = index;
@@ -1645,7 +1746,7 @@ static void bookmark_slots(bool save)
         }
     }
 }
-static void choose_encoding(void)
+static bool choose_encoding(void)
 {
     _Static_assert(ENCODINGS == 12, "encoding picker has two columns of six");
     selected_row = -2;
@@ -1674,7 +1775,7 @@ static void choose_encoding(void)
         if (!k)
             continue;
         if (k & (KEY_B | KEY_X))
-            return;
+            return false;
         if (k & KEY_UP)
             current = (current + ENCODINGS - 1) % ENCODINGS;
         if (k & KEY_DOWN)
@@ -1689,13 +1790,13 @@ static void choose_encoding(void)
                 current = i;
                 k = KEY_A;
             } else if (p.py >= 128)
-                return;
+                return false;
         }
         failed = false;
         dirty = true;
         if (k & KEY_A) {
             if (current == (int)encoding || reader_select((Encoding)current))
-                return;
+                return true;
             failed = true;
         }
     }
@@ -2208,7 +2309,8 @@ int main(int argc, char **argv)
             }
             if (mode == VIDEO) {
                 bool playing = audio_update();
-                if (!playing || (!paused && !movie_update(audio_milliseconds()))) {
+                // A movie opened paused still needs its first display frame.
+                if (!playing || ((!paused || !timing.pictures) && !movie_update(audio_milliseconds()))) {
                     notice = playing ? tr(UI_BAD_VIDEO) : audio_error;
                     back();
                     draw();
