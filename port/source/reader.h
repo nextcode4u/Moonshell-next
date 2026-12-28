@@ -28,6 +28,7 @@ extern bool more;
 bool reader_open(const char *name);
 void reader_close(void);
 typedef enum { READER_OK, READER_ERROR, READER_FULL } ReaderResult;
+bool reader_preview(uint16_t *screen, uint16_t ink, long start, Encoding enc);
 ReaderResult reader_render(uint16_t *screen, uint16_t ink);
 bool reader_select(Encoding enc);
 const char *encoding_name(Encoding enc);

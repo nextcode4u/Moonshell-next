@@ -41,6 +41,8 @@ int main(int argc, char **argv)
             skin_app_row(screen, i, selected);
         assert(fwrite(screen, 2, 49152, stdout) == 49152);
     }
+    skin_panel(screen, BOOK_PREVIEW);
+    assert(fwrite(screen, 2, 49152, stdout) == 49152);
     skin_draw(screen, false, -1);
     assert(skin_browser_clock(screen, 2026, 12, 28, 23, 59));
     assert(fwrite(screen, 2, 49152, stdout) == 49152);

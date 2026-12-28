@@ -1688,13 +1688,29 @@ static bool pen(unsigned keys)
 
 static void bookmark_slots(bool save)
 {
-    unsigned pages_at[4] = {0};
+    BookmarkPreview marks[4] = {0};
     const char *name = items[cursor].name;
     for (int i = 0; i < 4; i++)
-        bookmark_fetch(name, i, &pages_at[i]);
+        bookmark_preview(name, i, &marks[i]);
     int current = 0;
     selected_row = -2;
     for (;;) {
+        const BookmarkPreview *mark = &marks[current];
+        skin_panel(wall, BOOK_PREVIEW);
+        if (mark->number) {
+            char heading[32];
+            snprintf(heading, sizeof heading, "%.12s %u  %s", tr(UI_PAGE), mark->number,
+                     encoding_name(mark->enc));
+            header(&top, heading);
+            uint16_t ink = skin_ink(INK_READER, false);
+            BG_PALETTE[16 + 15] = ink;
+            consoleSetColor(&top, 1);
+            if (!reader_preview(wall, ink, mark->offset, mark->enc))
+                header(&top, tr(UI_READ_ERROR));
+            consoleSetColor(&top, CONSOLE_WHITE);
+        } else {
+            header(&top, tr(UI_NO_MARK));
+        }
         skin_panel(sub, save ? SAVE_WALL : LOAD_WALL);
         consoleSelect(&bottom);
         consoleClear();
@@ -1704,12 +1720,12 @@ static void bookmark_slots(bool save)
         for (int i = 0; i < 4; i++) {
             bool light = skin_slot(sub, i, i == current);
             BG_PALETTE_SUB[(i + 2) * 16 + 15] =
-                skin_ink(pages_at[i] ? INK_BOOK_PAGE : INK_BOOK_EMPTY, light);
+                skin_ink(marks[i].number ? INK_BOOK_PAGE : INK_BOOK_EMPTY, light);
             consoleSetColor(&bottom, i + 2);
             consoleSetCursor(&bottom, 6, 4 + (44 * i + 4) / 8);
             printf("%c %d   ", i == current ? '>' : ' ', i + 1);
-            if (pages_at[i])
-                printf("%s %u", tr(UI_PAGE), pages_at[i]);
+            if (marks[i].number)
+                printf("%s %u", tr(UI_PAGE), marks[i].number);
             else
                 printf("---");
         }

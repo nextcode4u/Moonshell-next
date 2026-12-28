@@ -28,6 +28,11 @@ static void pagination(uint16_t *screen)
         fputs("星", f);
     assert(!fclose(f) && reader_open("long.txt"));
     assert(reader_render(screen, 65535) == READER_OK && more && pages[1] == 13 * 29 * 3);
+    long next = pages[1];
+    assert(reader_preview(screen, 65535, next, LATIN1));
+    assert(!reader_preview(screen, 65535, -1, UTF8));
+    assert(!reader_preview(screen, 65535, next, ENCODINGS));
+    assert(!page && more && pages[1] == next && encoding == UTF8);
     page++;
     assert(reader_render(screen, 65535) == READER_OK && !more);
     reader_close();

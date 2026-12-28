@@ -94,7 +94,7 @@ bool bookmark_store(const char *name, unsigned slot)
     return true;
 }
 
-bool bookmark_fetch(const char *name, unsigned slot, unsigned *preview)
+static bool fetch(const char *name, unsigned slot, BookmarkPreview *preview)
 {
     char path[128], old[136];
     uint32_t meta[5], data[7], check;
@@ -131,7 +131,7 @@ bool bookmark_fetch(const char *name, unsigned slot, unsigned *preview)
             (i && offsets[i] <= offsets[i - 1]))
             goto done;
     if (preview) {
-        *preview = data[6] + 1;
+        *preview = (BookmarkPreview){count, offsets[count - 1], (Encoding)data[5]};
         ok = true;
         goto done;
     }
@@ -144,6 +144,22 @@ done:
     free(offsets);
     fclose(f);
     return ok;
+}
+
+bool bookmark_preview(const char *name, unsigned slot, BookmarkPreview *preview)
+{
+    return preview && fetch(name, slot, preview);
+}
+
+bool bookmark_fetch(const char *name, unsigned slot, unsigned *preview)
+{
+    if (!preview)
+        return fetch(name, slot, NULL);
+    BookmarkPreview info;
+    if (!fetch(name, slot, &info))
+        return false;
+    *preview = info.number;
+    return true;
 }
 
 bool bookmark_save(const char *name) { return bookmark_store(name, 0); }

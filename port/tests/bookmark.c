@@ -15,6 +15,10 @@ int main(void)
     assert(bookmark_save(name));
     page = 0;
     assert(bookmark_load(name) && page == 1 && pages[1] == 150);
+    BookmarkPreview info;
+    assert(bookmark_preview(name, 0, &info) && info.number == 2 && info.offset == 150 &&
+           info.enc == UTF8);
+    assert(!bookmark_preview(name, 0, NULL));
     unsigned preview = 0;
     for (unsigned i = 1; i < 4; i++) {
         assert(!bookmark_fetch(name, i, NULL));

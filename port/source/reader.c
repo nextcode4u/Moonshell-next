@@ -364,10 +364,9 @@ const char *encoding_name(Encoding enc)
 }
 const char *reader_encoding(void) { return encoding_name(encoding); }
 
-ReaderResult reader_render(uint16_t *screen, uint16_t ink)
+static ReaderResult render_at(uint16_t *screen, uint16_t ink, long start, bool preview)
 {
-    more = false;
-    if (!file || page >= page_capacity || fseek(file, pages[page], SEEK_SET))
+    if (!file || start < 0 || start > length || fseek(file, start, SEEK_SET))
         return READER_ERROR;
     int x = 0, y = 0;
     bool wrapped = false;
@@ -434,13 +433,45 @@ ReaderResult reader_render(uint16_t *screen, uint16_t ink)
     }
     if (pos < 0 || ferror(file) || (feof(file) && pos < length && !wrapped))
         return READER_ERROR;
-    if (pos > pages[page] && pos < length) {
+    if (!preview && pos > start && pos < length) {
         if (!reader_reserve(page + 2))
             return READER_FULL;
         pages[page + 1] = pos;
         more = true;
     }
     return READER_OK;
+}
+
+ReaderResult reader_render(uint16_t *screen, uint16_t ink)
+{
+    more = false;
+    if (page >= page_capacity)
+        return READER_ERROR;
+    return render_at(screen, ink, pages[page], false);
+}
+
+// Borrow the current document without replacing its index or active character map.
+// Rendering always seeks to an absolute offset, including after a preview.
+bool reader_preview(uint16_t *screen, uint16_t ink, long start, Encoding enc)
+{
+    Encoding previous = encoding;
+    unsigned char *saved_map = map;
+    unsigned saved_size = map_size;
+    bool change = enc != previous;
+    if (change) {
+        map = NULL;
+        map_size = 0;
+    }
+    bool ready = !change || load_map(enc);
+    encoding = enc;
+    bool ok = ready && render_at(screen, ink, start, true) == READER_OK;
+    if (change) {
+        free(map);
+        map = saved_map;
+        map_size = saved_size;
+        encoding = previous;
+    }
+    return ok;
 }
 
 uint32_t reader_layout(void)

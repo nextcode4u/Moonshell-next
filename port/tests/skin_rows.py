@@ -84,6 +84,10 @@ for path in sys.argv[2:]:
             blend(buf, pack[f'Launch_Item_{state}.tgf'], 12, 24+i*34)
         assert tuple(buf) == unpack_from('<49152H', actual), (path, 'apps', selected)
         actual = actual[98304:]
+    preview = pack.get('TV_Bookmark_PreviewBG.b15', pack.get('TV_PageBG.b15', pack['FL_BG_Top.b15']))
+    expected = tuple(32768 | ((v & 0x739c) >> 2) for v in unpack_from('<49152H', preview, 8))
+    assert expected == unpack_from('<49152H', actual), (path, 'bookmark preview')
+    actual = actual[98304:]
     top = [32768 | ((v & 0x739c) >> 2)
            for v in unpack_from('<49152H', pack['FL_BG_Top.b15'], 8)]
     buf = top.copy()
