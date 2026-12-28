@@ -10,6 +10,7 @@ fi
 export BLOCKSDS="$sdk"
 toolchain=${WONDERFUL_TOOLCHAIN:-/opt/wonderful}
 export PATH="$toolchain/toolchain/gcc-arm-none-eabi/bin:$toolchain/bin:$PATH"
+if [[ -n ${READER_FONT:-} ]]; then READER_FONT=$(realpath "$READER_FONT"); fi
 revision=$(git rev-parse HEAD)
 dest=${1:-"$PWD/port/build/test-${revision:0:8}"}
 if [[ -e $dest ]]; then
@@ -22,13 +23,16 @@ kit=$tmp/kit
 mkdir -p "$kit/apps/Moonshell-next" "$kit/licenses" "$tmp/src" "$tmp/maps"
 git archive --format=zip --prefix=Moonshell-next/ -o "$kit/player-source.zip" "$revision" \
     README.md PLAYER.md ROADMAP.md TESTING.md HARDWARE.md port source/license.txt \
-    scripts/codepages.py scripts/check_languages.py scripts/compare_reference.py scripts/hardware_samples.py scripts/storage_fixture.py \
+    scripts/reader_font.py scripts/codepages.py scripts/check_languages.py scripts/compare_reference.py scripts/hardware_samples.py scripts/storage_fixture.py \
     source/arm9/source/{extlink_filestruct.h,plugin/{Sound/libmp3,Sound/libgme,Sound/libogg,Video/libmpeg2}}
 unzip -q "$kit/player-source.zip" -d "$tmp/src"
 (
     cd "$tmp/src/Moonshell-next"
     sh port/tests/run.sh
     python3 scripts/codepages.py "$kit/moonshell-next/unicode"
+    if [[ -n ${READER_FONT:-} ]]; then
+        python3 scripts/reader_font.py "$READER_FONT" "$kit/moonshell-next/reader.fnt"
+    fi
     make -C port -j"${JOBS:-4}"
     make -C port RECORDER=1
     make -C port PROBE=1

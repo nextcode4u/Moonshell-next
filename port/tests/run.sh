@@ -86,6 +86,8 @@ b[233] = b[0x661f] = 24
 PYMAP
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DFONT_ROOT="."' tests/font.c source/reader.c -o "$dir/font"
 (cd "$dir" && ./font cp932.tbl)
+cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DFONT_ROOT="."' tests/compact_font.c source/reader.c -o "$dir/compact"
+(mkdir "$dir/isolated" && cd "$dir/isolated" && ../compact)
 "$dir/reader"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DROOT="marks"' tests/bookmark.c source/bookmark.c source/reader.c -o "$dir/marks-test"
 cc -std=c11 -fsanitize=address,undefined -no-pie '-DBANK_PATH="bank.sf2"' tests/midi.c source/midi.c source/plugins.c -lm -o "$dir/midi-test"

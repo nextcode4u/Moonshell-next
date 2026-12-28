@@ -5,7 +5,7 @@
 - BlocksDS player, storage probe and voice recorder build separately.
 - Tested browsing, playback, seeking and returning to the selected file in melonDS.
 - Classic skins can supply backgrounds, list colors, two row sizes, scrollbars, the clock and music and movie controls.
-- The reader supports several encodings, manual bookmarks and editing ASCII, UTF-8 and BOM-marked UTF-16 copies.
+- The reader supports several encodings, manual bookmarks and editing UTF-8 copies of Unicode and legacy text.
 - AAC-LC playback, covers and seeking worked on the diagnostic M4A. MP4 playback is audio only.
 - MOD, XM, S3M, IT, MIDI, NSF and SPC have passed silent tests. Audible playback still needs validation.
 
@@ -22,11 +22,11 @@ once the full behavior inventory is available. Keep hardware results separate.
 | Area | Checked locally | Still open |
 |---|---|---|
 | Browser | Filter recovery, upper-screen browsing, flick scrolling, natural ordering, screenshots, 1,000 files on fragmented images | Slow physical card latency and larger real libraries |
-| Theme | File and standby clocks, long-press frames, pressed scrollbar, reader, bookmark, setup, accessory and media panels, checkboxes and launch confirmation, zlib and palette LZSS16 splash | Real palette files, remaining dialogs and whole-screen reference comparison |
+| Theme | File and standby clocks, long-press frames, pressed scrollbar, reader, bookmark previews, setup, accessory and media panels, checkboxes and launch confirmation, zlib and palette LZSS16 splash | Real palette files, remaining dialogs and whole-screen reference comparison |
 | Playback | MP3 Info and Xing, M3U and M3U8 lists, common audio, TTA1 8/16/24-bit input, WMAv1/2 including variable packets, grouped and interleaved payloads, play order | More independent ASF encoders and physical listening tests |
 | Movies | MP2, Vorbis and PCM/float WAV in DPG, DPG0–4 THM0 previews | Remaining encodings and real-time sync on hardware |
 | Images | EXIF, 50/100/200% zoom, large BMP, baseline and progressive JPEG previews, separate DC scans, Adobe CMYK, IPK zoom and preview recovery | More independent IPK samples and exact decoder comparison |
-| Reader | Encoding picker, CP932, 16,384-page limit, touch paging and four bookmarks | More real documents, missing glyphs and editor coverage |
+| Reader | Eight legacy tables, mixed-script editor copies, exact-width wrapping, 16,384-page limit, touch paging and four bookmark previews | More real documents, missing glyphs and editor coverage |
 | Languages | 141 labels across all 15 choices and mirrored Arabic settings | Untranslated strings, Arabic layout and native review |
 | Preferences | Browser idle shutdown, key repeat, GME filtering and reverb, MIDI, simplified ChildrenMode, optional startup buttons and slow-card buffering | Original password format, ROMEO2, ARM7 logs and real power transitions |
 | Utilities | Recorder preview, WAV alarm, counter reports and read-only file scan | Real mic and speaker checks, physical disk checks and original Image Viewer 1.2 startup |

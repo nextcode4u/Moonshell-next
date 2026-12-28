@@ -40,6 +40,12 @@ def verify(path):
             if name not in names or kit.read(name) != table(number):
                 raise ValueError(f"Missing or mismatched character map {name}")
             required.add(name)
+        font = "moonshell-next/reader.fnt"
+        if font in names:
+            expected_font = "c7b35e4e9141400ed65d638b8a07c5e06ab921d1094ff7281a1eeb4f087291d2"
+            if sha256(kit.read(font)).hexdigest() != expected_font:
+                raise ValueError("Unexpected fallback font")
+            required.add(font)
         required.update({"PLAYER.md", "TESTING.md", "ROADMAP.md", "HARDWARE.md",
                          "commit.txt", "player-source.zip", "SHA256SUMS"})
         if required - names:

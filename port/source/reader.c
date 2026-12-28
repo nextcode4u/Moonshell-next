@@ -197,14 +197,56 @@ static bool font(const char *path)
     return ok;
 }
 
+// The compact fallback shares its width and presence table. Classic GLF
+// fonts keep a separate array of byte deltas.
+static void release_font(void)
+{
+    if (widths != glyphs)
+        free(widths);
+    free(glyphs);
+    widths = glyphs = NULL;
+}
+
+static bool compact_font(const char *path)
+{
+    FILE *in = fopen(path, "rb");
+    if (!in)
+        return false;
+    char tag[8];
+    long size = fseek(in, 0, SEEK_END) ? -1 : ftell(in);
+    bool ok = size >= 65552 && size <= 65544 + 65536 * 8 && !fseek(in, 0, SEEK_SET) &&
+              fread(tag, 1, 8, in) == 8 && !memcmp(tag, "MSFONT01", 8);
+    unsigned char *data = ok ? malloc(size - 8) : NULL;
+    ok = data && fread(data, 1, size - 8, in) == (size_t)(size - 8);
+    if (fclose(in))
+        ok = false;
+    unsigned pos = 65536;
+    uint32_t hash = 2166136261u;
+    for (unsigned i = 0; ok && i < 65536; i++) {
+        if (!(i & 31))
+            block[i >> 5] = pos;
+        if (data[i]) {
+            pos += 8;
+            ok = data[i] <= 8;
+        }
+        unsigned w = profile == 11 ? reader_advance(i, data[i]) : data[i];
+        hash = (hash ^ w) * 16777619u;
+    }
+    if (!ok || !data['?'] || pos != (unsigned)size - 8) {
+        free(data);
+        return false;
+    }
+    glyphs = widths = data;
+    layout_hash = hash;
+    return true;
+}
+
 static bool missing;
 void reader_language(unsigned language)
 {
     if (profile == language || file)
         return;
-    free(glyphs);
-    free(widths);
-    glyphs = widths = NULL;
+    release_font();
     missing = false;
     profile = language;
 }
@@ -240,6 +282,8 @@ static bool reader_font(void)
     }
     if (strcmp(family, "tfontjpn") && !font("/moonshl2/tfontjpn/font12.glf"))
         font("/fishell2/tfontjpn/font12.glf");
+    if (!glyphs)
+        compact_font(FONT_ROOT "/reader.fnt");
     missing = !glyphs;
     return glyphs != NULL;
 }
@@ -247,6 +291,15 @@ static bool reader_font(void)
 static const uint16_t *glyph(unsigned ch)
 {
     unsigned offset = block[ch >> 5];
+    if (glyphs == widths) {
+        static uint16_t rows[12];
+        for (unsigned i = ch & ~31u; i < ch; i++)
+            if (widths[i])
+                offset += 8;
+        for (unsigned row = 0; row < 8; row++)
+            rows[row + 2] = glyphs[offset + row];
+        return rows;
+    }
     for (unsigned i = ch & ~31u; i <= ch; i++)
         offset += glyphs[i];
     return (const uint16_t *)(glyphs + offset);
@@ -302,7 +355,7 @@ bool label_bitmap(uint16_t *screen, unsigned x, unsigned y, unsigned height, uns
         const uint16_t *g = glyph(ch);
         for (unsigned row = 0; row < height; row++)
             for (unsigned col = 0; col < 16; col++)
-                if (g[row * 12 / height] & (1u << col))
+                if (g[glyphs == widths && height == 8 ? row + 2 : row * 12 / height] & (1u << col))
                     screen[(y + row) * 256 + x + col] = color;
         x += reader_advance(ch, widths[ch]);
     }
@@ -345,9 +398,7 @@ void reader_close(void)
     free(pages);
     pages = NULL;
     page_capacity = 0;
-    free(glyphs);
-    free(widths);
-    glyphs = widths = NULL;
+    release_font();
     free(map);
     map = NULL;
     map_size = 0;
@@ -493,6 +544,13 @@ bool reader_cell(uint16_t *screen, unsigned x, unsigned y, const char *text)
         !widths[code])
         return false;
     const uint16_t *rows = glyph(code);
+    if (glyphs == widths) {
+        for (unsigned j = 0; j < 8; j++)
+            for (unsigned i = 0; i < 8; i++)
+                if (rows[j + 2] & (1u << i))
+                    screen[(y + j) * 256 + x + i] = 0xffff;
+        return true;
+    }
     unsigned width = widths[code] > 16 ? 16 : widths[code];
     for (unsigned j = 0; j < 12; j++)
         for (unsigned i = 0; i < width; i++)

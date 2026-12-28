@@ -135,7 +135,7 @@ Open a TXT, MD or LOG file. Swipe or tap either half of the bottom screen to tur
 
 UTF-8, UTF-16 LE, UTF-16 BE and Latin-1 work without tables. The test kit includes eight conversion tables. CP950 uses Big5. Some older packs put CP936 data in its place, which the reader rejects. Back up custom tables before updating. The reader checks the `unicode` folder under `/moonshell-next/`, `/moonshl2/` or `/fishell2/`. Supported tables are cp1252, cp437, cp850, cp932, cp933, cp936, cp949 and cp950. Install the appropriate font pair as well.
 
-For multilingual filenames and text, supply matching MoonShell `font12.glf` and `font12.glw` files in `/moonshell-next/`. The reader also checks existing Japanese font folders in MoonShell and FishShell. Unsupported characters appear as question marks.
+For multilingual filenames and text, supply matching MoonShell `font12.glf` and `font12.glw` files in `/moonshell-next/`. The reader also checks the selected language’s font folder and the Japanese fallback in MoonShell and FishShell. If no classic font loads, it tries `/moonshell-next/reader.fnt`. The optional compact font covers Latin and many Japanese, Chinese and Korean characters. It lacks Cyrillic and Arabic. Unsupported characters appear as question marks.
 
 Press L to save to one of four slots. R opens the load screen. Highlight a saved slot to preview its text on the upper screen. Cancelling keeps your page and encoding. Use Up/Down and A, or tap a row to select and again to confirm. B cancels. Y saves directly to slot one and SELECT reloads it. Existing Next bookmarks occupy slot one. Use the same font layout. The reader indexes up to 16,384 pages as you read, subject to free memory. Earlier bookmarks still load.
 

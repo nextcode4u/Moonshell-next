@@ -228,3 +228,23 @@ Run the full host checks with the original Stable INI and complete skin packs by
 - In DS emulation the storage probe accepted both alignments of the generated 512-byte pattern and rejected a damaged copy. Alignment tests stop on baseline failure. SDK buffering and physical drivers may differ.
 - The original hide list hid SYSTEM. Toggling hidden entries restored it. Selecting a picture book replaced the file clock with the preview and moving away restored the clock. Holding an item opened the text, picture and movie choices. Paused video showed its first frame.
 - Using a generated stereo diagnostic signal, emulator output contained only the selected channel after each change and both channels after returning to stereo. Closing and reopening the emulated lid paused and resumed output. Physical power loss, backlights and the ten-minute cutoff remain unverified.
+
+## Reading and bookmark previews
+
+The reader tests cover 256 pages of exact-width UTF-8 lines per newline
+style, an unbroken final character, legacy conversion and failed previews.
+The original Stable and FishShell CP950 tables tested here duplicate CP936.
+The kit builds separate tables from Python codecs and checks a Big5 sample
+through the editor. The 933 entry follows Stable’s second Japanese table.
+
+In DS emulation with the Stable default skin, loading the bookmark menu from
+page three showed the saved second page. Cancelling returned to page three.
+Confirming restored page two. A separate test opened a mixed Latin, Japanese,
+Traditional Chinese, Simplified Chinese and Korean file, displayed those scripts
+in the editor and saved a copy. Native language review remains open.
+
+For the optional fallback font, set `READER_FONT` to the Fusion Pixel 8px
+monospaced BDF ZIP identified in [the interface font notes](port/languages/README.md)
+before running `scripts/build_test.sh`. The converter checks the archive digest.
+The kit includes the font notices. Without the archive the build skips this
+asset. The fallback uses 292,792 bytes of heap for 28,407 glyphs.
