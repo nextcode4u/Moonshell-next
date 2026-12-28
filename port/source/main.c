@@ -549,6 +549,25 @@ static void browser_display(bool upper)
     swapped = upper;
 }
 
+static void file_clock(void)
+{
+    if (mode != FOLDER || preview_visible)
+        return;
+    static struct tm saved;
+    static uint64_t last;
+    uint64_t ticks = systemCounterGetTicks();
+    if (!last || ticks - last >= BUS_CLOCK / 64) {
+        time_t now = time(NULL);
+        struct tm *local = localtime(&now);
+        if (!local)
+            return;
+        saved = *local;
+        last = ticks;
+    }
+    skin_browser_clock(wall, saved.tm_year + 1900, saved.tm_mon + 1, saved.tm_mday,
+                       saved.tm_hour, saved.tm_min);
+}
+
 static void draw(void)
 {
     browser_display(mode == FOLDER && plugins.swap_browser && !touch_browser);
@@ -614,6 +633,7 @@ static void draw(void)
                     file_size(item->bytes);
                 }
             }
+            file_clock();
             consoleSetCursor(&top, 1, 10);
             printf("%s   %d / %d", isDSiMode() ? "DSi" : "DS", count ? cursor + 1 : 0, count);
             consoleSetCursor(&top, 1, 12);
@@ -2029,6 +2049,7 @@ int main(int argc, char **argv)
             prefs.hide_system = true;
             prefs.history = false;
         }
+        skin_cache(plugins.cache_wall);
         large = prefs.double_rows;
         if ((!prefs.skin[0] || !skin_load(prefs.skin)) &&
             !skin_load("/moonshell-next/default.skn") && !skin_load("/fishell2/skins/default.skn"))
@@ -2049,6 +2070,8 @@ int main(int argc, char **argv)
         for (;;) {
             swiWaitForVBlank();
             scanKeys();
+            if (sample_tick % 60 == 0)
+                file_clock();
             if (++sample_tick % 30 == 0)
                 heap_sample();
             // Seeking can involve many SD reads. A held direction must not queue
@@ -2190,8 +2213,12 @@ int main(int argc, char **argv)
             }
             if (mode == FOLDER && count &&
                 (items[cursor].kind == IMAGE || items[cursor].kind == VIDEO) && !keysHeld() && !k &&
-                preview_idle < 30 && ++preview_idle == 30)
+                preview_idle < 30 && ++preview_idle == 30) {
+                skin_clear_clock(wall);
                 preview_visible = picture_preview(items[cursor].name, wall);
+                if (!preview_visible)
+                    file_clock();
+            }
             k = swipe(k);
             if (pen(k)) {
                 idle_since = systemCounterGetTicks();

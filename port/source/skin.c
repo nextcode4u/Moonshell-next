@@ -8,13 +8,27 @@
 extern int stbi_zlib_decode_buffer(char *, int, const char *, int);
 
 enum { PIXELS = 256 * 192, RAW = 8 + 2 * PIXELS };
-static uint16_t *walls;
+static uint16_t *walls, *backdrop;
+static bool cache_enabled;
+void skin_cache(bool enabled)
+{
+    cache_enabled = enabled;
+    if (!enabled) {
+        free(backdrop);
+        backdrop = NULL;
+    }
+}
 typedef struct {
     unsigned char *data;
     unsigned size;
 } Layer;
 // Optional layers are independent. A partial pack keeps working controls.
 enum {
+    LIST_CLOCK,
+    LIST_DIGITS,
+    SCROLL_WALL,
+    CHECK_OVERLAY,
+    RADIO_OVERLAY,
     UP,
     DOWN,
     GRIP_TOP,
@@ -67,6 +81,11 @@ static const struct {
     const char *name;
     unsigned w, h;
 } spec[PARTS] = {
+    {"FLCLK_BG.tgf", 80, 32},
+    {"FLCLK_digits.tgf", 8, 150},
+    {"SB_BG.tgf", 14, 192},
+    {"Setup_ChkOverlayOn.tgf", 13, 13},
+    {"Setup_RadioOverlayOn.tgf", 12, 12},
     {"SB_UpBtn_Normal.tgf", 14, 14},
     {"SB_DownBtn_Normal.tgf", 14, 14},
     {"SB_GripTop_Normal.tgf", 14, 4},
@@ -253,7 +272,10 @@ void skin_check(uint16_t *dst, unsigned row, bool on)
     unsigned y = 14 + row * 16;
     // Redraw the backing first. Transparent pixels must not retain the last check.
     fill_box(dst, 228, y, 13, 13, 0x94a5);
-    if (!part(on ? CHECK_ON : CHECK_OFF, dst, 228, y)) {
+    if (on && !active.part[CHECK_ON].data && active.part[CHECK_OVERLAY].data) {
+        part(CHECK_OFF, dst, 228, y);
+        part(CHECK_OVERLAY, dst, 228, y);
+    } else if (!part(on ? CHECK_ON : CHECK_OFF, dst, 228, y)) {
         fill_box(dst, 229, y + 1, 11, 11, 0xc210);
         fill_box(dst, 230, y + 2, 9, 9, on ? 0x83e0 : 0x8000);
     }
@@ -272,7 +294,10 @@ void skin_radio(uint16_t *dst, unsigned slot, bool on)
         return;
     unsigned x = 4 + slot / 6 * 128, y = 22 + slot % 6 * 16;
     fill_box(dst, x, y, 12, 12, 0x94a5);
-    if (!part(on ? RADIO_ON : RADIO_OFF, dst, x, y)) {
+    if (on && !active.part[RADIO_ON].data && active.part[RADIO_OVERLAY].data) {
+        part(RADIO_OFF, dst, x, y);
+        part(RADIO_OVERLAY, dst, x, y);
+    } else if (!part(on ? RADIO_ON : RADIO_OFF, dst, x, y)) {
         fill_box(dst, x + 1, y + 1, 10, 10, 0xc210);
         fill_box(dst, x + 3, y + 3, 6, 6, on ? 0x83e0 : 0x8000);
     }
@@ -322,6 +347,7 @@ void skin_scroll(uint16_t *dst, int count, int rows, int cursor)
     for (int y = list_top(rows); y < 192; y++)
         for (int x = 242; x < 256; x++)
             dst[y * 256 + x] = 0xaca4;
+    draw_layer_from(&active.part[SCROLL_WALL], dst, 242, 0, 14, 192, list_top(rows), 192);
     for (int i = 0; i < 2; i++) {
         int y = i ? 178 : list_top(rows);
         bool down = pressed >= y && pressed < y + 14;
@@ -670,11 +696,25 @@ bool skin_load(const char *path)
     active = art;
     free(walls);
     walls = pair;
+    free(backdrop);
+    backdrop = NULL;
+    // Keep the dimmed background in ordinary RAM. Do not change CP15 or
+    // the SDK's VRAM region mappings. Low-memory systems use direct drawing.
+    if (cache_enabled && (backdrop = malloc(PIXELS * sizeof *backdrop))) {
+        for (unsigned i = 0; i < PIXELS; i++)
+            backdrop[i] = 0x8000 | ((walls[PIXELS + i] & 0x739c) >> 2);
+    }
     return true;
 }
 
 void skin_draw(uint16_t *dst, bool sub, int row)
 {
+    if (sub && backdrop) {
+        memcpy(dst, backdrop, PIXELS * 2);
+        if (row >= 0 && row < 24)
+            fill_box(dst, 0, row * 8, 256, 8, 0x8000 | 4 | (11 << 5) | (16 << 10));
+        return;
+    }
     for (int y = 0; y < 192; y++) {
         unsigned base = 0x8000 | (2 + y / 64) | ((4 + y / 48) << 5) | ((8 + y / 24) << 10);
         if (y < 16 || (sub && y >= 150))
@@ -808,4 +848,47 @@ bool skin_app_row(uint16_t *dst, unsigned row, bool selected)
         light += (c & 31) + 2 * ((c >> 5) & 31) + ((c >> 10) & 31);
     }
     return light > 11 * 62;
+}
+
+// File-list skins use the same 0..9, colon, slash, A, P, M order as the
+// standby font, with ten-pixel rows and tighter punctuation.
+static void list_digits(uint16_t *dst, const char *text, int y)
+{
+    int width = 0;
+    for (const char *c = text; *c; c++)
+        width += *c == ':' ? 3 : *c == '/' ? 5 : 7;
+    int x = 172 + (80 - width) / 2;
+    for (; *text; text++) {
+        int id = *text == ':' ? 10 : *text == '/' ? 11 : *text - '0';
+        int pad = id == 10 ? 2 : id == 11 ? 1 : 0;
+        draw_layer_from(&active.part[LIST_DIGITS], dst, x - pad, y - 10 * id, 8, 150, id * 10,
+                        id * 10 + 10);
+        x += 7 - 2 * pad;
+    }
+}
+
+void skin_clear_clock(uint16_t *dst)
+{
+    if (!walls || !active.part[LIST_CLOCK].data || !active.part[LIST_DIGITS].data)
+        return;
+    // Restore the underlying rectangle before each translucent repaint.
+    for (int y = 88; y < 120; y++)
+        for (int x = 172; x < 252; x++)
+            dst[y * 256 + x] = 0x8000 | ((walls[y * 256 + x] & 0x739c) >> 2);
+}
+
+bool skin_browser_clock(uint16_t *dst, unsigned year, unsigned month, unsigned day, unsigned hour,
+                        unsigned minute)
+{
+    if (!walls || !active.part[LIST_CLOCK].data || !active.part[LIST_DIGITS].data || year > 9999 ||
+        !month || month > 12 || !day || day > 31 || hour > 23 || minute > 59)
+        return false;
+    skin_clear_clock(dst);
+    part(LIST_CLOCK, dst, 172, 88);
+    char text[12];
+    snprintf(text, sizeof text, "%04u/%02u/%02u", year, month, day);
+    list_digits(dst, text, 93);
+    snprintf(text, sizeof text, "%02u:%02u", hour, minute);
+    list_digits(dst, text, 105);
+    return true;
 }

@@ -153,6 +153,8 @@ void plugins_read(FILE *f)
             if (!strcasecmp(key, "SlowDiskAccess") && value <= 1)
                 options.slow_disk = value;
         } else if (section == SYSTEM) {
+            if (!strcasecmp(key, "VRAMCacheEnabled") && value <= 1)
+                options.cache_wall = value;
             if (!strcasecmp(key, "DetailsDebugLog") && value <= 1)
                 options.debug_log = value;
             if (!strcasecmp(key, "UseInternalIPK") && value <= 1)

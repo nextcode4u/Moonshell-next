@@ -213,6 +213,19 @@ int main(int argc, char **argv)
         assert(skin_load(argv[i]));
         static uint16_t top[256 * 192], bottom[256 * 192];
         skin_draw(top, false, -1);
+        assert(!skin_browser_clock(top,2026,0,1,1,1));
+        if (skin_browser_clock(top,2026,12,31,23,59)) {
+            memcpy(bottom,top,sizeof top);
+            assert(skin_browser_clock(top,2026,12,31,23,59));
+            assert(!memcmp(bottom,top,sizeof top));
+        }
+        skin_cache(false);
+        skin_draw(bottom,true,5);
+        skin_cache(true);
+        assert(skin_load(argv[i]));
+        static uint16_t cached[256*192];
+        skin_draw(cached,true,5);
+        assert(!memcmp(bottom,cached,sizeof cached));
         skin_draw(bottom, true, 4);
         assert(top[0] & 0x8000);
         assert(bottom[4 * 8 * 256] == (0x8000 | 4 | (11 << 5) | (16 << 10)));

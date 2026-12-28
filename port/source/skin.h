@@ -2,6 +2,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+void skin_cache(bool enabled);
+void skin_clear_clock(uint16_t *dst);
+bool skin_browser_clock(uint16_t *dst, unsigned year, unsigned month, unsigned day, unsigned hour,
+                        unsigned minute);
 bool skin_load(const char *path);
 void skin_draw(uint16_t *dst, bool sub, int row);
 bool skin_rows(bool large);
