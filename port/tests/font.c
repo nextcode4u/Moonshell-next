@@ -3,6 +3,36 @@
 #include <stdlib.h>
 #include <string.h>
 
+static void pagination(uint16_t *screen)
+{
+    reader_language(10);
+    for (int fmt = 0; fmt < 3; fmt++) {
+        const char *newline[] = {"\n", "\r", "\r\n"};
+        FILE *f = fopen("long.txt", "wb");
+        assert(f);
+        for (int i = 0; i < 13 * 256; i++) {
+            for (int j = 0; j < 29; j++)
+                fputs("星", f);
+            fputs(newline[fmt], f);
+        }
+        assert(!fclose(f) && reader_open("long.txt"));
+        for (page = 0; page < 256; page++) {
+            assert(pages[page] == (long)(page * 13 * (87 + strlen(newline[fmt]))));
+            assert(reader_render(screen, 65535) == READER_OK && more == (page < 255));
+        }
+        reader_close();
+    }
+    FILE *f = fopen("long.txt", "wb");
+    assert(f);
+    for (int i = 0; i < 13 * 29 + 1; i++)
+        fputs("星", f);
+    assert(!fclose(f) && reader_open("long.txt"));
+    assert(reader_render(screen, 65535) == READER_OK && more && pages[1] == 13 * 29 * 3);
+    page++;
+    assert(reader_render(screen, 65535) == READER_OK && !more);
+    reader_close();
+}
+
 int main(int argc, char **argv)
 {
     assert(argc == 2);
@@ -23,5 +53,6 @@ int main(int argc, char **argv)
         reader_close();
         assert(!reader_layout());
     }
+    pagination(screen);
     puts("PASS glyph offsets and cached proportional and fixed bookmark layouts");
 }

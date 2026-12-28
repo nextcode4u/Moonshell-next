@@ -370,17 +370,24 @@ ReaderResult reader_render(uint16_t *screen, uint16_t ink)
     if (!file || page >= page_capacity || fseek(file, pages[page], SEEK_SET))
         return READER_ERROR;
     int x = 0, y = 0;
+    bool wrapped = false;
     while (y < (glyphs ? 13 : 20)) {
         int ch = read_codepoint(file, encoding);
         if (ch == EOF)
             break;
         if (ch == '\r') {
             long pos = ftell(file);
-            if (read_codepoint(file, encoding) != '\n' && pos >= 0)
-                fseek(file, pos, SEEK_SET);
+            if (pos < 0 || (read_codepoint(file, encoding) != '\n' &&
+                            (ferror(file) || fseek(file, pos, SEEK_SET))))
+                return READER_ERROR;
             ch = '\n';
         }
+        // A hard break immediately after an exact fit belongs to that row.
+        bool just_wrapped = wrapped;
+        wrapped = false;
         if (ch == '\n') {
+            if (just_wrapped)
+                continue;
             if (!glyphs)
                 putchar('\n');
             x = 0;
@@ -393,6 +400,7 @@ ReaderResult reader_render(uint16_t *screen, uint16_t ink)
             putchar(ch < 127 ? ch : '?');
             if (++x == 31) {
                 putchar('\n');
+                wrapped = true;
                 x = 0;
                 y++;
             }
@@ -407,13 +415,24 @@ ReaderResult reader_render(uint16_t *screen, uint16_t ink)
                         screen[(19 + y * 13 + row) * 256 + 4 + x + col] = ink;
             x += w;
             if (x >= 232) {
+                wrapped = true;
                 x = 0;
                 y++;
             }
         }
     }
     long pos = ftell(file);
-    if (pos < 0 || ferror(file))
+    // Consume the same optional break across a page boundary. A non-break
+    // is read again by the next page's initial seek, including multibyte text.
+    if (wrapped && pos >= 0 && pos < length) {
+        int next = read_codepoint(file, encoding);
+        if (next == '\n' || next == '\r') {
+            pos = ftell(file);
+            if (next == '\r' && read_codepoint(file, encoding) == '\n')
+                pos = ftell(file);
+        }
+    }
+    if (pos < 0 || ferror(file) || (feof(file) && pos < length && !wrapped))
         return READER_ERROR;
     if (pos > pages[page] && pos < length) {
         if (!reader_reserve(page + 2))
