@@ -65,12 +65,16 @@ cc -std=c11 -Wall -Wextra -fsanitize=undefined -no-pie tests/clock.c -o "$dir/cl
 "$dir/clock"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/photo.c source/photo.c -o "$dir/photo"
 "$dir/photo"
+python3 ../scripts/codepages.py "$dir/tables"
+cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie -DCODEPAGES=\"$dir/tables\" tests/codepages.c source/reader.c source/edit_text.c -o "$dir/table-test"
+"$dir/table-test"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie -DCODEPAGES=\"$dir\" tests/reader.c source/reader.c source/edit_text.c -o "$dir/reader"
 python3 - "$dir" <<'PYMAP'
 from pathlib import Path
 import sys
 root=Path(sys.argv[1])
 b=bytearray(131328)
+(root/'cp950.tbl').write_bytes(b)
 b[256+0x82a0*2:258+0x82a0*2]=b'\x42\x30'
 (root/'cp932.tbl').write_bytes(b)
 (root/'cp936.tbl').write_bytes(b'bad')

@@ -4,6 +4,7 @@ from hashlib import sha256
 from io import BytesIO
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
+from codepages import table
 
 PROGRAMS = {"moonshell-next.nds", "moonshell-alarm.nds", "moonshell-probe.nds",
             "moonshell-recorder.nds"}
@@ -34,6 +35,11 @@ def verify(path):
     with ZipFile(path) as kit:
         names = inventory(kit)
         required = {"licenses/" + n for n in NOTICES}
+        for number in (1252, 437, 850, 932, 933, 936, 949, 950):
+            name = f"moonshell-next/unicode/cp{number}.tbl"
+            if name not in names or kit.read(name) != table(number):
+                raise ValueError(f"Missing or mismatched character map {name}")
+            required.add(name)
         required.update({"PLAYER.md", "TESTING.md", "ROADMAP.md", "HARDWARE.md",
                          "commit.txt", "player-source.zip", "SHA256SUMS"})
         if required - names:
@@ -57,7 +63,7 @@ def verify(path):
             raise ValueError(f"Missing checksums for {sorted(expected)}")
         with ZipFile(BytesIO(kit.read("player-source.zip"))) as source:
             files = inventory(source)
-            for suffix in ("port/Makefile", "port/source/main.c", "port/source/loader.s",
+            for suffix in ("scripts/codepages.py", "port/Makefile", "port/source/main.c", "port/source/loader.s",
                            "port/tools/build_homebrew_loader.py", "port/third_party/nds-bootloader/source/boot.c",
                            "port/source/label_tiles.inc", "port/tests/run.sh"):
                 if "Moonshell-next/" + suffix not in files:

@@ -48,6 +48,7 @@ int main(void)
     legacy("\x82\x81", NULL);
     chars(CP932, (unsigned char *)"\x82\xa0!", 3, 0x3042, 33);
     chars(CP932, (unsigned char *)"\x82\n", 2, 0xfffd, 10);
+    assert(!reader_select(CP950) && encoding == CP932);
     assert(!reader_select(CP936) && encoding == CP932);
     assert(reader_select(CP1252));
     legacy("\x80 12", "€ 12");

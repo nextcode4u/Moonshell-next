@@ -63,7 +63,14 @@ static bool load_map(Encoding enc)
         unsigned char *next = valid ? malloc(length) : NULL;
         rewind(in);
         bool ok = next && fread(next, 1, length, in) == (size_t)length;
-        fclose(in);
+        if (fclose(in))
+            ok = false;
+        // Some Stable packs duplicate the GBK table under the Big5 filename.
+        // BA 7E must decode as U+6F22 in CP950.
+        if (ok && enc == CP950) {
+            unsigned at = 256 + 2 * 0xba7e;
+            ok = next[at] == 0x22 && next[at + 1] == 0x6f;
+        }
         if (ok) {
             free(map);
             map = next;
