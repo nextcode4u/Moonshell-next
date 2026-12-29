@@ -124,3 +124,10 @@ Record the card and launcher, then run the same track with SlowDiskAccess disabl
 - Open a disposable writable folder. Press START → Memo, draw at all four edges, change colors and widths, then hold L to erase. Press SELECT twice to check undo and redo. Press B to save.
 - Open the new BMP, press SELECT, add a stroke and save. Confirm both files open and the first is unchanged. START twice should discard an edit without creating another file.
 - Change a file filter, tap Apply, then reopen the screen. Change it back and tap Cancel. Check that the saved setting remains in effect after a restart.
+
+### First launch
+
+With a fresh test folder and no existing settings, select Single and turn
+on menu clicks and the SD check. Save, then restart. Check that setup stays
+closed and test both navigation and audio playback. Try opening a track
+from Gloam directly. Do not remove existing settings to perform this test.

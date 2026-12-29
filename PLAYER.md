@@ -6,6 +6,23 @@ Copy `apps/Moonshell-next` from the test kit to the same place on your SD card. 
 
 To update, back up the app files you use and replace them. To roll back, restore those copies. Keep `/moonshell-next/` for your preferences and bookmarks. The player does not replace your launcher or an existing MoonShell installation.
 
+## First launch
+
+On a new standalone installation, use L/R to choose a language. Use Up/Down
+and A or tap the controls to select single or double rows. SELECT, START
+or OK saves. B continues without writing a setup file. Leave **Skip setup
+next time** checked to go straight to the browser on later starts.
+
+**Menu clicks** and **SD check on boot** start off. The latter reads
+`chk16bit.bin` to check storage access and alignment. Copy the kit’s
+`moonshell-next` folder for this feature. A missing file or failed read
+shows a message. The check does not scan, repair or format the card.
+`AlwaysDisabledCheckDisk=1` suppresses the automatic check.
+
+Existing settings, direct file launches and ChildrenMode skip first-run
+setup. To request it again, set `repeat_setup=1` in
+`/moonshell-next/settings.ini` and start the player by itself.
+
 ## Browse
 
 The classic browser fills the lower screen with files. The upper screen shows
@@ -47,7 +64,7 @@ draft. Tap **Cancel** or press B to abandon it. START opens Playback checks.
 
 | Category | Controls |
 |---|---|
-| Global | Language, browser layout, startup history and folder navigation |
+| Global | Language, browser layout, startup history, folder navigation, SD check and menu clicks |
 | File list | Extensions, NDS files, file sizes, thumbnails and attribute filters |
 | ScrSaver | Idle clock, time format, style and background |
 | Music | Play mode, cover art and bottom backlight timeout |
