@@ -40,6 +40,10 @@ def verify(path):
             if name not in names or kit.read(name) != table(number):
                 raise ValueError(f"Missing or mismatched character map {name}")
             required.add(name)
+        pattern = "moonshell-next/chk16bit.bin"
+        if pattern not in names or kit.read(pattern) != bytes(v for i in range(256) for v in (i, 255-i)):
+            raise ValueError("Incorrect storage check fixture")
+        required.add(pattern)
         font = "moonshell-next/reader.fnt"
         if font in names:
             expected_font = "c7b35e4e9141400ed65d638b8a07c5e06ab921d1094ff7281a1eeb4f087291d2"

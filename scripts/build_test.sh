@@ -30,6 +30,7 @@ unzip -q "$kit/player-source.zip" -d "$tmp/src"
     cd "$tmp/src/Moonshell-next"
     sh port/tests/run.sh
     python3 scripts/codepages.py "$kit/moonshell-next/unicode"
+    python3 -c 'import sys; sys.stdout.buffer.write(bytes(v for i in range(256) for v in (i,255-i)))' > "$kit/moonshell-next/chk16bit.bin"
     if [[ -n ${READER_FONT:-} ]]; then
         python3 scripts/reader_font.py "$READER_FONT" "$kit/moonshell-next/reader.fnt"
     fi

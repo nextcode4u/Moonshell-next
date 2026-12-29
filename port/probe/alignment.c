@@ -50,7 +50,7 @@ static int read_pattern(const char *path, uint8_t *dst)
 Alignment alignment_probe(bool skip_half)
 {
 #if BLOCKSDS_VERSION_EQUALS(2, 1, 0) && !defined(PORTABLE_DIRECTORY)
-    static const char *paths[] = {"/Moon tests/chk16bit.bin", "/moonshl2/internal/chk16bit.bin",
+    static const char *paths[] = {"/moonshell-next/chk16bit.bin", "/Moon tests/chk16bit.bin", "/moonshl2/internal/chk16bit.bin",
                                   "/fishell2/internal/chk16bit.bin"};
     for (unsigned i = 0; i < sizeof paths / sizeof *paths; i++) {
         Alignment result = alignment_test(paths[i], skip_half, read_pattern);
