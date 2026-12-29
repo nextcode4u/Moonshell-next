@@ -178,3 +178,6 @@ LABEL(UI_SKIP_SETUP,25,"Skip setup next time","No volver a mostrar","Ne plus aff
 LABEL(UI_REPEAT_WALL,12,"Repeat","Repetir","Repeter","Wiederholen","Ripeti","Repetir","Herhaal","Toista")
 LABEL(UI_SPAN_WALL,12,"Span","Extender","Etendre","Spannen","Estendi","Estender","Spreiden","Laajenna")
 LABEL(UI_PASTEL,12,"Pastel","Pastel","Pastel","Pastell","Pastello","Pastel","Pastel","Pastelli")
+LABEL(UI_KEEP_ZOOM,22,"Remember zoom","Recordar zoom","Memoriser zoom","Zoom merken","Ricorda zoom","Lembrar zoom","Zoom onthouden","Muista zoomaus")
+LABEL(UI_FAST_PAN,22,"Fast pan (D-pad)","Mover rapido (cruz)","Defiler vite (croix)","Schnell (Steuerkreuz)","Scorri rapido (tasti)","Mover rapido (teclas)","Snel (D-pad)","Nopea (ristiohjain)")
+LABEL(UI_FAST_DRAG,22,"Fast drag (stylus)","Arrastre rapido","Glissement rapide","Schnell (Stift)","Trascina rapido","Arraste rapido","Snel slepen","Nopea veto")

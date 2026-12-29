@@ -340,6 +340,7 @@ int main(int argc, char **argv)
     puts("PASS skin loading and selection highlight");
     assert(settings_setup_needed(false, false));
     assert(!settings_setup_needed(true, false) && !settings_setup_needed(false, true));
+    prefs.keep_zoom = prefs.fast_pan = prefs.fast_drag = true;
     prefs.boot_check = prefs.menu_click = true;
     prefs.history = prefs.start_recent = true;
     assert(open_recent_on_start(&prefs, false, false));
@@ -368,6 +369,7 @@ int main(int argc, char **argv)
     assert(!settings_setup_needed(false, false));
     prefs.repeat_setup = true;
     assert(settings_setup_needed(false, false) && !settings_setup_needed(true, false));
+    prefs.keep_zoom = prefs.fast_pan = prefs.fast_drag = false;
     prefs.repeat_setup = prefs.boot_check = prefs.menu_click = false;
     prefs.start_recent = false;
     prefs.hide_readonly = prefs.hide_archive = prefs.hide_covers = false;
@@ -384,6 +386,7 @@ int main(int argc, char **argv)
     prefs.music = 1;
     settings_load();
     assert(prefs.music == 33 && prefs.language == 3 && prefs.screen_timeout == 10);
+    assert(prefs.keep_zoom && prefs.fast_pan && prefs.fast_drag);
     assert(prefs.boot_check && prefs.menu_click && !prefs.repeat_setup);
     assert(prefs.start_recent && !prefs.history);
     assert(prefs.clock_style == 2 && prefs.clock_background == 1);

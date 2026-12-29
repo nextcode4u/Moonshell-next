@@ -12,14 +12,16 @@ OptionPage option_page(bool compact, int tab)
                                    UI_NAVIGATE, UI_BOOT_CHECK, UI_CLICK};
     static const Label list[] = {UI_EXTENSIONS, UI_NDS_FILES, UI_FILE_SIZE,
                                  UI_THUMBNAILS, UI_HIDDEN,    UI_SYSTEM,
-                                 UI_EMPTY,      UI_READONLY,  UI_ARCHIVE};
+                                 UI_EMPTY,      UI_READONLY,  UI_ARCHIVE,
+                                 UI_KEEP_ZOOM, UI_FAST_PAN, UI_FAST_DRAG};
     static const Label clock[] = {UI_CLOCK_DELAY, UI_CLOCK_FORMAT, UI_CLOCK_STYLE, UI_CLOCK_BG};
     static const Label music[] = {UI_ORDER, UI_ART, UI_TIMEOUT};
     static const OptionPage full[] = {PAGE(global), PAGE(list), PAGE(clock), PAGE(music)};
     static const Label general[] = {UI_LANGUAGE, UI_ORDER,    UI_ART,     UI_HIDDEN, UI_SYSTEM,
                                     UI_EMPTY,    UI_READONLY, UI_ARCHIVE, UI_TIMEOUT};
     static const Label files[] = {UI_EXTENSIONS, UI_NDS_FILES, UI_FILE_SIZE,
-                                  UI_THUMBNAILS, UI_NAVIGATE,  UI_START_RECENT};
+                                  UI_THUMBNAILS, UI_NAVIGATE,  UI_START_RECENT,
+                                  UI_KEEP_ZOOM, UI_FAST_PAN, UI_FAST_DRAG};
     static const Label display[] = {UI_CLOCK_DELAY, UI_CLOCK_FORMAT, UI_CLOCK_STYLE, UI_CLOCK_BG,
                                     UI_CLASSIC,     UI_BOOT_CHECK,   UI_CLICK};
     static const OptionPage small[] = {PAGE(general), PAGE(files), PAGE(display)};
@@ -32,6 +34,12 @@ OptionPage option_page(bool compact, int tab)
 static bool *flag(Preferences *p, Label id)
 {
     switch (id) {
+    case UI_KEEP_ZOOM:
+        return &p->keep_zoom;
+    case UI_FAST_PAN:
+        return &p->fast_pan;
+    case UI_FAST_DRAG:
+        return &p->fast_drag;
     case UI_BOOT_CHECK:
         return &p->boot_check;
     case UI_CLICK:
@@ -118,6 +126,7 @@ const char *option_value(Preferences *p, Label id, char text[12], int *check)
     *check = -1;
     if (value) {
         *check = id == UI_HIDDEN || id == UI_START_RECENT || id == UI_CLICK || id == UI_BOOT_CHECK
+                     || id == UI_KEEP_ZOOM || id == UI_FAST_PAN || id == UI_FAST_DRAG
                      ? *value
                      : !*value;
         return translated(l, *check ? UI_ON : UI_OFF);

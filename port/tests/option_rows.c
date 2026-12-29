@@ -23,15 +23,20 @@ int main(void)
                     char text[12];
                     int checked;
                     assert(*option_value(&p, id, text, &checked));
+                    bool viewer = id == UI_KEEP_ZOOM || id == UI_FAST_PAN || id == UI_FAST_DRAG;
+                    if (viewer)
+                        assert(checked == 0);
                     option_change(&p, id, false);
                     assert(memcmp(&p, &before, sizeof p) != 0);
                     assert(*option_value(&p, id, text, &checked));
+                    if (viewer)
+                        assert(checked == 1);
                     option_change(&p, id, true);
                     assert(!memcmp(&p, &before, sizeof p));
                 }
             }
         }
-        assert(rows == 22);
+        assert(rows == 25);
     }
     for (int i = 0; i < LABEL_COUNT; i++)
         assert(!seen[i] || seen[i] == 3);
@@ -51,6 +56,6 @@ int main(void)
     }
     assert(option_tab_hit(150, 38) == 0 && option_tab_hit(40, 67) == 1);
     assert(option_tab_hit(145, 67) == 2 && option_tab_hit(190, 67) == 3);
-    puts("PASS both options layouts expose the same 22 preferences, reversible changes and touch "
+    puts("PASS both options layouts expose the same 25 preferences, reversible changes and touch "
          "bounds");
 }

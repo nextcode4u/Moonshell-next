@@ -59,6 +59,12 @@ static bool load(const char *path, bool apply)
             tmp.music = value;
         else if (!strcmp(line, "boot_check") && value <= 1)
             tmp.boot_check = value;
+        else if (!strcmp(line, "keep_zoom") && value <= 1)
+            tmp.keep_zoom = value;
+        else if (!strcmp(line, "fast_pan") && value <= 1)
+            tmp.fast_pan = value;
+        else if (!strcmp(line, "fast_drag") && value <= 1)
+            tmp.fast_drag = value;
         else if (!strcmp(line, "menu_click") && value <= 1)
             tmp.menu_click = value;
         else if (!strcmp(line, "repeat_setup") && value <= 1)
@@ -186,6 +192,7 @@ bool settings_save(void)
                      "hide_extensions=%d\nhide_nds=%d\nhide_sizes=%d\nhide_thumbnails=%d\n"
                      "lock_folder=%d\nstart_recent=%d\nclock_style=%u\nclock_background=%u\n"
                      "clock_twelve=%d\nclock_delay=%u\ncompact_browser=%d\n"
+                     "keep_zoom=%d\nfast_pan=%d\nfast_drag=%d\n"
                      "boot_check=%d\nmenu_click=%d\nrepeat_setup=%d\nskin=%s\n; end\n",
                      prefs.music, prefs.movie, prefs.order == IN_ORDER, prefs.order, prefs.history,
                      prefs.show_hidden, prefs.hide_system, prefs.double_rows, prefs.hide_empty,
@@ -193,6 +200,7 @@ bool settings_save(void)
                      prefs.screen_timeout, prefs.hide_extensions, prefs.hide_nds, prefs.hide_sizes,
                      prefs.hide_thumbnails, prefs.lock_folder, prefs.start_recent, prefs.clock_style,
                      prefs.clock_background, prefs.clock_twelve, prefs.clock_delay, prefs.compact_browser,
+                     prefs.keep_zoom, prefs.fast_pan, prefs.fast_drag,
                      prefs.boot_check, prefs.menu_click, prefs.repeat_setup, prefs.skin);
     if (n < 0 || (size_t)n >= sizeof(text) || strpbrk(prefs.skin, "\r\n"))
         return false;
