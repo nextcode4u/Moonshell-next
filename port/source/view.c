@@ -58,6 +58,7 @@ static void expand_body(void)
 }
 unsigned picture_count, picture_index;
 static int last_w, last_h;
+static unsigned rendered_zoom;
 
 void picture_draw(unsigned zoom, int dx, int dy)
 {
@@ -83,6 +84,7 @@ void picture_draw(unsigned zoom, int dx, int dy)
         left = last_w <= 256 ? (w - 256) / 2 : (left + 128) * w / last_w - 128;
         top = last_h <= 192 ? (h - 192) / 2 : (top + 96) * h / last_h - 96;
     }
+    int old_left = left, old_top = top;
     left += dx;
     top += dy;
     if (left > w - 256)
@@ -93,6 +95,13 @@ void picture_draw(unsigned zoom, int dx, int dy)
         left = 0;
     if (top < 0)
         top = 0;
+    // At an edge, key repeat and stylus movement can request the exact same
+    // viewport. Avoid decoding IPK tiles again. Fit can use a different
+    // source from 100% even when the dimensions happen to match.
+    if (w == last_w && h == last_h && zoom == rendered_zoom &&
+        left == old_left && top == old_top)
+        return;
+    rendered_zoom = zoom;
     u16 *screen = bgGetGfxPtr(bg);
     int x0 = w < 256 ? (256 - w) / 2 : 0, y0 = h < 192 ? (192 - h) / 2 : 0;
     // A smaller fitted image leaves part of the zoomed frame visible unless

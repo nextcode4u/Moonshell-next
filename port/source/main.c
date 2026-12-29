@@ -1579,8 +1579,14 @@ static unsigned swipe(unsigned keys)
             if (locating)
                 picture_overview(sub);
         }
-        if (active && (abs(pos.px - x) > 6 || abs(pos.py - y) > 6))
+        if (active && !moved && (abs(pos.px - x) > 6 || abs(pos.py - y) > 6)) {
             moved = true;
+            // Include the initial movement that distinguished a drag from a tap.
+            if (!locating) {
+                last_x = x;
+                last_y = y;
+            }
+        }
         if (active && (moved || locating) && zoom && mode == IMAGE &&
             (last_x != pos.px || last_y != pos.py)) {
             if (locating)
