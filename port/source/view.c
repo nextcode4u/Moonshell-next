@@ -79,7 +79,7 @@ void picture_draw(unsigned zoom, int dx, int dy)
         w = 1;
     if (!h)
         h = 1;
-    if (last_w && last_h && (last_w != w || last_h != h)) {
+    if (last_w != w || last_h != h) {
         left = last_w <= 256 ? (w - 256) / 2 : (left + 128) * w / last_w - 128;
         top = last_h <= 192 ? (h - 192) / 2 : (top + 96) * h / last_h - 96;
     }
@@ -183,7 +183,7 @@ bool picture_preview(const char *path, uint16_t *screen)
     return true;
 }
 
-bool picture_open(const char *path)
+bool picture_open(const char *path, unsigned zoom)
 {
     int channels;
     FILE *f = fopen(path, "rb");
@@ -231,7 +231,7 @@ bool picture_open(const char *path)
     bg = bgInit(2, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
 
     last_w = last_h = left = top = 0;
-    picture_draw(false, 0, 0);
+    picture_draw(zoom, 0, 0);
     return true;
 }
 

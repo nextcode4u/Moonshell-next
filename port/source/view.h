@@ -1,7 +1,7 @@
 #pragma once
 #include <stdbool.h>
 bool picture_expanded(void);
-bool picture_open(const char *path);
+bool picture_open(const char *path, unsigned zoom);
 void picture_close(void);
 void picture_draw(unsigned zoom, int dx, int dy);
 

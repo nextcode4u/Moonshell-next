@@ -98,7 +98,7 @@ static const char *skipped_page(unsigned index)
     return detail;
 }
 
-static unsigned zoom;
+static unsigned zoom, last_zoom;
 static bool preview_visible, error_visible;
 static unsigned preview_idle;
 static SleepTimer stop_timer;
@@ -1252,7 +1252,7 @@ static void accessories(void)
     skin_draw(wall, false, -1);
 }
 
-static void open_item(void)
+static void open_item_at(unsigned image_zoom)
 {
     if (!count)
         return;
@@ -1337,7 +1337,7 @@ static void open_item(void)
         if (mp4)
             cover = art_show(item.name, wall, &current, !prefs.hide_covers);
     }
-    if (item.kind == IMAGE && !picture_open(item.name)) {
+    if (item.kind == IMAGE && !picture_open(item.name, image_zoom)) {
         notice = tr(UI_BAD_PHOTO);
         return;
     }
@@ -1360,8 +1360,14 @@ static void open_item(void)
         notice = edit_copy(item.name, &rescan, wall);
         restore_bottom();
     }
-    zoom = false;
+    if (mode == IMAGE)
+        last_zoom = zoom = image_zoom;
     page = 0;
+}
+
+static void open_item(void)
+{
+    open_item_at(prefs.keep_zoom ? last_zoom : 0);
 }
 
 static void queue_input(unsigned k)
@@ -1579,8 +1585,10 @@ static unsigned swipe(unsigned keys)
             (last_x != pos.px || last_y != pos.py)) {
             if (locating)
                 picture_locate(zoom, pos.px, pos.py, false);
-            else
-                picture_draw(zoom, last_x - pos.px, last_y - pos.py);
+            else {
+                int speed = prefs.fast_drag ? 2 : 1;
+                picture_draw(zoom, (last_x - pos.px) * speed, (last_y - pos.py) * speed);
+            }
             picture_overview(sub);
         }
         last_x = pos.px;
@@ -1764,11 +1772,7 @@ static void held_item(void)
         if (key & KEY_A)
             break;
     }
-    open_item();
-    if (mode == IMAGE && choice) {
-        zoom = (unsigned[]){0,50,100,200}[choice];
-        picture_draw(zoom,0,0);
-    }
+    open_item_at((unsigned[]){0, 50, 100, 200}[choice]);
     if (mode == VIDEO && choice && !paused)
         audio_pause();
 }
@@ -2163,7 +2167,7 @@ static void options(void)
         OptionPage group = option_page(compact, tab);
         const Label *labels = group.items;
         int total = group.count;
-        int offset = tab ? 2 : 0;
+        int offset = total <= 7 ? 2 : 0;
         if (current < first)
             first = current;
         if (current >= first + OPTION_ROWS)
@@ -3227,7 +3231,8 @@ int main(int argc, char **argv)
                     if (picture_count) {
                         unsigned expected = picture_index + delta;
                         if (picture_move(delta)) {
-                            zoom = 0;
+                            if (!prefs.keep_zoom)
+                                zoom = 0;
                             if (picture_index != expected)
                                 notice = skipped_page(expected);
                         } else if ((delta < 0 && picture_index) ||
@@ -3251,13 +3256,10 @@ int main(int argc, char **argv)
                     zoom = 200;
                 if (k & KEY_Y)
                     zoom = 50;
-                picture_draw(zoom,
-                             k & KEY_LEFT    ? -24
-                             : k & KEY_RIGHT ? 24
-                                             : 0,
-                             k & KEY_UP     ? -24
-                             : k & KEY_DOWN ? 24
-                                            : 0);
+                last_zoom = zoom;
+                int step = prefs.fast_pan ? 64 : 32;
+                picture_draw(zoom, k & KEY_LEFT ? -step : k & KEY_RIGHT ? step : 0,
+                             k & KEY_UP ? -step : k & KEY_DOWN ? step : 0);
             } else if (mode == TEXT) {
                 if ((k & KEY_LEFT) && page)
                     page--;
