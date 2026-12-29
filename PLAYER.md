@@ -220,7 +220,7 @@ Under **Options → File list**, enable **Remember zoom** to carry the last zoom
 
 **Fast pan (D-pad)** increases each step from 32 to 64 screen pixels. **Fast drag (stylus)** doubles the distance moved when dragging outside the overview. Both switches start off.
 
-When the picture extends past the screen, the lower display shows an overview. The yellow outline marks the visible area. Tap the overview to jump or drag across it to scroll. Outside the overview, drag to pan or tap to switch zoom.
+When the picture extends past the screen, the lower display shows an overview. The yellow outline marks the visible area. Drag the yellow frame to scroll from the point you grabbed. Tap elsewhere in the overview to center the picture there. Outside the overview, drag to pan or tap to switch zoom.
 
 Pause on a built-in IPK entry for a cover or first-page thumbnail. Books without thumbnails wait until you open them. For PackedImages01 IPK books, L/R changes pages. When a page cannot be decoded, the viewer checks up to three more pages in that direction. The page counter shows the actual page and a notice identifies the first skipped page. A valid thumbnail still works if later thumbnail metadata is damaged. Fit uses the embedded preview or builds one from supported tiles if the previews are missing or unreadable. Building one can take longer on large pages. A, X and Y load the visible part of the full picture for supported 64-pixel tiles. Pan with the D-pad or drag the image. **Preview only** means the original detail is unavailable. When prompted to launch an external IPK viewer, press **X** to open this book in MoonShell-next once. A launches the configured app. Set `UseInternalIPK=1` to use the built-in viewer every time.
 

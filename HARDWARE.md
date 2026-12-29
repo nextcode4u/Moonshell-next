@@ -118,7 +118,7 @@ Record the card and launcher, then run the same track with SlowDiskAccess disabl
 - Play a WAV with no cover. Check the current track marker, pause with A, then press Y and verify the list clears. B stops playback.
 - In Options, turn off Classic browser under Global and save. Check the compact layout, then restore the classic view.
 - Enable Remember zoom, press X on a picture and change pictures with R. Check for 200% with a centered view. Compare normal and fast panning and dragging.
-- Zoom a large picture with X. Tap opposite corners of the overview, drag past its edge, then use the D-pad. Check that the outline follows the upper screen. Return to Fit and check that the overview disappears.
+- Zoom a large picture with X. Touch just inside a corner of the yellow frame. Check that the picture stays still until you drag. Tap outside the frame, drag past the overview edge, then use the D-pad. Check that the outline follows the upper screen. Return to Fit and check that the overview disappears.
 - Open file 02 and press START, then A. Return to the list and check both screens. Restart the player, check the wallpaper again, then use START → Restore wallpaper → A. Verify your original image is intact. Repeat with Y twice for Span + 72 px. Tap Bottom and check that only the lower panel lightens.
 
 ### Memo and settings

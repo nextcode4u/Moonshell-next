@@ -264,6 +264,11 @@ JPEG showed the classic error panel. Moving away restored the clock. The
 startup history opened a saved document with A. Empty histories, direct
 launches and ChildrenMode skip automatic history.
 
+A 301 by 221 synthetic IPK checks all 49,152 screen pixels in each of 54
+frames at 50%, 100% and 200%, including odd pan offsets and letterboxing.
+In melonDS, touching inside the overview frame left the picture unchanged.
+Dragging moved the frame and tapping outside it jumped to the selected area.
+
 A nine-page synthetic IPK in melonDS opened at page two after an unreadable
 first page. R advanced to four and L returned to two. Both used embedded
 previews. The host test also checks a broken later header and stops after
