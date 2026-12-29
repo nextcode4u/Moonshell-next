@@ -391,21 +391,33 @@ static void playback_controls(void)
                            "Vol +"};
     bool strip = mode == MUSIC && skin_music_ready();
 
+    bool order_icon = false;
     if (strip) {
         skin_music(sub, paused);
+        order_icon = skin_order(sub, prefs.order);
         names[4] = tr(UI_ONCE + prefs.order);
     }
     for (int i = strip ? 3 : 0; i < 6; i++) {
+        if (i == 4 && order_icon)
+            continue;
         int x = 8 + 80 * (i % 3), y = 60 + 36 * (i / 3);
         control_box(x, y, 76, 32, i == 1 ? 0xb183 : 0xb906);
         consoleSetCursor(&bottom, (x + 38 - 4 * label_cells(names[i])) / 8, (y + 12) / 8);
         printf("%s", names[i]);
     }
-    consoleSetCursor(&bottom, 1, 17);
+    if (strip) {
+        consoleSetCursor(&bottom, 1, 16);
+        printf("L %s", tr(UI_PREV));
+        consoleSetCursor(&bottom, 21, 16);
+        printf("R %s", tr(UI_NEXT));
+    }
+    consoleSetCursor(&bottom, 1, strip ? 18 : 17);
     printf("%s\n %s\n %s", tr(UI_TRANSPORT), tr(UI_SEEK), tr(UI_LEVEL));
-    if (mode == MUSIC)
-        printf("\n L / R  %s / %s\n X %s  %s", tr(UI_PREV), tr(UI_NEXT), tr(UI_ORDER),
-               tr(UI_ONCE + prefs.order));
+    if (mode == MUSIC) {
+        if (!strip)
+            printf("\n L / R  %s / %s", tr(UI_PREV), tr(UI_NEXT));
+        printf("\n X %s  %s", tr(UI_ORDER), tr(UI_ONCE + prefs.order));
+    }
     consoleSetCursor(&bottom, 1, 22);
     if (plugins.car_supply && mode == MUSIC)
         printf("SELECT  %s", (const char *[]){"L + R", "L", "R"}[output_side]);
@@ -439,12 +451,17 @@ static unsigned media_key(void)
         const unsigned key[] = {KEY_L, KEY_A, KEY_R, KEY_B};
         return key[p.px / 64];
     }
+    if (strip && skin_order_ready(prefs.order) && p.py >= 96 && p.py < 144 &&
+        p.px >= 96 && p.px < 160)
+        return KEY_X;
     if (!classic && (p.px < 8 || p.px >= 248))
         return 0;
     if (mode == MUSIC && p.py < 20)
         return KEY_Y;
-    if (p.py >= 170)
+    if (p.py >= 176)
         return KEY_SELECT;
+    if (mode == MUSIC && p.py >= 168)
+        return KEY_X;
     if (classic || (p.py >= 36 && p.py < 55)) {
         unsigned len = audio_length();
         if (!len)

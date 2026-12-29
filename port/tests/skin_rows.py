@@ -126,6 +126,12 @@ for path in sys.argv[2:]:
         blend(buf, pack['cmps_RadioOn.tgf' if i==3 else 'cmps_RadioOff.tgf'], x, y)
     assert tuple(buf) == unpack_from('<49152H',actual), (path,'long press and radios')
     actual = actual[98304:]
+    for icon in ('repeat', 'allrep', 'shuffle', None):
+        buf = wall.copy()
+        if icon:
+            blend(buf, pack[f'MP3Cnt_p4_{icon}.tgf'], 96, 96)
+        assert tuple(buf) == unpack_from('<49152H', actual), (path, 'order', icon)
+        actual = actual[98304:]
     for period in ('AM', 'PM'):
         buf = top.copy()
         blend(buf, pack['FLCLK_BG.tgf'], 172, 88)

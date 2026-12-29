@@ -269,3 +269,18 @@ first page. R advanced to four and L returned to two. Both used embedded
 previews. The host test also checks a broken later header and stops after
 four failed candidates. This tests recovery only. The native YUV411 tile
 layout remains unverified.
+
+## Standby and music controls
+
+The skin comparison now checks 32 rendered regions or states per pack.
+It compares the browser clock at midnight and noon, all three clock styles,
+the wallpaper backing behind the digits, three song order icons and the
+restored area when leaving shuffle. It uses an independent Python decoder,
+not screenshots of the original executable.
+
+In DS emulation a five-second idle clock consumed the first A press. A second
+press opened the selected document. A ten-second clock woke by touch on the
+lower wallpaper. The manual calendar crossed from December to January. A
+24-second diagnostic WAV continued playing past the idle deadline as touch
+and X cycled through all five play modes. Host tests check the shutdown
+deadline independently. Physical sleep, power-off and audio still need testing.

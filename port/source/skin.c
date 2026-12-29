@@ -5,6 +5,7 @@
 #include <strings.h>
 #include "skin.h"
 #include "calendar.h"
+#include "order.h"
 
 extern int stbi_zlib_decode_buffer(char *, int, const char *, int);
 
@@ -67,6 +68,9 @@ enum {
     SONG_PAUSE,
     SONG_NEXT,
     SONG_STOP,
+    SONG_REPEAT,
+    SONG_ALL,
+    SONG_SHUFFLE,
     RADIO_OFF,
     RADIO_ON,
     CHECK_OFF,
@@ -133,6 +137,9 @@ static const struct {
     {"MP3Cnt_p2_pause.tgf", 64, 40},
     {"MP3Cnt_p3_next.tgf", 64, 40},
     {"MP3Cnt_p2_stop.tgf", 64, 40},
+    {"MP3Cnt_p4_repeat.tgf", 64, 48},
+    {"MP3Cnt_p4_allrep.tgf", 64, 48},
+    {"MP3Cnt_p4_shuffle.tgf", 64, 48},
     {"cmps_RadioOff.tgf", 12, 12},
     {"cmps_RadioOn.tgf", 12, 12},
     {"cmps_ChkOff.tgf", 13, 13},
@@ -867,6 +874,25 @@ bool skin_music_ready(void)
         if (!active.part[i].data)
             return false;
     return true;
+}
+
+bool skin_order_ready(unsigned mode)
+{
+    return mode >= REPEAT_ONE && mode <= SHUFFLE && skin_music_ready() &&
+           active.part[SONG_REPEAT + mode - REPEAT_ONE].data;
+}
+
+bool skin_order(uint16_t *dst, unsigned mode)
+{
+    if (!skin_music_ready())
+        return false;
+    // Clear both the old text control and the taller classic icon.
+    for (int y = 96; y < 144; y++)
+        for (int x = 88; x < 164; x++) {
+            int i = y * 256 + x;
+            dst[i] = 0x8000 | ((walls[PIXELS + i] & 0x739c) >> 2);
+        }
+    return skin_order_ready(mode) && part(SONG_REPEAT + mode - REPEAT_ONE, dst, 96, 96);
 }
 
 void skin_music(uint16_t *dst, bool paused)

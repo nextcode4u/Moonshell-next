@@ -321,6 +321,9 @@ int main(int argc, char **argv)
         }
         if (strstr(argv[i], "fishell2/skins/default.skn"))
             assert(skin_music_ready());
+        if (i <= 2)
+            assert(!skin_order(bottom, 2));
+        assert(!skin_order_ready(99));
         skin_music(bottom, true);
         skin_music(bottom, false);
         bool transport = skin_transport_ready();

@@ -50,6 +50,8 @@ bool skin_browser_time(uint16_t *dst, unsigned year, unsigned month, unsigned da
                        unsigned hour, unsigned minute, bool twelve);
 bool skin_clock(uint16_t *dst, unsigned hour, unsigned minute, unsigned style);
 bool skin_music_ready(void);
+bool skin_order_ready(unsigned mode);
+bool skin_order(uint16_t *dst, unsigned mode);
 void skin_music(uint16_t *dst, bool paused);
 
 enum { PAGE_WALL = 5, SAVE_WALL, LOAD_WALL, APP_WALL, APP_TOP, BOOK_PREVIEW, WALL_COUNT };

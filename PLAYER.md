@@ -60,7 +60,7 @@ Open an M3U or M3U8 file to browse its songs in playlist order, including repeat
 
 Tap the playback bar to seek. Press X in the track list to show the entire current folder, then X again to filter to tracks. Audio continues while you browse. Opening another item stops the current file. In the track list, a skin icon or `*` marks the playing file. Press A to switch tracks or B to return to the controls. The timer stops playback and returns to the browser. It never powers off the console.
 
-With a compatible skin, the music buttons run from previous, pause or resume, next, to stop. The middle button below them changes the play mode. In video, the arrows jump five seconds. Tap the vertical volume bar to set the level and the bottom strip to change the timer.
+With a compatible skin, the music buttons run from previous, pause or resume, next, to stop. The middle button below them changes the play mode. Repeat 1, Loop all and Shuffle use the skin’s original buttons when available. Tap the button or the play mode label, or press X. In video, the arrows jump five seconds. Tap the vertical volume bar to set the level and the bottom strip to change the timer.
 
 **Once** stops at the end of the track. **Folder** continues to the last song. **Repeat 1** repeats the current track. **Loop all** wraps around the folder. **Shuffle** chooses another song when possible. Save your choice in Options.
 

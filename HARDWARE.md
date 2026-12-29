@@ -104,3 +104,9 @@ Record the card and launcher, then run the same track with SlowDiskAccess disabl
 3. With a complete skin, check the browser clock, selected file, thumbnail and scrollbar in both row sizes. Test `VRAMCacheEnabled` at 0 and 1.
 4. With `SlowDiskAccess=1`, play file 22, seek, pause and resume. Stop and save a report. Compare with the default on the same card.
 5. Only on a test card, enable car playback explicitly. Use file 22 to check SELECT channel switching. Verify the pause state survives lid changes and reconnection. Expect shutdown if left in the waiting state for ten minutes. Remove the option afterwards.
+
+### Clock and play mode
+
+- On page three of Options, choose five seconds, 12-hour time and a wallpaper. Save with SELECT. Wait in the file browser. The first A press should wake the display without opening a file.
+- Open the clock manually. Try L/R, switch months and tap the screen to return. Check the clock digits against light and dark backgrounds.
+- Play file 01. Change modes with X and the button between the volume controls. With a classic skin, check the repeat, loop and shuffle artwork. The idle clock should stay off during playback.

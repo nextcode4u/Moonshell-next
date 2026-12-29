@@ -1,4 +1,5 @@
 #include "../source/skin.h"
+#include "../source/order.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -63,6 +64,13 @@ int main(int argc, char **argv)
         assert(skin_hold(screen, frame * 32 + 16, 144, frame));
     for (int i = 0; i < 12; i++)
         skin_radio(screen, i, i == 3);
+    assert(fwrite(screen, 2, 49152, stdout) == 49152);
+    skin_draw(screen, true, -1);
+    for (unsigned mode = REPEAT_ONE; mode <= SHUFFLE; mode++) {
+        assert(skin_order(screen, mode));
+        assert(fwrite(screen, 2, 49152, stdout) == 49152);
+    }
+    assert(!skin_order(screen, ONCE) && !skin_order(screen, IN_ORDER));
     assert(fwrite(screen, 2, 49152, stdout) == 49152);
     for (unsigned h = 0; h <= 12; h += 12) {
         skin_draw(screen, false, -1);
