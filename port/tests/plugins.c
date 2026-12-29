@@ -4,7 +4,7 @@
 #include <string.h>
 int main(void)
 {
-    assert(!plugins.expansion && !plugins.internal_ipk);
+    assert(!plugins.expansion && !plugins.internal_ipk && !plugins.player_choice);
     assert(plugin_extension(".mp4") && !plugin_extension(".3gp"));
     FILE *f = tmpfile();
     assert(f);
@@ -64,7 +64,7 @@ int main(void)
     fclose(f);
     assert(!plugin_extension(".MP4") && plugin_extension(".3GP") && plugin_extension(".m4a"));
     assert(plugins.internal_ipk && plugins.expansion && plugins.children && plugins.edit_text &&
-           plugins.folder_player && plugins.slow_disk);
+           plugins.folder_player && plugins.player_choice && plugins.slow_disk);
     assert(plugins.manual_order && !strcmp(plugins.startup_buttons, "ABXYLR"));
     assert(plugins.repeat_delay == 40 && plugins.repeat_rate == 10);
     assert(plugins.midi_volume == 85 && plugins.midi_voices == 4 && plugins.game_seconds == 90);

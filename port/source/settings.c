@@ -7,7 +7,7 @@
 #include "order.h"
 #include "labels.h"
 
-Preferences prefs = {.music = 96, .movie = 96, .hide_system = true, .hide_empty = true};
+Preferences prefs = {.double_rows = true, .clock_twelve = true, .music = 96, .movie = 96, .hide_system = true, .hide_empty = true};
 #ifndef ROOT
 #define ROOT "/moonshell-next"
 #endif
@@ -57,6 +57,8 @@ static bool load(const char *path, bool apply)
         unsigned long value = strtoul(s, NULL, 10);
         if (!strcmp(line, "music_volume") && value <= 127)
             tmp.music = value;
+        else if (!strcmp(line, "compact_browser") && value <= 1)
+            tmp.compact_browser = value;
         else if (!strcmp(line, "clock_style") && value < 3)
             tmp.clock_style = value;
         else if (!strcmp(line, "clock_background") && value < 3)
@@ -162,13 +164,13 @@ bool settings_save(void)
                      "d\nhide_covers=%d\nlanguage=%u\nscreen_timeout=%u\n"
                      "hide_extensions=%d\nhide_nds=%d\nhide_sizes=%d\nhide_thumbnails=%d\n"
                      "lock_folder=%d\nstart_recent=%d\nclock_style=%u\nclock_background=%u\n"
-                     "clock_twelve=%d\nclock_delay=%u\nskin=%s\n; end\n",
+                     "clock_twelve=%d\nclock_delay=%u\ncompact_browser=%d\nskin=%s\n; end\n",
                      prefs.music, prefs.movie, prefs.order == IN_ORDER, prefs.order, prefs.history,
                      prefs.show_hidden, prefs.hide_system, prefs.double_rows, prefs.hide_empty,
                      prefs.hide_readonly, prefs.hide_archive, prefs.hide_covers, prefs.language,
                      prefs.screen_timeout, prefs.hide_extensions, prefs.hide_nds, prefs.hide_sizes,
                      prefs.hide_thumbnails, prefs.lock_folder, prefs.start_recent, prefs.clock_style,
-                     prefs.clock_background, prefs.clock_twelve, prefs.clock_delay, prefs.skin);
+                     prefs.clock_background, prefs.clock_twelve, prefs.clock_delay, prefs.compact_browser, prefs.skin);
     if (n < 0 || (size_t)n >= sizeof(text) || strpbrk(prefs.skin, "\r\n"))
         return false;
     FILE *f = fopen(CFG, "rb");

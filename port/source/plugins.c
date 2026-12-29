@@ -136,8 +136,10 @@ void plugins_read(FILE *f)
                 options.swap_browser = value;
             if (!strcasecmp(key, "PowerOffTimerWhileNoInput") && value <= 86400)
                 options.idle_seconds = value;
-            if (!strcasecmp(key, "WhenMusicShowMP3Cnt") && value <= 1)
+            if (!strcasecmp(key, "WhenMusicShowMP3Cnt") && value <= 1) {
                 options.folder_player = !value;
+                options.player_choice = true;
+            }
         } else if (section == TEXT_PLUGIN) {
             if (!strcasecmp(key, "AlwayUseTextEditor") && value <= 1)
                 options.edit_text = value;

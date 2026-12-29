@@ -354,6 +354,7 @@ int main(int argc, char **argv)
     prefs.clock_twelve = true;
     prefs.clock_delay = 30;
     prefs.language = 3;
+    prefs.compact_browser = true;
     prefs.double_rows = true;
     strcpy(prefs.skin, "/Theme folder/Space = Moon.skn");
     prefs.music = 55;
@@ -370,6 +371,7 @@ int main(int argc, char **argv)
     prefs.clock_style = prefs.clock_background = prefs.clock_delay = 0;
     prefs.clock_twelve = false;
     prefs.language = 0;
+    prefs.compact_browser = false;
     prefs.double_rows = false;
     prefs.skin[0] = 0;
     prefs.music = 1;
@@ -381,6 +383,7 @@ int main(int argc, char **argv)
     assert(prefs.order == 4);
     assert(prefs.hide_extensions && prefs.hide_nds && prefs.hide_sizes && prefs.hide_thumbnails && prefs.lock_folder);
     assert(prefs.hide_readonly && prefs.hide_archive && prefs.hide_covers && !prefs.hide_empty);
+    assert(prefs.compact_browser);
     assert(prefs.double_rows && !strcmp(prefs.skin, "/Theme folder/Space = Moon.skn"));
     FILE *invalid = fopen("data/settings.ini", "wb");
     assert(invalid);

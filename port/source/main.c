@@ -28,6 +28,7 @@
 #include "skin.h"
 #include "splash.h"
 #include "calendar.h"
+#include "classic.h"
 #include "settings.h"
 #include "order.h"
 #include "history.h"
@@ -104,12 +105,26 @@ static unsigned remaining_seconds(void)
 
 static enum Kind mode = FOLDER;
 static bool large;
-static int rows = PLAIN_ROWS;
+static int rows = PLAIN_ROWS, scroll_y, queue_y;
+static int list_origin(void) { return prefs.compact_browser ? list_top(rows) : 0; }
+static int touch_index(int y, int selected, int total, int scroll)
+{
+    if (!prefs.compact_browser)
+        return classic_hit(scroll, y, total, list_pitch(rows));
+    int index = selected / rows * rows + (y - list_top(rows)) / list_pitch(rows);
+    return y >= list_top(rows) && index < total ? index : -1;
+}
+static int touch_scroll(int selection, int total, int y)
+{
+    return scroll_target_at(selection, total, rows, y, list_origin());
+}
 static void update_rows(void)
 {
-    if (!skin_rows(large))
+    if (prefs.compact_browser && !skin_rows(large))
         large = false;
-    rows = skin_rows(large) ? (large ? DOUBLE_ROWS : SINGLE_ROWS) : PLAIN_ROWS;
+    rows = !prefs.compact_browser ? (large ? DOUBLE_ROWS : 10)
+         : skin_rows(large) ? (large ? DOUBLE_ROWS : SINGLE_ROWS) : PLAIN_ROWS;
+    scroll_y = queue_y = 0;
     selected_row = -2;
 }
 
@@ -189,6 +204,7 @@ static void scan_folder(const char *select, bool explicit_target, bool reveal)
         items = NULL;
         capacity = 0;
     }
+    scroll_y = queue_y = 0;
     count = cursor = 0;
     hidden_count = hidden_reasons = total_entries = 0;
     scan_failed = !dir;
@@ -277,6 +293,7 @@ static void open_playlist(const char *name)
     uint64_t start = systemCounterGetTicks();
     strcpy(playlist_name, name);
     names_clear(&names_pool);
+    scroll_y = queue_y = 0;
     count = cursor = 0;
     hidden_count = hidden_reasons = total_entries = 0;
     scan_failed = false;
@@ -644,8 +661,36 @@ static void file_clock(void)
         saved = *local;
         last = ticks;
     }
+    if (!prefs.compact_browser && count) {
+        classic_time(wall, saved.tm_year+1900, saved.tm_mon+1, saved.tm_mday,
+                     saved.tm_hour, saved.tm_min, saved.tm_sec, prefs.clock_twelve, false);
+        return;
+    }
     skin_browser_time(wall, saved.tm_year + 1900, saved.tm_mon + 1, saved.tm_mday,
                        saved.tm_hour, saved.tm_min, prefs.clock_twelve);
+}
+
+static void classic_list(bool songs)
+{
+    int length = songs ? queue_count : count;
+    int selected = songs ? queue_cursor : cursor;
+    int pitch = list_pitch(rows);
+    int *scroll = songs ? &queue_y : &scroll_y;
+    *scroll = classic_follow(*scroll, selected, length, pitch);
+    consoleSelect(&bottom);
+    consoleClear();
+    skin_classic_wall(sub, true);
+    for (int i = *scroll / pitch; i < length && i*pitch - *scroll < 192; i++) {
+        int index = songs ? queue[i] : i;
+        Entry *entry = &items[index];
+        static char caption[MEDIA_PATH];
+        const char *text = row_caption(display_name(entry->name),
+            prefs.hide_extensions && entry->kind != FOLDER, caption, sizeof caption);
+        classic_row(sub, i*pitch - *scroll, entry->kind, large, i == selected,
+                    songs && index == cursor, text, entry->bytes, !prefs.hide_sizes);
+    }
+    skin_scroll_at(sub, length, rows, selected, 0);
+    selected_row = -2;
 }
 
 static void draw(void)
@@ -667,6 +712,32 @@ static void draw(void)
         error_visible = false;
         skin_draw(wall, false, -1);
         preview_visible = false;
+    }
+    if (mode == FOLDER && !prefs.compact_browser && count) {
+        consoleSelect(&top);
+        consoleClear();
+        classic_help(wall, prefs.language, plugins.children, folder_caption,
+                     display_name(items[cursor].name), notice ? display_notice(notice) : NULL);
+        error_visible = show_file_error();
+        if (!error_visible)
+            file_clock();
+        classic_list(false);
+        return;
+    }
+    if (mode == MUSIC && queue && !prefs.compact_browser && !cover && !tracks && !midi_length()) {
+        consoleSelect(&top);
+        consoleClear();
+        classic_music(wall, prefs.language, display_name(items[cursor].name), current.title,
+                      current.artist, audio_seconds(), audio_length(), rate, volume, paused, queue_all);
+        time_t now = time(NULL);
+        struct tm *local = localtime(&now);
+        if (local)
+            classic_time(wall, local->tm_year+1900, local->tm_mon+1, local->tm_mday,
+                         local->tm_hour, local->tm_min, local->tm_sec, prefs.clock_twelve, true);
+        if (queue_dirty)
+            classic_list(true);
+        queue_dirty = false;
+        return;
     }
     if (mode == MUSIC || mode == FOLDER) {
         header(&top, mode == MUSIC ? tr(UI_NOW) : "Moonshell-next");
@@ -746,6 +817,10 @@ static void draw(void)
     if (queue && !queue_dirty)
         return;
     queue_dirty = false;
+    if (queue && queue_count && !prefs.compact_browser) {
+        classic_list(true);
+        return;
+    }
     bool listing = mode == FOLDER || queue;
     int selection = queue ? queue_cursor : cursor;
     int length = queue ? queue_count : count;
@@ -875,6 +950,8 @@ static void draw(void)
 
 static void close_queue(void)
 {
+    if (!prefs.compact_browser && !cover && mode == MUSIC)
+        skin_draw(wall, false, -1);
     free(queue);
     queue = NULL;
     queue_count = queue_cursor = 0;
@@ -1260,7 +1337,8 @@ static void open_item(void)
     mode = item.kind;
     if (mode == MUSIC && plugins.car_supply)
         disableSleep();
-    if (mode == MUSIC && plugins.folder_player)
+    if (mode == MUSIC && (plugins.folder_player ||
+        (!plugins.player_choice && !prefs.compact_browser && !cover && !tracks && !midi_length())))
         browse_music(true);
     if (mode == TEXT && plugins.edit_text && !plugins.children) {
         consoleSelect(&top);
@@ -1280,23 +1358,24 @@ static void queue_input(unsigned k)
     }
     if (k & (KEY_B | KEY_Y)) {
         close_queue();
+        if (!prefs.compact_browser && (k & KEY_B))
+            back();
         return;
     }
     if (k & KEY_TOUCH) {
         touchPosition touch;
         touchRead(&touch);
-        if (touch.py < list_top(rows)) {
+        if (touch.py < list_origin()) {
             close_queue();
             return;
         }
-        if (touch.px >= 242 && queue_count > rows) {
-            queue_cursor = scroll_target(queue_cursor, queue_count, rows, touch.py);
+        if (touch.px >= 242 && (queue_count > rows || !prefs.compact_browser)) {
+            queue_cursor = touch_scroll(queue_cursor, queue_count, touch.py);
             queue_dirty = true;
             return;
         }
-        int row = (touch.py - list_top(rows)) / list_pitch(rows);
-        int index = queue_cursor / rows * rows + row;
-        if (row >= rows || index >= queue_count)
+        int index = touch_index(touch.py, queue_cursor, queue_count, queue_y);
+        if (index < 0)
             return;
         if (index == queue_cursor)
             k = KEY_A;
@@ -1305,6 +1384,10 @@ static void queue_input(unsigned k)
     }
     if (k & KEY_A) {
         int index = queue[queue_cursor];
+        if (index == cursor && !prefs.compact_browser) {
+            audio_pause();
+            return;
+        }
         close_queue();
         if (index != cursor) {
             bool all = queue_all;
@@ -1689,28 +1772,27 @@ static bool pen(unsigned keys)
             velocity = 0;
             hold = 0;
             candidate = -1;
-            if (y >= list_top(rows) && !plugins.children) {
-                int row = (y - list_top(rows)) / list_pitch(rows);
-                int index = cursor / rows * rows + row;
-                if (row < rows && index < count &&
+            if (y >= list_origin() && !plugins.children) {
+                int index = touch_index(y, cursor, count, scroll_y);
+                if (index >= 0 &&
                     (items[index].kind == TEXT || items[index].kind == IMAGE || items[index].kind == VIDEO))
                     candidate = index;
             }
             active = true;
-            scrolling = x >= 242 && y >= list_top(rows) && count > rows;
+            scrolling = x >= 242 && y >= list_origin() && (count > rows || (!prefs.compact_browser && count));
             drag = scrolling;
             if (scrolling) {
                 skin_press(y);
-                cursor = scroll_target(cursor, count, rows, y);
+                cursor = touch_scroll(cursor, count, y);
                 return true;
             }
             return false;
         }
         if (scrolling) {
-            if (y < list_top(rows) + 14 || y >= 178)
+            if (y < list_origin() + 14 || y >= 178)
                 return false;
-            int target = scroll_target(cursor, count, rows,
-                                       p.py < list_top(rows) + 14 ? list_top(rows) + 14
+            int target = touch_scroll(cursor, count,
+                                       p.py < list_origin() + 14 ? list_origin() + 14
                                        : p.py > 177 ? 177
                                                     : p.py);
             if (target == cursor)
@@ -1737,7 +1819,7 @@ static bool pen(unsigned keys)
             hold = 0;
             draw();
         }
-        if (!drag || !count || y < list_top(rows) || y >= 192)
+        if (!drag || !count || y < list_origin() || y >= 192)
             return false;
         int height = list_pitch(rows);
         int steps = (last - p.py) / height;
@@ -1760,36 +1842,35 @@ static bool pen(unsigned keys)
         return true;
     }
     if (drag) {
-        if (y >= list_top(rows) && count && abs(velocity) >= 40)
+        if (y >= list_origin() && count && abs(velocity) >= 40)
             motion = (Flick){velocity, 0};
         return false;
     }
-    if (y < 16 && x < 112 && !plugins.children) {
+    if ((prefs.compact_browser || !count) && y < 16 && x < 112 && !plugins.children) {
         recents(false);
         return true;
     }
-    if (y < 16 && x >= 112 && x < 168) {
+    if ((prefs.compact_browser || !count) && y < 16 && x >= 112 && x < 168) {
         standby_clock(false, 0);
         return true;
     }
-    if (y < 16 && !plugins.children && x >= 168 && skin_rows(false) && skin_rows(true)) {
+    if ((prefs.compact_browser || !count) && y < 16 && !plugins.children && x >= 168 && skin_rows(false) && skin_rows(true)) {
         large = !large;
         prefs.double_rows = large;
         update_rows();
         return true;
     }
-    if (y >= 16 && y < list_top(rows) && !plugins.children) {
+    if (y >= 16 && y < list_origin() && !plugins.children) {
         accessories();
         return true;
     }
-    if (y < list_top(rows))
+    if (y < list_origin())
         return false;
     if (!count && ((scan_failed && y >= 48 && y < 72) ||
                    (hidden_count && y >= 96 && y < 112)))
         return recover_folder();
-    int r = (y - list_top(rows)) / list_pitch(rows);
-    int index = cursor / rows * rows + r;
-    if (r >= rows || index >= count)
+    int index = touch_index(y, cursor, count, scroll_y);
+    if (index < 0)
         return false;
     notice = NULL;
     if (index == candidate && hold == 40) {
@@ -1960,7 +2041,7 @@ static void options(void)
     bool *browser_values[] = {&draft.hide_extensions, &draft.hide_nds, &draft.hide_sizes,
                         &draft.hide_thumbnails, &draft.lock_folder, &draft.start_recent};
     int current = 0;
-    const Label clock_labels[] = {UI_CLOCK_DELAY, UI_CLOCK_FORMAT, UI_CLOCK_STYLE, UI_CLOCK_BG};
+    const Label clock_labels[] = {UI_CLOCK_DELAY, UI_CLOCK_FORMAT, UI_CLOCK_STYLE, UI_CLOCK_BG, UI_CLASSIC};
     const Label backgrounds[] = {UI_FILE_SKIN, UI_TOP_WALL, UI_LOW_WALL};
     const unsigned delays[] = {0, 5, 10, 30, 60};
     unsigned tab = 0;
@@ -1990,8 +2071,12 @@ static void options(void)
                     else if (i == 2) {
                         snprintf(seconds, sizeof seconds, "%u/3", draft.clock_style + 1);
                         value = seconds;
-                    } else
+                    } else if (i == 3)
                         value = translated(draft.language, backgrounds[draft.clock_background]);
+                    else {
+                        skin_check(sub, offset + i, !draft.compact_browser);
+                        value = translated(draft.language, draft.compact_browser ? UI_OFF : UI_ON);
+                    }
                 } else if (tab == 1) {
                     bool on = files[i] == UI_START_RECENT ? *browser_values[i] : !*browser_values[i];
                     skin_check(sub, offset + i, on);
@@ -2015,7 +2100,7 @@ static void options(void)
                     consoleSetCursor(&bottom, rtl ? 31 : 1, line);
                     putchar(rtl ? '<' : '>');
                 }
-                int end = tab == 1 || (!tab && i >= 2 && i < total - 1) ? 28 : 31;
+                int end = (tab == 2 && i == 4) || tab == 1 || (!tab && i >= 2 && i < total - 1) ? 28 : 31;
                 consoleSetCursor(&bottom, rtl ? end - label_cells(name) : 3, line);
                 printf("%s", name);
                 consoleSetCursor(&bottom, rtl ? 2 : end - label_cells(value), line);
@@ -2072,6 +2157,10 @@ static void options(void)
                 continue;
             }
             reader_language(prefs.language);
+            if (prefs.compact_browser != saved.compact_browser) {
+                large = prefs.double_rows;
+                update_rows();
+            }
             notice = tr(UI_SAVED);
             if (saved.show_hidden != prefs.show_hidden || saved.hide_system != prefs.hide_system ||
                 saved.hide_empty != prefs.hide_empty || saved.hide_archive != prefs.hide_archive ||
@@ -2095,8 +2184,10 @@ static void options(void)
                     draft.clock_twelve = !draft.clock_twelve;
                 else if (current == 2)
                     draft.clock_style = (draft.clock_style + step) % 3;
-                else
+                else if (current == 3)
                     draft.clock_background = (draft.clock_background + step) % 3;
+                else
+                    draft.compact_browser = !draft.compact_browser;
             } else if (tab == 1)
                 *browser_values[current] = !*browser_values[current];
             else if (current == total - 1)
@@ -2109,6 +2200,67 @@ static void options(void)
             else
                 *values[current - 1] = !*values[current - 1];
         }
+    }
+}
+
+static bool system_menu(void)
+{
+    int selected = -1;
+    browser_display(false);
+    classic_dim(wall);
+    for (;;) {
+        classic_list(false);
+        classic_menu(sub, selected, prefs.language, large);
+        unsigned k;
+        do {
+            swiWaitForVBlank();
+            scanKeys();
+            k = keysDown() | (keysDownRepeat() & (KEY_UP | KEY_DOWN));
+        } while (!k);
+        if (k & (KEY_B | KEY_START))
+            return false;
+        if (k & KEY_TOUCH) {
+            touchPosition p;
+            touchRead(&p);
+            int hit = classic_menu_hit(p.px, p.py);
+            if (hit < 0)
+                return false;
+            classic_list(false);
+            classic_menu(sub, hit, prefs.language, large);
+            while (keysHeld() & KEY_TOUCH) {
+                swiWaitForVBlank();
+                scanKeys();
+                if (keysHeld() & KEY_TOUCH) {
+                    touchRead(&p);
+                    if (classic_menu_hit(p.px, p.py) != hit)
+                        hit = -1;
+                }
+            }
+            if (hit < 0)
+                continue;
+            selected = hit;
+            k = KEY_A;
+        }
+        if (k & KEY_DOWN)
+            selected = (selected + 1) % 5;
+        if (k & KEY_UP)
+            selected = selected <= 0 ? 4 : selected - 1;
+        if (!(k & KEY_A) || selected < 0)
+            continue;
+        if (selected == 0)
+            recents(false);
+        else if (selected == 1) {
+            prefs.double_rows = large = !large;
+            update_rows();
+            if (!settings_save())
+                notice = tr(UI_SAVE_ERR);
+        } else if (selected == 2)
+            options();
+        else if (selected == 3)
+            standby_clock(false, 0);
+        else
+            return true;
+        return false;
     }
 }
 
@@ -2342,6 +2494,7 @@ int main(int argc, char **argv)
         if (!plugins.children)
             discover_apps();
         if (plugins.children) {
+            prefs.compact_browser = true;
             prefs.show_hidden = false;
             prefs.hide_system = true;
             prefs.history = false;
@@ -2479,6 +2632,12 @@ int main(int argc, char **argv)
             } else
                 select_hold = 0;
             if (k & KEY_START) {
+                if (mode == FOLDER && !prefs.compact_browser && !plugins.children && !system_menu()) {
+                    idle_since = systemCounterGetTicks();
+                    skin_draw(wall, false, -1);
+                    draw();
+                    continue;
+                }
                 back();
                 if (plugins.debug_log) {
                     char filename[16];
