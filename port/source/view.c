@@ -290,12 +290,14 @@ void picture_overview(uint16_t *dst)
 bool picture_locate(unsigned zoom, int x, int y, bool start)
 {
     PhotoRect map = photo_map(last_w, last_h);
-    x -= map.x;
-    y -= map.y;
-    if (!map.w || (start && (x < 0 || x >= map.w || y < 0 || y >= map.h)))
+    static PhotoGrip grip;
+    if (!map.w || (start && (x < map.x || x >= map.x + map.w ||
+                             y < map.y || y >= map.y + map.h)))
         return false;
-    int dx = photo_offset(x, map.w, last_w, 256) - left;
-    int dy = photo_offset(y, map.h, last_h, 192) - top;
+    if (start)
+        photo_grab(&grip, photo_window(map, last_w, last_h, left, top), x, y, left, top);
+    int dx = photo_drag_offset(x - map.x, grip.x - map.x, grip.left, map.w, last_w, 256) - left;
+    int dy = photo_drag_offset(y - map.y, grip.y - map.y, grip.top, map.h, last_h, 192) - top;
     if (dx || dy)
         picture_draw(zoom, dx, dy);
     return true;

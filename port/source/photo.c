@@ -135,3 +135,25 @@ int photo_offset(int point, int span, int size, int visible)
         return 0;
     return offset > size - visible ? size - visible : offset;
 }
+
+// Inside the frame, keep the grabbed point under the pen. Outside it,
+// center the view on the pen for the whole gesture.
+void photo_grab(PhotoGrip *grip, PhotoRect window, int x, int y, int left, int top)
+{
+    int dx = x - window.x, dy = y - window.y;
+    bool inside = dx >= 0 && dy >= 0 && dx < window.w && dy < window.h;
+    *grip = (PhotoGrip){x, y, inside ? left : -1, inside ? top : -1};
+}
+
+int photo_drag_offset(int point, int origin, int initial, int span, int size, int visible)
+{
+    if (initial < 0)
+        return photo_offset(point, span, size, visible);
+    if (size <= visible || !span)
+        return 0;
+    // Measure from pen-down so rounding doesn't accumulate over small moves.
+    int offset = initial + (point - origin) * size / span;
+    if (offset < 0)
+        return 0;
+    return offset > size - visible ? size - visible : offset;
+}

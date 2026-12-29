@@ -56,6 +56,25 @@ int main(void)
             assert(y == (h > 192 ? h - 192 : 0));
         }
     }
+    PhotoRect window = {113, 149, 30, 23};
+    for (int x = 112; x <= 143; x++) {
+        for (int y = 148; y <= 172; y++) {
+            PhotoGrip grip;
+            photo_grab(&grip, window, x, y, 192, 144);
+            int inside = x >= 113 && x < 143 && y >= 149 && y < 172;
+            assert(grip.x == x && grip.y == y);
+            assert(grip.left == (inside ? 192 : -1));
+            assert(grip.top == (inside ? 144 : -1));
+            int dest = photo_drag_offset(x - 91, grip.x - 91, grip.left, 74, 640, 256);
+            assert(dest == (inside ? 192 : photo_offset(x - 91, 74, 640, 256)));
+        }
+    }
+    assert(photo_drag_offset(34, 24, 192, 74, 640, 256) == 278);
+    assert(photo_drag_offset(14, 24, 192, 74, 640, 256) == 106);
+    assert(photo_drag_offset(-20, 24, 192, 74, 640, 256) == 0);
+    assert(photo_drag_offset(90, 24, 192, 74, 640, 256) == 384);
+    assert(photo_drag_offset(90, 24, 0, 74, 120, 256) == 0);
+    puts("PASS overview grab, outside jump, symmetric motion and edge clamping");
     puts("PASS zoom overview geometry and drag limits for 121 image sizes");
     puts("PASS EXIF thumbnail bounds, truncation and all eight orientations");
 }

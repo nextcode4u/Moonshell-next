@@ -14,3 +14,9 @@ typedef struct {
 PhotoRect photo_map(int w, int h);
 PhotoRect photo_window(PhotoRect map, int w, int h, int left, int top);
 int photo_offset(int point, int span, int size, int visible);
+
+typedef struct {
+    int x, y, left, top;
+} PhotoGrip;
+void photo_grab(PhotoGrip *grip, PhotoRect window, int x, int y, int left, int top);
+int photo_drag_offset(int point, int origin, int initial, int span, int size, int visible);
