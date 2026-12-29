@@ -252,15 +252,18 @@ bool ipk_draw(IpkBody *p, uint16_t *screen, unsigned zoom, unsigned left, unsign
     if (left > (w > 256 ? w - 256 : 0) || top > (h > 192 ? h - 192 : 0))
         return false;
     unsigned ox = w < 256 ? (256 - w) / 2 : 0, oy = h < 192 ? (192 - h) / 2 : 0;
-    unsigned side = SIDE * zoom / 100;
+    // A 64-pixel source tile spans 32, 64 or 128 screen pixels. Keep
+    // source positions in half-pixels so odd 200% pan offsets stay exact.
+    unsigned shift = zoom == 50 ? 5 : zoom == 100 ? 6 : 7;
+    unsigned step = zoom == 50 ? 4 : zoom == 100 ? 2 : 1;
     for (unsigned y = 0; y < h && y < 192;) {
-        unsigned ty = (y + top) / side, bottom = (ty + 1) * side - top;
+        unsigned ty = (y + top) >> shift, bottom = ((ty + 1) << shift) - top;
         if (bottom > 192)
             bottom = 192;
         if (bottom > h)
             bottom = h;
         for (unsigned x = 0; x < w && x < 256;) {
-            unsigned tx = (x + left) / side, right = (tx + 1) * side - left;
+            unsigned tx = (x + left) >> shift, right = ((tx + 1) << shift) - left;
             if (right > 256)
                 right = 256;
             if (right > w)
@@ -269,9 +272,11 @@ bool ipk_draw(IpkBody *p, uint16_t *screen, unsigned zoom, unsigned left, unsign
             if (!tile)
                 return false;
             for (unsigned j = y; j < bottom; j++) {
-                const uint16_t *line = tile->pixels + (((j + top) * 100 / zoom) % 64) * 64;
-                for (unsigned i = x; i < right; i++)
-                    screen[(oy + j) * 256 + ox + i] = line[((i + left) * 100 / zoom) % 64];
+                unsigned sy = ((j + top) * step / 2) % SIDE;
+                const uint16_t *line = tile->pixels + sy * SIDE;
+                unsigned sx = ((x + left) * step) % (2 * SIDE);
+                for (unsigned i = x; i < right; i++, sx += step)
+                    screen[(oy + j) * 256 + ox + i] = line[sx / 2];
             }
             x = right;
         }
