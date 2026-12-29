@@ -1,4 +1,5 @@
 #pragma once
+#include "option_rows.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -20,5 +21,7 @@ void classic_music(uint16_t *dst, unsigned language, const char *filename, const
 int classic_quick_hit(int x, int y);
 void classic_quick(uint16_t *screen, unsigned language, int selection);
 
-void classic_memo(uint16_t *dst, unsigned language, int color, bool thick,
-                  const char *name, const char *status);
+void classic_memo(uint16_t *dst, unsigned language, int color, bool thick, const char *name,
+                  const char *status);
+void classic_options(uint16_t *top, uint16_t *bottom, Preferences *p, int tab, int first,
+                     int current, bool failed);

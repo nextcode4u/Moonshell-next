@@ -63,7 +63,9 @@ cc -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -fsanitize=address,undefined -no-pie
 (cd "$dir" && ./memo-test)
 cc -O1 -Wall -std=c11 -D_DEFAULT_SOURCE -fsanitize=address,undefined -no-pie '-DROOT="walls"' tests/wallpaper.c source/wallpaper.c -o "$dir/wall-test"
 (cd "$dir" && ./wall-test)
-cc -O1 -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/classic.c source/classic.c source/reader.c source/labels.c source/skin.c -lm -o "$dir/classic-ui-test"
+cc -O1 -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/option_rows.c source/option_rows.c source/labels.c -o "$dir/rows-test"
+"$dir/rows-test"
+cc -O1 -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/classic.c source/option_rows.c source/classic.c source/reader.c source/labels.c source/skin.c -lm -o "$dir/classic-ui-test"
 "$dir/classic-ui-test" "$@"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/index.c source/dpg_index.c -o "$dir/index"
 "$dir/index"

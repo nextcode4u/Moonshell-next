@@ -286,35 +286,118 @@ void classic_quick(uint16_t *screen, unsigned language, int selection)
         for (int j = 0; j < QUICK_ROW; j++)
             for (int x = 0; x < QUICK_W; x++) {
                 bool edge = !x || x == QUICK_W - 1 || (row == 4 && j == QUICK_ROW - 1);
-                screen[(y+j)*256+QUICK_X+x] = edge || !row ? 0xffff : selected ? 0xf738 : 0x8000;
+                screen[(y + j) * 256 + QUICK_X + x] = edge || !row ? 0xffff
+                                                      : selected   ? 0xf738
+                                                                   : 0x8000;
             }
-        center(screen, QUICK_X+1, y+6, QUICK_W-2, !row ? 0xbdef : selected ? 0x8000 : 0xffff,
+        center(screen, QUICK_X + 1, y + 6, QUICK_W - 2,
+               !row       ? 0xbdef
+               : selected ? 0x8000
+                          : 0xffff,
                translated(language, commands[row]));
     }
 }
 
-void classic_memo(uint16_t *dst, unsigned language, int color, bool thick,
-                  const char *name, const char *status)
+void classic_memo(uint16_t *dst, unsigned language, int color, bool thick, const char *name,
+                  const char *status)
 {
     hint(dst, 6, "", translated(language, UI_MEMO));
-    const char *keys[] = {"D","L","U","R"};
-    unsigned colors[] = {0x8000,0x801f,0x83e0,0xfc00};
-    for (int i=0; i<4; i++) {
-        int x=8+i*38;
-        unsigned ink=skin_ink(INK_HELP,light(dst,x,33));
-        line(dst,x,27,240,ink,&keys[i],false);
-        for (int j=0;j<12;j++)
-            for (int k=0;k<18;k++)
-                dst[(27+j)*256+x+10+k] = !j || !k || j==11 || k==17 ?
-                    (i==color ? 0xfc00 : 0xbdef) : colors[i];
+    const char *keys[] = {"D", "L", "U", "R"};
+    unsigned colors[] = {0x8000, 0x801f, 0x83e0, 0xfc00};
+    for (int i = 0; i < 4; i++) {
+        int x = 8 + i * 38;
+        unsigned ink = skin_ink(INK_HELP, light(dst, x, 33));
+        line(dst, x, 27, 240, ink, &keys[i], false);
+        for (int j = 0; j < 12; j++)
+            for (int k = 0; k < 18; k++)
+                dst[(27 + j) * 256 + x + 10 + k] =
+                    !j || !k || j == 11 || k == 17 ? (i == color ? 0xfc00 : 0xbdef) : colors[i];
     }
     const char *pen = thick ? "X [=]   Y  -" : "X  =    Y [-]";
-    line(dst,8,45,240,skin_ink(INK_HELP,light(dst,8,50)),&pen,false);
-    hint(dst,63,"A / B: ",translated(language,UI_SAVE_NOTE));
-    hint(dst,81,"SELECT: ",translated(language,UI_UNDO));
-    hint(dst,99,"L / R: ",translated(language,UI_ERASE));
-    hint(dst,130,"START x2: ",translated(language,UI_DISCARD));
+    line(dst, 8, 45, 240, skin_ink(INK_HELP, light(dst, 8, 50)), &pen, false);
+    hint(dst, 63, "A / B: ", translated(language, UI_SAVE_NOTE));
+    hint(dst, 81, "SELECT: ", translated(language, UI_UNDO));
+    hint(dst, 99, "L / R: ", translated(language, UI_ERASE));
+    hint(dst, 130, "START x2: ", translated(language, UI_DISCARD));
     skin_memo_info(dst);
-    line(dst,8,163,250,0xffff,&status,true);
-    line(dst,8,177,250,0xffff,&name,false);
+    line(dst, 8, 163, 250, 0xffff, &status, true);
+    line(dst, 8, 177, 250, 0xffff, &name, false);
+}
+
+static void option_box(uint16_t *dst, int x, int y, int width, int height, unsigned color)
+{
+    for (int j = 0; j < height; j++)
+        for (int i = 0; i < width; i++)
+            dst[(y + j) * 256 + x + i] = color;
+}
+
+void classic_options(uint16_t *top, uint16_t *bottom, Preferences *p, int tab, int first,
+                     int current, bool failed)
+{
+    unsigned lang = p->language;
+    OptionPage group = option_page(false, tab);
+    unsigned dark = 0x8000, white = 0xffff;
+    const Label categories[] = {UI_GLOBAL, UI_LIST, UI_SAVER, UI_MUSIC_TAB};
+    const int xs[] = {65, 14, 78, 169}, ys[] = {38, 60, 60, 60};
+    const char *title = translated(lang, UI_OPTIONS);
+    line(top, 7, 6, 244, light(top, 8, 11) ? dark : white, &title, true);
+    hint(top, 38, "L / R: ", translated(lang, UI_CATEGORY));
+    hint(top, 55, "", translated(lang, UI_CHANGE));
+    hint(top, 72, "SELECT: ", translated(lang, UI_SAVE));
+    hint(top, 89, "START: ", translated(lang, UI_CHECKS));
+    const char *active = translated(lang, group.items[current]);
+    line(top, 7, 128, 244, light(top, 8, 133) ? dark : white, &active, true);
+    char text[12];
+    int check;
+    const char *value = option_value(p, group.items[current], text, &check);
+    line(top, 7, 144, 244, light(top, 8, 149) ? dark : white, &value, true);
+    if (failed)
+        hint(top, 169, "", translated(lang, UI_SAVE_ERR));
+    title = translated(lang, UI_OPTIONS);
+    line(bottom, 32, 6, 242, light(bottom, 32, 11) ? dark : white, &title, true);
+    const char *cat = translated(lang, UI_CATEGORY);
+    line(bottom, 7, 38, 64, light(bottom, 7, 43) ? dark : white, &cat, true);
+    for (int i = 0; i < 4; i++) {
+        skin_choice(bottom, xs[i], ys[i], true, i == tab);
+        const char *s = translated(lang, categories[i]);
+        line(bottom, xs[i] + 17, ys[i],
+             i == 1   ? 77
+             : i == 2 ? 168
+                      : 247,
+             light(bottom, xs[i] > 160 ? 160 : xs[i], ys[i] + 5) ? dark : white, &s, true);
+    }
+    for (int i = first; i < group.count && i < first + OPTION_ROWS; i++) {
+        int y = OPTION_TOP + (i - first) * OPTION_PITCH;
+        if (current == i)
+            option_box(bottom, 4, y, 237, 19, 0xf736);
+        Label key = group.items[i];
+        const char *name = translated(lang, key);
+        const char *v = option_value(p, key, text, &check);
+        if (check >= 0)
+            skin_choice(bottom, lang == 8 ? 219 : 13, y + 3, false, check);
+        int left = check >= 0 ? 32 : 12;
+        int end = check >= 0 ? 239 : 155;
+        if (lang == 8) {
+            const char *measure = name;
+            int w = line(NULL, 0, 0, end - left, dark, &measure, true);
+            left = check >= 0 ? 214 - w : 234 - w;
+            end = 236;
+        }
+        unsigned ink = light(bottom, 30, y + 9) ? dark : white;
+        line(bottom, left, y + 4, end, ink, &name, true);
+        if (check < 0)
+            center(bottom, lang == 8 ? 7 : 156, y + 4, 82, ink, v);
+    }
+    if (group.count > OPTION_ROWS) {
+        int size = 80 * OPTION_ROWS / group.count;
+        option_box(bottom, 245, 88, 7, 80, 0xd6b5);
+        option_box(bottom, 245, 88 + (80 - size) * first / (group.count - OPTION_ROWS), 7, size,
+                   0xaca6);
+    }
+    for (int i = 0; i < 2; i++) {
+        int x = 5 + 126 * i;
+        option_box(bottom, x, 170, 120, 20, 0xad28);
+        option_box(bottom, x + 1, 171, 118, 18, 0xf7bd);
+        center(bottom, x + 1, 174, 118, dark, translated(lang, i ? UI_APPLY : UI_BACK_OUT));
+    }
 }

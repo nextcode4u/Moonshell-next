@@ -2034,72 +2034,64 @@ static void options(void)
 {
     static Preferences draft;
     draft = prefs;
-    const Label names[] = {UI_LANGUAGE, UI_ORDER,    UI_ART,     UI_HIDDEN, UI_SYSTEM,
-                           UI_EMPTY,    UI_READONLY, UI_ARCHIVE, UI_TIMEOUT};
-    bool *values[] = {NULL,
-                      &draft.hide_covers,
-                      &draft.show_hidden,
-                      &draft.hide_system,
-                      &draft.hide_empty,
-                      &draft.hide_readonly,
-                      &draft.hide_archive};
-    const bool inverted[] = {false, true, false, true, true, true, true};
-    const Label files[] = {UI_EXTENSIONS, UI_NDS_FILES, UI_FILE_SIZE, UI_THUMBNAILS, UI_NAVIGATE, UI_START_RECENT};
-    bool *browser_values[] = {&draft.hide_extensions, &draft.hide_nds, &draft.hide_sizes,
-                        &draft.hide_thumbnails, &draft.lock_folder, &draft.start_recent};
-    int current = 0;
-    const Label clock_labels[] = {UI_CLOCK_DELAY, UI_CLOCK_FORMAT, UI_CLOCK_STYLE, UI_CLOCK_BG, UI_CLASSIC};
-    const Label backgrounds[] = {UI_FILE_SKIN, UI_TOP_WALL, UI_LOW_WALL};
-    const unsigned delays[] = {0, 5, 10, 30, 60};
-    unsigned tab = 0;
-    bool redraw = true, failed = false;
-    skin_options(wall, false);
-    skin_options(sub, true);
+    const bool compact = prefs.compact_browser;
+    const int tabs = compact ? 3 : 4;
+    int tab = 0, current = 0, first = 0;
+    bool redraw = true, failed = false, dragging = false;
+    uint16_t *background = NULL;
+    if (!compact) {
+        // Cache both panels only while the settings screen is open.
+        background = malloc(2 * 256 * 192 * sizeof(uint16_t));
+        if (background) {
+            if (!skin_page(background, CUSTOM_TOP))
+                skin_draw(background, false, -1);
+            if (!skin_page(background + 256 * 192, CUSTOM_BOTTOM)) {
+                for (int i = 0; i < 256 * 192; i++)
+                    background[256 * 192 + i] = i < 256 * 24 ? 0xa529 : 0xf79c;
+            }
+        }
+    }
+    if (compact) {
+        skin_options(wall, false);
+        skin_options(sub, true);
+    }
     selected_row = -2;
     for (;;) {
-        const Label *labels = tab == 2 ? clock_labels : tab == 1 ? files : names;
-        int total = tab == 2 ? (int)(sizeof clock_labels / sizeof *clock_labels)
-                  : tab == 1 ? (int)(sizeof files / sizeof *files) : (int)(sizeof names / sizeof *names);
+        OptionPage group = option_page(compact, tab);
+        const Label *labels = group.items;
+        int total = group.count;
         int offset = tab ? 2 : 0;
+        if (current < first)
+            first = current;
+        if (current >= first + OPTION_ROWS)
+            first = current - OPTION_ROWS + 1;
+        if (redraw && !compact) {
+            consoleSelect(&top);
+            consoleClear();
+            consoleSelect(&bottom);
+            consoleClear();
+            if (background) {
+                memcpy(wall, background, 256 * 192 * 2);
+                memcpy(sub, background + 256 * 192, 256 * 192 * 2);
+            } else {
+                skin_draw(wall, false, -1);
+                for (int i = 0; i < 256 * 192; i++)
+                    sub[i] = i < 256 * 24 ? 0xa529 : 0xf79c;
+            }
+            classic_options(wall, sub, &draft, tab, first, current, failed);
+            redraw = false;
+        }
         if (redraw) {
             header(&bottom, translated(draft.language, UI_OPTIONS));
             consoleSetCursor(&bottom, 21, 0);
             printf("L/R  %u/3", tab + 1);
             for (int i = 0; i < total; i++) {
                 const char *name = translated(draft.language, labels[i]);
-                const char *value;
-                char seconds[8];
-                if (tab == 2) {
-                    if (i == 0) {
-                        snprintf(seconds, sizeof seconds, "%u s", draft.clock_delay);
-                        value = draft.clock_delay ? seconds : translated(draft.language, UI_OFF);
-                    } else if (i == 1)
-                        value = draft.clock_twelve ? "12 h" : "24 h";
-                    else if (i == 2) {
-                        snprintf(seconds, sizeof seconds, "%u/3", draft.clock_style + 1);
-                        value = seconds;
-                    } else if (i == 3)
-                        value = translated(draft.language, backgrounds[draft.clock_background]);
-                    else {
-                        skin_check(sub, offset + i, !draft.compact_browser);
-                        value = translated(draft.language, draft.compact_browser ? UI_OFF : UI_ON);
-                    }
-                } else if (tab == 1) {
-                    bool on = files[i] == UI_START_RECENT ? *browser_values[i] : !*browser_values[i];
-                    skin_check(sub, offset + i, on);
-                    value = translated(draft.language, on ? UI_ON : UI_OFF);
-                } else if (!i)
-                    value = translated(draft.language, UI_NAME);
-                else if (i == 1)
-                    value = translated(draft.language, UI_ONCE + draft.order);
-                else if (i == total - 1) {
-                    snprintf(seconds, sizeof seconds, "%u s", draft.screen_timeout);
-                    value = draft.screen_timeout ? seconds : translated(draft.language, UI_OFF);
-                } else {
-                    bool on = *values[i - 1] != inverted[i - 1];
-                    skin_check(sub, i, on);
-                    value = translated(draft.language, on ? UI_ON : UI_OFF);
-                }
+                char text[12];
+                int check;
+                const char *value = option_value(&draft, labels[i], text, &check);
+                if (check >= 0)
+                    skin_check(sub, offset + i, check);
                 int line = 2 + 2 * (offset + i);
                 bool rtl = draft.language == 8;
                 consoleSetColor(&bottom, current == i ? CONSOLE_YELLOW : CONSOLE_WHITE);
@@ -2107,7 +2099,8 @@ static void options(void)
                     consoleSetCursor(&bottom, rtl ? 31 : 1, line);
                     putchar(rtl ? '<' : '>');
                 }
-                int end = (tab == 2 && i == 4) || tab == 1 || (!tab && i >= 2 && i < total - 1) ? 28 : 31;
+                int end =
+                    (tab == 2 && i == 4) || tab == 1 || (!tab && i >= 2 && i < total - 1) ? 28 : 31;
                 consoleSetCursor(&bottom, rtl ? end - label_cells(name) : 3, line);
                 printf("%s", name);
                 consoleSetCursor(&bottom, rtl ? 2 : end - label_cells(value), line);
@@ -2124,6 +2117,20 @@ static void options(void)
         swiWaitForVBlank();
         scanKeys();
         unsigned k = keysDown() | (keysDownRepeat() & (KEY_UP | KEY_DOWN));
+        if (dragging) {
+            if (!(keysHeld() & KEY_TOUCH))
+                dragging = false;
+            else {
+                touchPosition pt;
+                touchRead(&pt);
+                int next = pt.py < 88 ? 0 : pt.py >= 168 ? total - 1 : (pt.py - 88) * total / 80;
+                if (next != current) {
+                    current = next;
+                    redraw = true;
+                }
+                continue;
+            }
+        }
         if (!k)
             continue;
         redraw = true;
@@ -2132,27 +2139,52 @@ static void options(void)
             continue;
         }
         if (k & KEY_B)
-            return;
+            break;
         if (k & KEY_TOUCH) {
-            touchPosition p;
-            touchRead(&p);
-            if (p.py >= 176 && !failed) {
-                show_report();
-                continue;
-            }
-            if (p.py < 12)
-                k = KEY_R;
-            else if (p.py >= 168 && p.py < 176)
-                k = KEY_SELECT;
-            else if (p.py >= 12 + offset * 16 && p.py < 12 + 16 * (total + offset)) {
-                current = (p.py - 12) / 16 - offset;
-                k = KEY_A;
+            touchPosition pt;
+            touchRead(&pt);
+            if (!compact) {
+                int target = option_tab_hit(pt.px, pt.py);
+                if (target >= 0) {
+                    tab = target;
+                    first = current = 0;
+                    continue;
+                }
+                if (pt.py >= 170) {
+                    if (pt.px < 128)
+                        break;
+                    k = KEY_SELECT;
+                } else if (pt.px >= 242 && total > OPTION_ROWS && pt.py >= 88 && pt.py < 168) {
+                    current = (pt.py - 88) * total / 80;
+                    dragging = true;
+                    continue;
+                } else {
+                    int hit = option_row_hit(pt.py, first, total);
+                    if (hit < 0)
+                        continue;
+                    current = hit;
+                    k = KEY_A;
+                }
+            } else {
+                if (pt.py >= 176 && !failed) {
+                    show_report();
+                    continue;
+                }
+                if (pt.py < 12)
+                    k = KEY_R;
+                else if (pt.py >= 168 && pt.py < 176)
+                    k = KEY_SELECT;
+                else if (pt.py >= 12 + offset * 16 && pt.py < 12 + 16 * (total + offset)) {
+                    current = (pt.py - 12) / 16 - offset;
+                    k = KEY_A;
+                }
             }
         }
         if (k & (KEY_L | KEY_R)) {
-            tab = (tab + (k & KEY_L ? 2 : 1)) % 3;
-            current = 0;
-            skin_options(sub, true);
+            tab = (tab + ((k & KEY_L) ? tabs - 1 : 1)) % tabs;
+            current = first = 0;
+            if (compact)
+                skin_options(sub, true);
             continue;
         }
         if (k & KEY_SELECT) {
@@ -2173,41 +2205,16 @@ static void options(void)
                 saved.hide_empty != prefs.hide_empty || saved.hide_archive != prefs.hide_archive ||
                 saved.hide_readonly != prefs.hide_readonly || saved.hide_nds != prefs.hide_nds)
                 refresh();
-            return;
+            break;
         }
         if (k & KEY_UP)
             current = (current + total - 1) % total;
         if (k & KEY_DOWN)
             current = (current + 1) % total;
-        if (k & (KEY_A | KEY_LEFT | KEY_RIGHT)) {
-            if (tab == 2) {
-                unsigned step = (k & KEY_LEFT) ? 2 : 1;
-                if (current == 0) {
-                    unsigned index = 0;
-                    while (index < 4 && delays[index] != draft.clock_delay)
-                        index++;
-                    draft.clock_delay = delays[(index + (k & KEY_LEFT ? 4 : 1)) % 5];
-                } else if (current == 1)
-                    draft.clock_twelve = !draft.clock_twelve;
-                else if (current == 2)
-                    draft.clock_style = (draft.clock_style + step) % 3;
-                else if (current == 3)
-                    draft.clock_background = (draft.clock_background + step) % 3;
-                else
-                    draft.compact_browser = !draft.compact_browser;
-            } else if (tab == 1)
-                *browser_values[current] = !*browser_values[current];
-            else if (current == total - 1)
-                draft.screen_timeout = (draft.screen_timeout + ((k & KEY_LEFT) ? 15 : 5)) % 20;
-            else if (current == 1)
-                draft.order = (draft.order + ((k & KEY_LEFT) ? ORDER_COUNT - 1 : 1)) % ORDER_COUNT;
-            else if (current == 0)
-                draft.language =
-                    (draft.language + ((k & KEY_LEFT) ? LANGUAGES - 1 : 1)) % LANGUAGES;
-            else
-                *values[current - 1] = !*values[current - 1];
-        }
+        if (k & (KEY_A | KEY_LEFT | KEY_RIGHT))
+            option_change(&draft, labels[current], (k & KEY_LEFT) != 0);
     }
+    free(background);
 }
 
 static void wallpaper_prompt(bool reset)
@@ -2246,9 +2253,9 @@ static void wallpaper_prompt(bool reset)
 
 static bool memo_name(const char *name)
 {
-    const char *ext = strrchr(name,'.');
+    const char *ext = strrchr(name, '.');
     return ext && !strcasecmp(ext, ".bmp") &&
-           (!strncasecmp(name,"MoonMemo_",9) || !strncasecmp(name,"FishMemo_",9));
+           (!strncasecmp(name, "MoonMemo_", 9) || !strncasecmp(name, "FishMemo_", 9));
 }
 
 static void memo_editor(const char *source)
@@ -2262,7 +2269,8 @@ static void memo_editor(const char *source)
     if (source) {
         FILE *in = fopen(source, "rb");
         bool loaded = in && memo_read(page, in);
-        if (in) fclose(in);
+        if (in)
+            fclose(in);
         if (!loaded) {
             notice = tr(UI_BAD_PHOTO);
             goto done;
@@ -2271,74 +2279,84 @@ static void memo_editor(const char *source)
     char stamp[21] = "0000-00-00_00-00-00", name[MEMO_NAME];
     time_t now = time(NULL);
     struct tm *local = localtime(&now);
-    if (local) strftime(stamp,sizeof stamp,"%Y-%m-%d_%H-%M-%S",local);
-    snprintf(name,sizeof name,"MoonMemo_%s.bmp",stamp);
+    if (local)
+        strftime(stamp, sizeof stamp, "%Y-%m-%d_%H-%M-%S", local);
+    snprintf(name, sizeof name, "MoonMemo_%s.bmp", stamp);
     consoleSelect(&top);
     consoleClear();
     consoleSelect(&bottom);
     consoleClear();
-    uint16_t *background = malloc(256*192*sizeof *background);
-    if (background && !skin_page(background,MEMO_TOP))
-        skin_draw(background,false,-1);
-    bool first = !source && skin_page(sub,MEMO_BOTTOM);
-    if (!first) memcpy(sub,page->pixels,sizeof page->pixels);
+    uint16_t *background = malloc(256 * 192 * sizeof *background);
+    if (background && !skin_page(background, MEMO_TOP))
+        skin_draw(background, false, -1);
+    bool first = !source && skin_page(sub, MEMO_BOTTOM);
+    if (!first)
+        memcpy(sub, page->pixels, sizeof page->pixels);
     bool undo = false, drawing = false, thick = false, confirm = false, redraw = true;
     int x = 0, y = 0, color = 0;
-    const uint16_t palette[] = {0x8000,0x801f,0x83e0,0xfc00};
+    const uint16_t palette[] = {0x8000, 0x801f, 0x83e0, 0xfc00};
     Label status = source ? UI_SAVE_COPY : UI_MEMO;
     for (;;) {
         if (redraw) {
             if (background)
-                memcpy(wall,background,256*192*sizeof *background);
+                memcpy(wall, background, 256 * 192 * sizeof *background);
             else
-                skin_draw(wall,false,-1);
-            classic_memo(wall,prefs.language,color,thick,name,tr(status));
+                skin_draw(wall, false, -1);
+            classic_memo(wall, prefs.language, color, thick, name, tr(status));
             redraw = false;
         }
         swiWaitForVBlank();
         scanKeys();
-        unsigned k=keysDown(), held=keysHeld();
+        unsigned k = keysDown(), held = keysHeld();
         if (held & KEY_TOUCH) {
             touchPosition point;
             touchRead(&point);
-            if (point.px >= MEMO_W || point.py >= MEMO_H) continue;
+            if (point.px >= MEMO_W || point.py >= MEMO_H)
+                continue;
             if (!drawing) {
                 if (first) {
-                    memcpy(sub,page->pixels,sizeof page->pixels);
+                    memcpy(sub, page->pixels, sizeof page->pixels);
                     first = false;
                 }
-                memcpy(previous,page,sizeof *page);
+                memcpy(previous, page, sizeof *page);
                 undo = drawing = true;
-                x=point.px; y=point.py;
-                confirm=false;
-                status=UI_SAVE_COPY;
+                x = point.px;
+                y = point.py;
+                confirm = false;
+                status = UI_SAVE_COPY;
             }
             bool erase = held & (KEY_L | KEY_R);
-            memo_stroke(page,sub,x,y,point.px,point.py,erase ? 0xffff : palette[color],
-                        erase ? 5 : thick ? 2 : 0);
-            x=point.px; y=point.py;
+            memo_stroke(page, sub, x, y, point.px, point.py, erase ? 0xffff : palette[color],
+                        erase   ? 5
+                        : thick ? 2
+                                : 0);
+            x = point.px;
+            y = point.py;
             continue;
         }
         if (drawing) {
             drawing = false;
             redraw = true;
         }
-        if (!k) continue;
+        if (!k)
+            continue;
         if (k & KEY_START) {
-            if (!page->dirty || confirm) break;
+            if (!page->dirty || confirm)
+                break;
             confirm = redraw = true;
-            status=UI_DISCARD;
+            status = UI_DISCARD;
             continue;
         }
         confirm = false;
         status = page->dirty || source ? UI_SAVE_COPY : UI_MEMO;
         if (k & KEY_SELECT && undo) {
-            MemoPage *swap=page;
-            page=previous;
-            previous=swap;
-            memcpy(sub,page->pixels,sizeof page->pixels);
+            MemoPage *swap = page;
+            page = previous;
+            previous = swap;
+            memcpy(sub, page->pixels, sizeof page->pixels);
         }
-        if (k & KEY_DOWN) color=0;
+        if (k & KEY_DOWN)
+            color = 0;
         if (k & KEY_LEFT) color=1;
         if (k & KEY_UP) color=2;
         if (k & KEY_RIGHT) color=3;
