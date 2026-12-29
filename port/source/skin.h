@@ -59,6 +59,8 @@ void skin_panel(uint16_t *dst, unsigned panel);
 bool skin_slot(uint16_t *dst, unsigned slot, bool selected);
 bool skin_app_row(uint16_t *dst, unsigned row, bool selected);
 
+void skin_wallpaper(const uint16_t *screens);
+bool skin_custom(void);
 void skin_classic_wall(uint16_t *dst, bool lower);
 bool skin_classic_row(uint16_t *dst, int y, unsigned kind, bool large, bool selected, bool playing);
 bool skin_classic_clock(uint16_t *dst, bool playing, const char *date, const char *time);

@@ -258,6 +258,8 @@ bool picture_move(int step)
     return true;
 }
 
+const unsigned short *picture_frame(void) { return bgGetGfxPtr(bg); }
+
 void picture_close(void)
 {
     if (archive)

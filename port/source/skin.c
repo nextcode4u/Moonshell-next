@@ -11,7 +11,7 @@ extern int stbi_zlib_decode_buffer(char *, int, const char *, int);
 
 enum { PIXELS = 256 * 192, RAW = 8 + 2 * PIXELS };
 static uint16_t *walls, *backdrop;
-static bool cache_enabled;
+static bool cache_enabled, classic_clock_active;
 void skin_cache(bool enabled)
 {
     cache_enabled = enabled;
@@ -353,7 +353,8 @@ bool skin_error(uint16_t *dst, uint16_t *ink)
     // and four above the bottom. Sample the composited message area.
     if (!active.part[ERROR_BG].data)
         return false;
-    skin_clear_clock(dst);
+    if (!classic_clock_active)
+        skin_clear_clock(dst);
     if (!part(ERROR_BG, dst, 2, 110))
         return false;
     unsigned brightness = 0;
@@ -467,9 +468,16 @@ int scroll_target(int cursor, int count, int rows, int y)
 
 bool skin_rows(bool large) { return active.layers[large][6].data && active.layers[large][7].data; }
 
+static const uint16_t *custom;
+void skin_wallpaper(const uint16_t *screens) { custom = screens; }
+bool skin_custom(void) { return custom != NULL; }
+
 void skin_classic_wall(uint16_t *dst, bool lower)
 {
-    if (walls) {
+    if (!lower) classic_clock_active = true;
+    if (custom) {
+        memcpy(dst, custom + (lower ? PIXELS : 0), PIXELS * 2);
+    } else if (walls) {
         const uint16_t *src = walls + (lower ? PIXELS : 0);
         for (int i = 0; i < PIXELS; i++)
             dst[i] = src[i] | 0x8000;
@@ -589,10 +597,11 @@ bool skin_classic_clock(uint16_t *dst, bool playing, const char *date, const cha
     if (!active.part[LIST_CLOCK].data || !active.part[LIST_DIGITS].data)
         return false;
     int y = playing ? 78 : 8;
-    if (walls)
+    const uint16_t *bg = custom ? custom : walls;
+    if (bg)
         for (int j = y; j < y+32; j++)
             for (int x = 172; x < 252; x++)
-                dst[j*256+x] = walls[j*256+x] | 0x8000;
+                dst[j*256+x] = bg[j*256+x] | 0x8000;
     part(LIST_CLOCK, dst, 172, y);
     list_digits(dst, date, y+5);
     list_digits(dst, time, y+17);
@@ -898,6 +907,7 @@ bool skin_load(const char *path)
 
 void skin_draw(uint16_t *dst, bool sub, int row)
 {
+    if (!sub) classic_clock_active = false;
     if (sub && backdrop) {
         memcpy(dst, backdrop, PIXELS * 2);
         if (row >= 0 && row < 24)

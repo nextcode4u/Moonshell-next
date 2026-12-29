@@ -3,6 +3,7 @@
 bool picture_expanded(void);
 bool picture_open(const char *path);
 void picture_close(void);
+const unsigned short *picture_frame(void);
 void picture_draw(unsigned zoom, int dx, int dy);
 
 #include <stdint.h>
