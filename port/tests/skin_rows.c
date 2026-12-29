@@ -81,4 +81,17 @@ int main(int argc, char **argv)
             assert(fwrite(screen, 2, 49152, stdout) == 49152);
         }
     }
+    for (int large = 0; large < 2; large++) {
+        skin_classic_wall(screen, true);
+        int pitch = large ? 34 : 18;
+        for (int y = -8; y < 192; y += pitch)
+            skin_classic_row(screen, y, 0, large, y == pitch-8, false);
+        assert(fwrite(screen, 2, 49152, stdout) == 49152);
+    }
+    skin_classic_wall(screen, false);
+    assert(skin_classic_clock(screen, false, "2026/12/28", "PM10:52:07"));
+    assert(fwrite(screen, 2, 49152, stdout) == 49152);
+    skin_classic_wall(screen, true);
+    assert(skin_system_menu(screen, 2));
+    assert(fwrite(screen, 2, 49152, stdout) == 49152);
 }

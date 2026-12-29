@@ -15,7 +15,7 @@ def assets(path):
         key = data[name+1:name+1+data[name]]
         if key.startswith((b'FL_BG_Bottom', b'FL_Single_', b'FL_Double_', b'MP3Cnt_', b'mp_',
                            b'TV_Bookmark_', b'Launch_Item_', b'FLCLK_', b'LongTap_',
-                           b'SCN_', b'SCD_', b'SCE_', b'FL_BG_Top', b'cmps_', b'ErrorDialogBG')):
+                           b'SysMenu_', b'SCN_', b'SCD_', b'SCE_', b'FL_BG_Top', b'cmps_', b'ErrorDialogBG')):
             table[key.decode()] = zlib.decompress(data[pos:pos+size])
     return table
 
@@ -154,5 +154,28 @@ for path in sys.argv[2:]:
                 blend(buf, strip, (256-7*width)//2+i*width, 84-first, first, first+24)
             assert tuple(buf) == unpack_from('<49152H', actual), (path, style, period)
             actual = actual[98304:]
+    for style, h in [('Single',18), ('Double',34)]:
+        buf = [p | 32768 for p in screen]
+        for y in range(-8,192,h):
+            state = 'Select' if y == h-8 else 'Clear'
+            blend(buf, pack[f'FL_{style}_ItemBG_{state}.tgf'], 0, y, max(0,-y), 192-y)
+            blend(buf, pack[f'FL_{style}_Icon_Folder.tgf'], 4, y+1, max(0,-y-1), 191-y)
+        assert tuple(buf) == unpack_from('<49152H',actual), (path,style,'clipped')
+        actual = actual[98304:]
+    buf = [p | 32768 for p in unpack_from('<49152H', pack['FL_BG_Top.b15'], 8)]
+    blend(buf, pack['FLCLK_BG.tgf'], 172, 8)
+    for text, x, y in [('2026/12/28',179,13), ('PM10:52:07',181,25)]:
+        for c in text:
+            glyph = '0123456789:/APM'.index(c)
+            pad = {':': 2, '/': 1}.get(c, 0)
+            blend(buf, pack['FLCLK_digits.tgf'], x-pad, y-10*glyph, 10*glyph, 10*glyph+10)
+            x += 7 - 2*pad
+    assert tuple(buf) == unpack_from('<49152H',actual), (path,'classic clock')
+    actual = actual[98304:]
+    buf = [p | 32768 for p in screen]
+    blend(buf, pack['SysMenu_BG.tgf'], 0, 0)
+    blend(buf, pack['SysMenu_SelectBar.tgf'], 48, 84)
+    assert tuple(buf) == unpack_from('<49152H',actual), (path,'system menu')
+    actual = actual[98304:]
     assert not actual
-print('PASS folder, music, movie, bookmark, launcher, clock, long-press, error, confirmation and radio pixels for', len(sys.argv)-2, 'skins')
+print('PASS folder, music, movie, bookmark, launcher, clock, long-press, error, confirmation, radio, full-height list and system menu pixels for', len(sys.argv)-2, 'skins')

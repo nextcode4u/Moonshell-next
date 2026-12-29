@@ -75,6 +75,8 @@ enum {
     RADIO_ON,
     CHECK_OFF,
     CHECK_ON,
+    SYSTEM_BG,
+    SYSTEM_BAR,
     ERROR_BG,
     CONFIRM,
     CANCEL,
@@ -144,6 +146,8 @@ static const struct {
     {"cmps_RadioOn.tgf", 12, 12},
     {"cmps_ChkOff.tgf", 13, 13},
     {"cmps_ChkOn.tgf", 13, 13},
+    {"SysMenu_BG.tgf", 256, 192},
+    {"SysMenu_SelectBar.tgf", 160, 24},
     {"ErrorDialogBG.tgf", 192, 78},
     {"cmps_Ok.tgf", 16, 16},
     {"cmps_Cancel.tgf", 16, 15},
@@ -211,9 +215,10 @@ static bool draw_layer_from(const Layer *layer, uint16_t *dst, int x, int y, uns
             if (end - p < 2 * n)
                 return false;
             for (unsigned i = 0; i < n; i++, p += 2, col++) {
-                if (!dst || row < first || row >= stop)
+                if (!dst || row < first || row >= stop || (unsigned)(y + (int)row) >= 192 ||
+                    (unsigned)(x + (int)col) >= 256)
                     continue;
-                uint16_t *out = dst + (y + (int)row) * 256 + x + col;
+                uint16_t *out = dst + (y + (int)row) * 256 + (x + (int)col);
                 unsigned fg = half(p), bg = *out, result = 0x8000;
                 for (unsigned shift = 0; shift < 15; shift += 5) {
                     unsigned c = ((fg >> shift) & 31) + ((((bg >> shift) & 31) * a) >> 5);
@@ -236,7 +241,7 @@ static void import_layer(Art *art, FILE *file, const char *key, unsigned keylen,
 {
     static const char *names[] = {"Icon_Folder", "Icon_Sound", "Icon_Image",   "Icon_Text",
                                   "Icon_Video",  "Icon_Skin",  "ItemBG_Clear", "ItemBG_Select"};
-    if (size > 73736 || size < 4)
+    if (size > 128 * 1024 || size < 4)
         return;
     Layer *layer = NULL;
     unsigned w = 0, h = 0;
@@ -388,26 +393,26 @@ bool skin_playing(uint16_t *dst, unsigned row, bool large)
     return part(large ? PLAY_LARGE : PLAY_SMALL, dst, 0, list_top(rows) + row * list_pitch(rows));
 }
 
-static int grip_height(int count, int rows)
+static int grip_height(int count, int rows, int start)
 {
-    int h = (178 - list_top(rows) - 14) * rows / count;
+    int h = (178 - start - 14) * rows / count;
     return h < 10 ? 10 : h;
 }
 
 static int pressed = -1;
 void skin_press(int y) { pressed = y; }
-void skin_scroll(uint16_t *dst, int count, int rows, int cursor)
+void skin_scroll_at(uint16_t *dst, int count, int rows, int cursor, int start)
 {
-    if (rows <= 0 || count <= rows || cursor < 0 || cursor >= count)
+    if (start < 0 || start > 32 || rows <= 0 || count <= 0 || (count <= rows && start) || cursor < 0 || cursor >= count)
         return;
-    int h = grip_height(count, rows);
-    int top = (list_top(rows) + 14) + ((178 - list_top(rows) - 14) - h) * cursor / (count - 1);
-    for (int y = list_top(rows); y < 192; y++)
+    int h = count <= rows ? 164 - start : grip_height(count, rows, start);
+    int top = (start + 14) + ((178 - start - 14) - h) * cursor / (count > 1 ? count - 1 : 1);
+    for (int y = start; y < 192; y++)
         for (int x = 242; x < 256; x++)
             dst[y * 256 + x] = 0xaca4;
-    draw_layer_from(&active.part[SCROLL_WALL], dst, 242, 0, 14, 192, list_top(rows), 192);
+    draw_layer_from(&active.part[SCROLL_WALL], dst, 242, 0, 14, 192, start, 192);
     for (int i = 0; i < 2; i++) {
-        int y = i ? 178 : list_top(rows);
+        int y = i ? 178 : start;
         bool down = pressed >= y && pressed < y + 14;
         if (!(down && part(i ? DOWN_ACTIVE : UP_ACTIVE, dst, 242, y)) &&
             !part(i ? DOWN : UP, dst, 242, y))
@@ -415,7 +420,7 @@ void skin_scroll(uint16_t *dst, int count, int rows, int cursor)
                 for (int x = 249 - j; x <= 249 + j; x++)
                     dst[(y + (i ? 9 - j : 4 + j)) * 256 + x] = 0xffff;
     }
-    if (pressed >= (list_top(rows) + 14) && pressed < 178 && active.part[TOP_ACTIVE].data &&
+    if (pressed >= (start + 14) && pressed < 178 && active.part[TOP_ACTIVE].data &&
         active.part[MID_ACTIVE].data && active.part[BOTTOM_ACTIVE].data) {
         part(TOP_ACTIVE, dst, 242, top);
         for (int j = 4; j < h - 4; j++)
@@ -433,16 +438,16 @@ void skin_scroll(uint16_t *dst, int count, int rows, int cursor)
                 dst[(top + j) * 256 + x] = 0xeb24;
 }
 
-int scroll_target(int cursor, int count, int rows, int y)
+int scroll_target_at(int cursor, int count, int rows, int y, int start)
 {
-    if (rows <= 0 || count <= rows)
+    if (start < 0 || start > 32 || rows <= 0 || count <= rows)
         return cursor;
-    if (y < (list_top(rows) + 14))
+    if (y < (start + 14))
         return cursor > 0 ? cursor - 1 : 0;
     if (y >= 178)
         return cursor < count - 1 ? cursor + 1 : count - 1;
-    int h = grip_height(count, rows), span = (178 - list_top(rows) - 14) - h;
-    int offset = y - (list_top(rows) + 14) - h / 2;
+    int h = grip_height(count, rows, start), span = (178 - start - 14) - h;
+    int offset = y - (start + 14) - h / 2;
     if (offset <= 0)
         return 0;
     if (offset >= span)
@@ -450,28 +455,148 @@ int scroll_target(int cursor, int count, int rows, int y)
     return (offset * (count - 1) + span / 2) / span;
 }
 
+void skin_scroll(uint16_t *dst, int count, int rows, int cursor)
+{
+    skin_scroll_at(dst, count, rows, cursor, list_top(rows));
+}
+
+int scroll_target(int cursor, int count, int rows, int y)
+{
+    return scroll_target_at(cursor, count, rows, y, list_top(rows));
+}
+
 bool skin_rows(bool large) { return active.layers[large][6].data && active.layers[large][7].data; }
 
-bool skin_item(uint16_t *dst, unsigned row, unsigned kind, bool large, bool selected)
+void skin_classic_wall(uint16_t *dst, bool lower)
 {
-    unsigned side = large ? 32 : 16;
-    if (kind >= 8 || row >= (large ? DOUBLE_ROWS : SINGLE_ROWS) || !walls || !skin_rows(large))
+    if (walls) {
+        const uint16_t *src = walls + (lower ? PIXELS : 0);
+        for (int i = 0; i < PIXELS; i++)
+            dst[i] = src[i] | 0x8000;
+    } else {
+        for (unsigned y = 0; y < 192; y++) {
+            unsigned shade = 30 - (y / 32);
+            fill_box(dst, 0, y, 256, 1, 0xfc00 | shade | (shade << 5));
+        }
+    }
+}
+
+// The built-in browser uses a 16-pixel grid, doubled for two-line rows.
+// Draw directly into the clipped row without allocating a sprite sheet.
+static void fallback_icon(uint16_t *dst, int y, unsigned kind, bool large)
+{
+    int scale = large ? 2 : 1;
+    const uint16_t ink = 0xa929, paper = 0xffff, shade = 0xe316;
+    for (int j = 0; j < 16 * scale; j++) {
+        if ((unsigned)(y+j) >= 192)
+            continue;
+        int v = j/scale;
+        for (int i = 0; i < 16*scale; i++) {
+            int x = i/scale;
+            uint16_t c = 0;
+            if (!kind && v >= 3 && v <= 13 && x >= 1 && x <= 14 && (v >= 5 || x <= 7)) {
+                c = x == 1 || x == 14 || v == 13 || v == 3 || (v == 5 && x >= 7) ||
+                    (x == 7 && v <= 5) ? ink : v == 6 ? paper : v < 6 ? 0xc230 : 0xa37e;
+            } else if (kind && v >= 1 && v <= 14 && x >= 2 && x <= 13 && x-v <= 8) {
+                c = x == 2 || x == 13 || v == 1 || v == 14 || x-v == 8 ? ink :
+                    v < 6 && x > 8 ? shade : paper;
+                if (kind == 1) {
+                    if ((x == 10 && v >= 5 && v <= 10) || (x == 11 && v == 6) ||
+                        (x >= 6 && x <= 9 && v >= 10 && v <= 12 && x+v != 16))
+                        c = 0xbc63;
+                } else if (kind == 2 && x >= 4 && x <= 11 && v >= 6 && v <= 11) {
+                    c = (x == 9 && v == 7) ? 0x83ff : v >= 8 + (x > 6 ? x-6 : 6-x)/2 ? 0x9e04 : 0xfac9;
+                } else if (kind == 4) {
+                    if (x >= 5 && x <= 10 && v >= 5 && v <= 12 &&
+                        (v > 8 ? v-9 : 8-v) <= (11-x)/2)
+                        c = 0xc52b;
+                } else if (kind == 6 && x >= 4 && x <= 11 && ((v >= 4 && v <= 7) || (v >= 9 && v <= 12))) {
+                    c = x == 4 || x == 11 || v == 4 || v == 7 || v == 9 || v == 12 ? ink : 0xfeca;
+                } else if (kind == 5 && x >= 4 && x <= 11 && v >= 7 && v <= 11)
+                    c = x < 7 ? 0x9c7e : x < 10 ? 0x9ba9 : 0xfcca;
+                else if (x >= 4 && x <= 11 && (v == 6 || v == 8 || v == 10 || v == 12))
+                    c = v == 6 ? 0xd52b : 0xb9ce;
+            }
+            if (c)
+                dst[(y+j)*256+4+i] = c;
+        }
+    }
+}
+
+bool skin_classic_row(uint16_t *dst, int y, unsigned kind, bool large, bool selected, bool playing)
+{
+    if (kind >= 8 || y >= 192 || y <= -(large ? 34 : 18))
         return false;
-    int rows = large ? DOUBLE_ROWS : SINGLE_ROWS;
-    unsigned y = list_top(rows) + row * list_pitch(rows) + 1;
-    uint16_t *area = dst + y * 256;
-    memcpy(area - 256, walls + PIXELS + (y - 1) * 256, (side + 2) * 256 * 2);
-    draw_layer(&active.layers[large][selected ? 7 : 6], dst, 0, y - 1, 256, side + 2);
-    if (kind < 6)
-        draw_layer(&active.layers[large][kind], dst, 4, y, side, side);
-    else if (!part((kind == 6 ? APP_SMALL : OTHER_SMALL) + large, dst, 4, y))
-        draw_layer(&active.layers[large][kind == 6 ? 5 : 3], dst, 4, y, side, side);
+    int side = large ? 32 : 16;
+    if (skin_rows(large)) {
+        draw_layer(&active.layers[large][selected ? 7 : 6], dst, 0, y, 256, side + 2);
+        if (kind < 6)
+            draw_layer(&active.layers[large][kind], dst, 4, y+1, side, side);
+        else if (!part((kind == 6 ? APP_SMALL : OTHER_SMALL) + large, dst, 4, y+1))
+            draw_layer(&active.layers[large][kind == 6 ? 5 : 3], dst, 4, y+1, side, side);
+    } else {
+        for (int j = 0; j < side+2; j++) {
+            if ((unsigned)(y+j) >= 192) continue;
+            if (selected || j == side+1)
+                fill_box(dst, 0, y+j, 256, 1, selected ? 0xcdaa : 0xc631);
+        }
+        fallback_icon(dst, y+1, kind, large);
+    }
+    if (playing && !part(large ? PLAY_LARGE : PLAY_SMALL, dst, large ? 0 : -17, y)) {
+        for (int j = -5; j <= 5; j++) {
+            int py = y + side/2 + j;
+            if ((unsigned)py < 192)
+                fill_box(dst, 193, py, 11-2*abs(j), 1, selected ? 0xffff : 0xc000);
+        }
+    }
+    int sample = y + side/2 + 1;
+    if (sample < 0) sample = 0;
+    if (sample > 191) sample = 191;
     unsigned light = 0;
     for (int x = 48; x < 224; x += 16) {
-        unsigned c = area[side / 2 * 256 + x];
+        unsigned c = dst[sample * 256 + x];
         light += (c & 31) + 2 * ((c >> 5) & 31) + ((c >> 10) & 31);
     }
     return light > 11 * 62;
+}
+
+bool skin_item(uint16_t *dst, unsigned row, unsigned kind, bool large, bool selected)
+{
+    int rows = large ? DOUBLE_ROWS : SINGLE_ROWS;
+    if (kind >= 8 || row >= (unsigned)rows || !walls || !skin_rows(large))
+        return false;
+    int y = list_top(rows) + row * list_pitch(rows);
+    memcpy(dst + y * 256, walls + PIXELS + y * 256, list_pitch(rows) * 512);
+    return skin_classic_row(dst, y, kind, large, selected, false);
+}
+
+bool skin_system_menu(uint16_t *dst, int selected)
+{
+    bool native = part(SYSTEM_BG, dst, 0, 0);
+    if (!native) {
+        fill_box(dst, 46, 24, 164, 144, 0x9ce7);
+        fill_box(dst, 48, 26, 160, 140, 0xf39c);
+    }
+    if (selected >= 0 && selected < 5 && !part(SYSTEM_BAR, dst, 48, 36+24*selected))
+        fill_box(dst, 48, 36+24*selected, 160, 24, 0xb18c);
+    return native;
+}
+
+static void list_digits(uint16_t *dst, const char *text, int y);
+
+bool skin_classic_clock(uint16_t *dst, bool playing, const char *date, const char *time)
+{
+    if (!active.part[LIST_CLOCK].data || !active.part[LIST_DIGITS].data)
+        return false;
+    int y = playing ? 78 : 8;
+    if (walls)
+        for (int j = y; j < y+32; j++)
+            for (int x = 172; x < 252; x++)
+                dst[j*256+x] = walls[j*256+x] | 0x8000;
+    part(LIST_CLOCK, dst, 172, y);
+    list_digits(dst, date, y+5);
+    list_digits(dst, time, y+17);
+    return true;
 }
 
 static uint32_t word(const unsigned char *p)
@@ -510,6 +635,9 @@ static void read_colors(Art *art, FILE *f, unsigned offset, unsigned stored, uns
             [INK_BOOK_EMPTY] = {"[TextView]", "BookmarkMenu_Empty"},
             [INK_BOOK_PAGE] = {"[TextView]", "BookmarkMenu_Exists"},
             [INK_APP] = {"[Launch]", "FileNameText"},
+            [INK_HELP] = {"[FileList]", "HelpTop_Text"},
+            [INK_MENU] = {"[SystemMenu]", "ItemText"},
+            [INK_MENU_SELECTED] = {"[SystemMenu]", "ItemSelectText"},
             [INK_ERROR] = {"[ErrorDialog]", "MessageText"},
             [INK_APP_EMPTY] = {"[Launch]", "EmptyText"},
         };

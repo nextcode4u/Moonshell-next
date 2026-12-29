@@ -16,7 +16,7 @@ enum { LIST_TOP = 32, PLAIN_ROWS = 19, SINGLE_ROWS = 9, DOUBLE_ROWS = 5 };
 // Classic item backgrounds include a one-pixel border above and below the icon.
 static inline int list_pitch(int rows)
 {
-    return rows == SINGLE_ROWS ? 18 : rows == DOUBLE_ROWS ? 34 : 8;
+    return (rows == SINGLE_ROWS || rows == 10) ? 18 : rows == DOUBLE_ROWS ? 34 : 8;
 }
 static inline int list_top(int rows)
 {
@@ -39,7 +39,7 @@ bool skin_transport_ready(void);
 void skin_transport(uint16_t *dst, unsigned seconds, unsigned total, unsigned volume, bool paused);
 enum SkinInk {
     INK_FILE, INK_FOLDER, INK_SELECTED, INK_READER, INK_BOOK_TITLE, INK_BOOK_EMPTY,
-    INK_BOOK_PAGE, INK_APP, INK_APP_EMPTY, INK_ERROR, INK_COUNT
+    INK_BOOK_PAGE, INK_APP, INK_APP_EMPTY, INK_ERROR, INK_HELP, INK_MENU, INK_MENU_SELECTED, INK_COUNT
 };
 uint16_t skin_ink(enum SkinInk id, bool light);
 uint16_t skin_text(bool light, bool folder, bool selected);
@@ -58,3 +58,10 @@ enum { PAGE_WALL = 5, SAVE_WALL, LOAD_WALL, APP_WALL, APP_TOP, BOOK_PREVIEW, WAL
 void skin_panel(uint16_t *dst, unsigned panel);
 bool skin_slot(uint16_t *dst, unsigned slot, bool selected);
 bool skin_app_row(uint16_t *dst, unsigned row, bool selected);
+
+void skin_classic_wall(uint16_t *dst, bool lower);
+bool skin_classic_row(uint16_t *dst, int y, unsigned kind, bool large, bool selected, bool playing);
+bool skin_classic_clock(uint16_t *dst, bool playing, const char *date, const char *time);
+bool skin_system_menu(uint16_t *dst, int selected);
+void skin_scroll_at(uint16_t *dst, int count, int rows, int cursor, int start);
+int scroll_target_at(int cursor, int count, int rows, int y, int start);
