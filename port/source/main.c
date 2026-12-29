@@ -829,7 +829,11 @@ static void draw(void)
     int selection = queue ? queue_cursor : cursor;
     int length = queue ? queue_count : count;
     int row = (rows == PLAIN_ROWS && listing && length) ? 4 + selection % rows : -1;
-    if (row != selected_row || listing) {
+    // Erase the old overview on zoom changes, without repainting the skin on every pan.
+    static unsigned previous_zoom;
+    unsigned current_zoom = mode == IMAGE ? zoom : 0;
+    if (row != selected_row || listing || previous_zoom != current_zoom) {
+        previous_zoom = current_zoom;
         skin_draw(sub, true, row);
         selected_row = listing && rows != PLAIN_ROWS ? -3 : row;
     }
@@ -946,6 +950,8 @@ static void draw(void)
             printf("\n L/R IPK %u/%u%s", picture_index + 1, picture_count,
                    picture_expanded() ? " Slot-2" : "");
     }
+    if (mode == IMAGE && zoom)
+        picture_overview(sub);
     if (mode == IMAGE && photo_preview)
         printf("\n\n %s", tr(UI_PREVIEW));
     if (mode == TEXT)
@@ -1549,7 +1555,7 @@ static bool standby_clock(bool automatic, uint64_t since)
 
 static unsigned swipe(unsigned keys)
 {
-    static bool active, moved;
+    static bool active, moved, locating;
     static int x, y, last_x, last_y;
     if ((mode != IMAGE && mode != TEXT) || (keys & ~KEY_TOUCH)) {
         active = false;
@@ -1563,11 +1569,20 @@ static unsigned swipe(unsigned keys)
             y = last_y = pos.py;
             active = true;
             moved = false;
+            locating = mode == IMAGE && zoom && picture_locate(zoom, x, y, true);
+            if (locating)
+                picture_overview(sub);
         }
         if (active && (abs(pos.px - x) > 6 || abs(pos.py - y) > 6))
             moved = true;
-        if (active && moved && zoom && mode == IMAGE && (last_x != pos.px || last_y != pos.py))
-            picture_draw(zoom, last_x - pos.px, last_y - pos.py);
+        if (active && (moved || locating) && zoom && mode == IMAGE &&
+            (last_x != pos.px || last_y != pos.py)) {
+            if (locating)
+                picture_locate(zoom, pos.px, pos.py, false);
+            else
+                picture_draw(zoom, last_x - pos.px, last_y - pos.py);
+            picture_overview(sub);
+        }
         last_x = pos.px;
         last_y = pos.py;
         return 0;
@@ -1576,7 +1591,7 @@ static unsigned swipe(unsigned keys)
         return keys;
     active = false;
     if (mode == IMAGE)
-        return moved ? 0 : KEY_A;
+        return moved || locating ? 0 : KEY_A;
     int dx = last_x - x, dy = last_y - y;
     if (!moved)
         return x < 128 ? KEY_LEFT : KEY_RIGHT;

@@ -216,6 +216,8 @@ After stopping the file, open Options and press START. Press **X** in **Playback
 
 Open a JPEG, PNG, BMP or still GIF. Press A for original size and again to fit. Y selects 50% and X selects 200%. L/R steps through pictures in this folder. Oversized uncompressed 24- and 32-bit BMPs can open as reduced previews.
 
+When the picture extends past the screen, the lower display shows an overview. The yellow outline marks the visible area. Tap the overview to jump or drag across it to scroll. Outside the overview, drag to pan or tap to switch zoom.
+
 Pause on a built-in IPK entry for a cover or first-page thumbnail. Books without thumbnails wait until you open them. For PackedImages01 IPK books, L/R changes pages. When a page cannot be decoded, the viewer checks up to three more pages in that direction. The page counter shows the actual page and a notice identifies the first skipped page. A valid thumbnail still works if later thumbnail metadata is damaged. Fit uses the embedded preview or builds one from supported tiles if the previews are missing or unreadable. Building one can take longer on large pages. A, X and Y load the visible part of the full picture for supported 64-pixel tiles. Pan with the D-pad or drag the image. **Preview only** means the original detail is unavailable. When prompted to launch an external IPK viewer, press **X** to open this book in MoonShell-next once. A launches the configured app. Set `UseInternalIPK=1` to use the built-in viewer every time.
 
 The normal cache holds up to 24 tiles. With `UseSlot2RAM` enabled, a compatible expansion increases it to 64. Look for **Slot-2** beside the page number. Keep the pack inserted until power-off. DSi mode, Slot-2 storage drivers and unidentified storage buses skip this feature.

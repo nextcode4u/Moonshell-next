@@ -259,6 +259,47 @@ bool picture_move(int step)
     return true;
 }
 
+void picture_overview(uint16_t *dst)
+{
+    PhotoRect map = photo_map(last_w, last_h);
+    if (!map.w)
+        return;
+    PhotoRect box = photo_window(map, last_w, last_h, left, top);
+    // Resample only the decoded preview. Never read IPK tiles for the overview.
+    int xs[160];
+    for (int x = 0; x < map.w; x++)
+        xs[x] = x * width / map.w;
+    for (int y = 0; y < map.h; y++) {
+        int sy = y * height / map.h;
+        int py = y + map.y;
+        for (int x = 0; x < map.w; x++) {
+            int px = x + map.x;
+            unsigned i = photo_index(orientation, original_width, original_height, xs[x], sy);
+            const unsigned char *p = pixels + 3 * i;
+            uint16_t color = RGB15(p[0] >> 3, p[1] >> 3, p[2] >> 3) | BIT(15);
+            int dx = px - box.x, dy = py - box.y;
+            if (dx < 0 || dy < 0 || dx >= box.w || dy >= box.h)
+                color = 0x8000 | ((color & 0x7bde) >> 1);
+            else if (!dx || !dy || dx == box.w - 1 || dy == box.h - 1)
+                color = 0x83ff;
+            dst[py * 256 + px] = color;
+        }
+    }
+}
+
+bool picture_locate(unsigned zoom, int x, int y, bool start)
+{
+    PhotoRect map = photo_map(last_w, last_h);
+    x -= map.x;
+    y -= map.y;
+    if (!map.w || (start && (x < 0 || x >= map.w || y < 0 || y >= map.h)))
+        return false;
+    int dx = photo_offset(x, map.w, last_w, 256) - left;
+    int dy = photo_offset(y, map.h, last_h, 192) - top;
+    if (dx || dy)
+        picture_draw(zoom, dx, dy);
+    return true;
+}
 
 bool picture_wallpaper(unsigned layout, unsigned pastel)
 {
