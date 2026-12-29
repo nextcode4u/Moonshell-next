@@ -16,6 +16,20 @@ Press **START** for **Recent**, **Single** or **Double**, **Options**, **Clock**
 and **Exit**. The row-size command names the layout you can switch to. Tap a
 command or highlight it with Up/Down and press A. B or START cancels.
 
+### Set a wallpaper
+
+Open a picture, zoom or pan to frame it, then press **START → A**. The visible
+picture becomes the background on both browser screens. To undo it, press
+**START → Restore wallpaper → A** in the classic browser. While a wallpaper
+is active, press **Y** in the START menu to open Clock.
+
+Next stores two rotating snapshots in `/moonshell-next/wallpaper0.msw` and
+`wallpaper1.msw`. With neither snapshot present, it checks for an existing
+`bgbmp.dat` in `/moonshell-next/`, `/moonshl2/internal/` or
+`/fishell2/internal/`. Original wallpapers and images are read-only.
+
+### Switch layouts
+
 Prefer the previous layout? Open **SELECT → page 3 → Classic browser**, turn
 it off and press SELECT to save. ChildrenMode retains the compact layout.
 
