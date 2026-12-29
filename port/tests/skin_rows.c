@@ -94,4 +94,11 @@ int main(int argc, char **argv)
     skin_classic_wall(screen, true);
     assert(skin_system_menu(screen, 2));
     assert(fwrite(screen, 2, 49152, stdout) == 49152);
+    const unsigned panels[] = {CUSTOM_TOP, CUSTOM_BOTTOM, MEMO_BOTTOM, MEMO_TOP};
+    for (unsigned i=0; i<4; i++) {
+        assert(skin_page(screen, panels[i]));
+        assert(fwrite(screen, 2, 49152, stdout) == 49152);
+    }
+    skin_memo_info(screen);
+    assert(fwrite(screen, 2, 49152, stdout) == 49152);
 }

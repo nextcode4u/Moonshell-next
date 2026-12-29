@@ -775,7 +775,9 @@ static bool unpack(FILE *f, long length, uint16_t *pair, Art *art)
             const unsigned char *p = dir + 16 * i;
             unsigned name = word(p), size = word(p + 4), stored = word(p + 8),
                      offset = word(p + 12);
-            if (name >= bytes || dir[name] >= bytes - name || !stored || stored > RAW + 1024 ||
+            // The classic scrolling settings sheet is 256 by 512, larger than one screen.
+            unsigned max_packed = size == 8 + 512 * 512 ? size + 1024 : RAW + 1024;
+            if (name >= bytes || dir[name] >= bytes - name || !stored || stored > max_packed ||
                 offset < 52 + bytes || offset > length || stored > length - offset)
                 continue;
             const char *key = (const char *)dir + name + 1;
