@@ -2206,8 +2206,7 @@ static void options(void)
                     consoleSetCursor(&bottom, rtl ? 31 : 1, line);
                     putchar(rtl ? '<' : '>');
                 }
-                int end =
-                    (tab == 2 && i == 4) || tab == 1 || (!tab && i >= 2 && i < total - 1) ? 28 : 31;
+                int end = check >= 0 ? 28 : 31;
                 consoleSetCursor(&bottom, rtl ? end - label_cells(name) : 3, line);
                 printf("%s", name);
                 consoleSetCursor(&bottom, rtl ? 2 : end - label_cells(value), line);

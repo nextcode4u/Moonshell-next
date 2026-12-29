@@ -313,7 +313,7 @@ bool skin_hold(uint16_t *dst, int x, int y, unsigned frame)
 
 void skin_check(uint16_t *dst, unsigned row, bool on)
 {
-    if (row < 2 || row > 7)
+    if (row >= 9)
         return;
     unsigned y = 14 + row * 16;
     // Redraw the backing first. Transparent pixels must not retain the last check.

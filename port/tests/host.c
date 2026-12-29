@@ -132,7 +132,8 @@ static void corrupt_media(void)
         TrackInfo track = {0};
         id3_scan(f, &track, true);
         if (track.bytes)
-            assert(track.offset <= sizeof b && track.bytes <= sizeof b - track.offset);
+            assert(track.offset >= 0 && (size_t)track.offset <= sizeof b &&
+                   track.bytes <= sizeof b - (size_t)track.offset);
     }
     fclose(f);
     puts("PASS 4000 malformed RIFF and ID3 inputs");
@@ -297,10 +298,16 @@ int main(int argc, char **argv)
                    calendar_start(2000 + (m + 1) / 12, 1 + (m + 1) % 12));
         skin_options(top, false);
         skin_options(bottom, true);
-        skin_check(bottom, 2, false);
-        skin_check(bottom, 2, true);
-        skin_check(bottom, 7, false);
-        skin_check(bottom, 8, true);
+        for (int row = 0; row < 9; row++) {
+            int corner = (14 + row * 16) * 256 + 228;
+            bottom[corner] = 0;
+            skin_check(bottom, row, true);
+            assert(bottom[corner] & 0x8000);
+            skin_check(bottom, row, false);
+        }
+        bottom[158 * 256 + 228] = 0;
+        skin_check(bottom, 9, true);
+        assert(!bottom[158 * 256 + 228]);
         skin_confirm(bottom);
         assert(skin_confirm_hit(4, 144) == 1 && skin_confirm_hit(123, 183) == 1);
         assert(skin_confirm_hit(132, 144) == -1 && skin_confirm_hit(251, 183) == -1);
