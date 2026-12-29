@@ -156,3 +156,5 @@ LABEL(UI_TOP_WALL,8,"Top","Arriba","Haut","Oben","Alto","Superior","Boven","Yla"
 LABEL(UI_LOW_WALL,8,"Bottom","Abajo","Bas","Unten","Basso","Inferior","Onder","Ala")
 LABEL(UI_CLASSIC,19,"Classic browser","Vista clasica","Vue classique","Klassische Liste","Vista classica","Vista classica","Klassieke lijst","Perinteinen lista")
 LABEL(UI_SYSTEM_MENU,19,"System menu","Menu del sistema","Menu systeme","Systemmenu","Menu di sistema","Menu do sistema","Systeemmenu","Jarjestelmavalikko")
+LABEL(UI_SET_WALL,19,"Set wallpaper","Usar como fondo","Fond d'ecran","Als Hintergrund","Usa come sfondo","Usar como fundo","Als achtergrond","Aseta taustakuva")
+LABEL(UI_RESET_WALL,19,"Restore wallpaper","Restaurar fondo","Fond par defaut","Bild zuruecksetzen","Ripristina sfondo","Restaurar fundo","Herstel achtergrond","Palauta taustakuva")

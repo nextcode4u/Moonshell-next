@@ -161,7 +161,8 @@ void classic_dim(uint16_t *dst)
 
 void classic_menu(uint16_t *dst, int selected, unsigned language, bool large)
 {
-    const Label items[] = {UI_RECENT, large ? UI_SINGLE : UI_DOUBLE, UI_OPTIONS, UI_CLOCK, UI_EXIT};
+    const Label items[] = {UI_RECENT, large ? UI_SINGLE : UI_DOUBLE, UI_OPTIONS,
+                           skin_custom() ? UI_RESET_WALL : UI_CLOCK, UI_EXIT};
     classic_dim(dst);
     bool native = skin_system_menu(dst, selected);
     const char *title = "MoonShell-next";
@@ -171,6 +172,12 @@ void classic_menu(uint16_t *dst, int selected, unsigned language, bool large)
         unsigned ink =
             skin_ink(i == selected ? INK_MENU_SELECTED : INK_MENU, light(dst, 76, y + 5));
         center(dst, 50, y, 156, ink, translated(language, items[i]));
+    }
+    if (skin_custom()) {
+        const char *shortcut = "Y: ";
+        int width = line(dst, 8, 171, 150, 0xffff, &shortcut, false);
+        const char *clock = translated(language, UI_CLOCK);
+        line(dst, 8 + width, 171, 150, 0xffff, &clock, true);
     }
     if (!native) {
         for (unsigned y = 163; y < 184; y++)

@@ -29,6 +29,7 @@
 #include "splash.h"
 #include "calendar.h"
 #include "classic.h"
+#include "wallpaper.h"
 #include "settings.h"
 #include "order.h"
 #include "history.h"
@@ -648,7 +649,7 @@ static void browser_display(bool upper)
 
 static void file_clock(void)
 {
-    if (mode != FOLDER || preview_visible || error_visible)
+    if (mode != FOLDER || (preview_visible && prefs.compact_browser) || error_visible)
         return;
     static struct tm saved;
     static uint64_t last;
@@ -932,6 +933,8 @@ static void draw(void)
                tr(UI_GOTO), tr(UI_BACK));
     if (mode == IMAGE) {
         printf("\n X 200%%  Y 50%%");
+        if (!prefs.compact_browser && !plugins.children)
+            printf("\n START %s", tr(UI_SET_WALL));
         if (zoom)
             printf("\n %u%%", zoom);
         if (picture_count)
@@ -2203,6 +2206,40 @@ static void options(void)
     }
 }
 
+static void wallpaper_prompt(bool reset)
+{
+    header(&bottom, tr(reset ? UI_RESET_WALL : UI_SET_WALL));
+    skin_draw(sub, true, -1);
+    selected_row = -2;
+    skin_confirm(sub);
+    consoleSetCursor(&bottom, 4, 20);
+    printf("A OK");
+    consoleSetCursor(&bottom, 20, 20);
+    printf("B %s", tr(UI_BACK_OUT));
+    for (;;) {
+        swiWaitForVBlank();
+        scanKeys();
+        unsigned keys = keysDown();
+        if (keys & (KEY_START | KEY_B))
+            return;
+        if (keys & KEY_TOUCH) {
+            touchPosition p;
+            touchRead(&p);
+            int hit = skin_confirm_hit(p.px, p.py);
+            if (hit < 0)
+                return;
+            if (hit > 0)
+                keys = KEY_A;
+        }
+        if (keys & KEY_A) {
+            bool saved = wallpaper_set(reset ? NULL : picture_frame());
+            skin_wallpaper(wallpaper_get());
+            notice = tr(saved ? UI_SAVED : UI_FAILED);
+            return;
+        }
+    }
+}
+
 static bool system_menu(void)
 {
     int selected = -1;
@@ -2219,6 +2256,10 @@ static bool system_menu(void)
         } while (!k);
         if (k & (KEY_B | KEY_START))
             return false;
+        if (k & KEY_Y) {
+            standby_clock(false, 0);
+            return false;
+        }
         if (k & KEY_TOUCH) {
             touchPosition p;
             touchRead(&p);
@@ -2253,11 +2294,15 @@ static bool system_menu(void)
             prefs.double_rows = large = !large;
             update_rows();
             if (!settings_save())
-                notice = tr(UI_SAVE_ERR);
+                notice = tr(UI_FAILED);
         } else if (selected == 2)
             options();
-        else if (selected == 3)
-            standby_clock(false, 0);
+        else if (selected == 3) {
+            if (skin_custom())
+                wallpaper_prompt(true);
+            else
+                standby_clock(false, 0);
+        }
         else
             return true;
         return false;
@@ -2504,6 +2549,8 @@ int main(int argc, char **argv)
         if ((!prefs.skin[0] || !skin_load(prefs.skin)) &&
             !skin_load("/moonshell-next/default.skn") && !skin_load("/fishell2/skins/default.skn"))
             skin_load("/moonshl2/internal/default.skn");
+        wallpaper_load();
+        skin_wallpaper(wallpaper_get());
         restore_top();
         update_rows();
         if (argc > 1 && argv[1])
@@ -2632,6 +2679,11 @@ int main(int argc, char **argv)
             } else
                 select_hold = 0;
             if (k & KEY_START) {
+                if (mode == IMAGE && !prefs.compact_browser && !plugins.children) {
+                    wallpaper_prompt(false);
+                    draw();
+                    continue;
+                }
                 if (mode == FOLDER && !prefs.compact_browser && !plugins.children && !system_menu()) {
                     idle_since = systemCounterGetTicks();
                     skin_draw(wall, false, -1);
@@ -2721,7 +2773,8 @@ int main(int argc, char **argv)
             if (mode == FOLDER && count && !error_visible && !prefs.hide_thumbnails &&
                 (items[cursor].kind == IMAGE || items[cursor].kind == VIDEO) && !keysHeld() && !k &&
                 preview_idle < 30 && ++preview_idle == 30) {
-                skin_clear_clock(wall);
+                if (prefs.compact_browser)
+                    skin_clear_clock(wall);
                 preview_visible = picture_preview(items[cursor].name, wall);
                 if (!preview_visible)
                     file_clock();
