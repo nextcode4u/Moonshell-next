@@ -57,6 +57,12 @@ static bool load(const char *path, bool apply)
         unsigned long value = strtoul(s, NULL, 10);
         if (!strcmp(line, "music_volume") && value <= 127)
             tmp.music = value;
+        else if (!strcmp(line, "boot_check") && value <= 1)
+            tmp.boot_check = value;
+        else if (!strcmp(line, "menu_click") && value <= 1)
+            tmp.menu_click = value;
+        else if (!strcmp(line, "repeat_setup") && value <= 1)
+            tmp.repeat_setup = value;
         else if (!strcmp(line, "compact_browser") && value <= 1)
             tmp.compact_browser = value;
         else if (!strcmp(line, "clock_style") && value < 3)
@@ -118,6 +124,21 @@ static bool load(const char *path, bool apply)
     return true;
 }
 
+bool settings_setup_needed(bool direct, bool children)
+{
+    if (direct || children)
+        return false;
+    if (prefs.repeat_setup)
+        return true;
+    // An existing or unreadable configuration must not be replaced by a fresh setup.
+    const char *names[] = {CFG, OLD, LEGACY_TMP};
+    struct stat st;
+    for (unsigned i=0; i<3; i++)
+        if (!stat(names[i], &st) || errno != ENOENT)
+            return false;
+    return true;
+}
+
 void settings_load(void)
 {
     if (!load(CFG, true) && !load(OLD, true))
@@ -155,7 +176,7 @@ bool settings_save(void)
 {
     if (mkdir(ROOT, 0777) && errno != EEXIST)
         return false;
-    static char text[1536];
+    static char text[1792];
     int n = snprintf(text, sizeof(text),
                      "; Moonshell-next "
                      "1\nmusic_volume=%u\nmovie_volume=%u\nautoplay=%d\nplay_order=%u\nhistory=%"
@@ -164,13 +185,15 @@ bool settings_save(void)
                      "d\nhide_covers=%d\nlanguage=%u\nscreen_timeout=%u\n"
                      "hide_extensions=%d\nhide_nds=%d\nhide_sizes=%d\nhide_thumbnails=%d\n"
                      "lock_folder=%d\nstart_recent=%d\nclock_style=%u\nclock_background=%u\n"
-                     "clock_twelve=%d\nclock_delay=%u\ncompact_browser=%d\nskin=%s\n; end\n",
+                     "clock_twelve=%d\nclock_delay=%u\ncompact_browser=%d\n"
+                     "boot_check=%d\nmenu_click=%d\nrepeat_setup=%d\nskin=%s\n; end\n",
                      prefs.music, prefs.movie, prefs.order == IN_ORDER, prefs.order, prefs.history,
                      prefs.show_hidden, prefs.hide_system, prefs.double_rows, prefs.hide_empty,
                      prefs.hide_readonly, prefs.hide_archive, prefs.hide_covers, prefs.language,
                      prefs.screen_timeout, prefs.hide_extensions, prefs.hide_nds, prefs.hide_sizes,
                      prefs.hide_thumbnails, prefs.lock_folder, prefs.start_recent, prefs.clock_style,
-                     prefs.clock_background, prefs.clock_twelve, prefs.clock_delay, prefs.compact_browser, prefs.skin);
+                     prefs.clock_background, prefs.clock_twelve, prefs.clock_delay, prefs.compact_browser,
+                     prefs.boot_check, prefs.menu_click, prefs.repeat_setup, prefs.skin);
     if (n < 0 || (size_t)n >= sizeof(text) || strpbrk(prefs.skin, "\r\n"))
         return false;
     FILE *f = fopen(CFG, "rb");

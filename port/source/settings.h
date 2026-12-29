@@ -5,6 +5,7 @@ typedef struct {
     unsigned order;
     unsigned clock_style, clock_background, clock_delay;
     bool clock_twelve, compact_browser;
+    bool boot_check, menu_click, repeat_setup;
     bool history, start_recent, show_hidden, hide_system;
     bool double_rows, hide_empty, hide_archive, hide_readonly, hide_covers;
     bool hide_extensions, hide_nds, hide_sizes, hide_thumbnails, lock_folder;
@@ -15,5 +16,6 @@ static inline bool open_recent_on_start(const Preferences *p, bool child, bool d
 {
     return p->start_recent && p->history && !child && !direct;
 }
+bool settings_setup_needed(bool direct, bool children);
 void settings_load(void);
 bool settings_save(void);

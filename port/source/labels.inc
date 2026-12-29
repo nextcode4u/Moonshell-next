@@ -172,3 +172,6 @@ LABEL(UI_SAVER,22,"ScrSaver","Pantalla","Ecran","Bildschirm","Schermo","Tela","S
 LABEL(UI_MUSIC_TAB,22,"Music","Musica","Musique","Musik","Musica","Musica","Muziek","Musiikki")
 LABEL(UI_APPLY,22,"Apply","Aplicar","Appliquer","Anwenden","Applica","Aplicar","Toepassen","Kayta")
 LABEL(UI_EDIT_NOTE,22,"Edit memo","Editar nota","Modifier","Bearbeiten","Modifica","Editar nota","Bewerken","Muokkaa")
+LABEL(UI_BOOT_CHECK,25,"SD check on boot","Verificar SD","Verifier la SD","SD-Test beim Start","Verifica SD","Verificar SD","SD bij opstart","SD-tarkistus")
+LABEL(UI_CLICK,25,"Menu clicks","Sonido del menu","Clics du menu","Menutoene","Suoni menu","Som do menu","Menugeluiden","Valikkoaanet")
+LABEL(UI_SKIP_SETUP,25,"Skip setup next time","No volver a mostrar","Ne plus afficher","Nicht mehr zeigen","Non mostrare ancora","Nao mostrar de novo","Niet meer tonen","Ohita ensi kerralla")

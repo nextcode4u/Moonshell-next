@@ -85,7 +85,7 @@ int main(int argc, char **argv)
         skin_classic_wall(screen, true);
         int pitch = large ? 34 : 18;
         for (int y = -8; y < 192; y += pitch)
-            skin_classic_row(screen, y, 0, large, y == pitch-8, false);
+            skin_classic_row(screen, y, 0, large, y == pitch - 8, false);
         assert(fwrite(screen, 2, 49152, stdout) == 49152);
     }
     skin_classic_wall(screen, false);
@@ -94,8 +94,8 @@ int main(int argc, char **argv)
     skin_classic_wall(screen, true);
     assert(skin_system_menu(screen, 2));
     assert(fwrite(screen, 2, 49152, stdout) == 49152);
-    const unsigned panels[] = {CUSTOM_TOP, CUSTOM_BOTTOM, MEMO_BOTTOM, MEMO_TOP};
-    for (unsigned i=0; i<4; i++) {
+    const unsigned panels[] = {0, 1, CUSTOM_TOP, CUSTOM_BOTTOM, MEMO_BOTTOM, MEMO_TOP};
+    for (unsigned i = 0; i < sizeof panels / sizeof *panels; i++) {
         assert(skin_page(screen, panels[i]));
         assert(fwrite(screen, 2, 49152, stdout) == 49152);
     }

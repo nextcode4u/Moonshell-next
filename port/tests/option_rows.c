@@ -31,7 +31,7 @@ int main(void)
                 }
             }
         }
-        assert(rows == 20);
+        assert(rows == 22);
     }
     for (int i = 0; i < LABEL_COUNT; i++)
         assert(!seen[i] || seen[i] == 3);
@@ -51,6 +51,6 @@ int main(void)
     }
     assert(option_tab_hit(150, 38) == 0 && option_tab_hit(40, 67) == 1);
     assert(option_tab_hit(145, 67) == 2 && option_tab_hit(190, 67) == 3);
-    puts("PASS both options layouts expose the same 20 preferences, reversible changes and touch "
+    puts("PASS both options layouts expose the same 22 preferences, reversible changes and touch "
          "bounds");
 }

@@ -25,3 +25,5 @@ void classic_memo(uint16_t *dst, unsigned language, int color, bool thick, const
                   const char *status);
 void classic_options(uint16_t *top, uint16_t *bottom, Preferences *p, int tab, int first,
                      int current, bool failed);
+int classic_setup_hit(int x, int y);
+void classic_setup(uint16_t *top, uint16_t *bottom, const Preferences *p, int current, bool failed);

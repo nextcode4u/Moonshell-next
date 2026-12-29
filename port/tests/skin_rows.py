@@ -15,7 +15,7 @@ def assets(path):
         key = data[name+1:name+1+data[name]]
         if key.startswith((b'FL_BG_Bottom', b'FL_Single_', b'FL_Double_', b'MP3Cnt_', b'mp_',
                            b'TV_Bookmark_', b'Launch_Item_', b'FLCLK_', b'LongTap_',
-                           b'MemoEdit_', b'Custom_', b'SysMenu_', b'SCN_', b'SCD_', b'SCE_', b'FL_BG_Top', b'cmps_', b'ErrorDialogBG')):
+                           b'Setup_BG_', b'MemoEdit_', b'Custom_', b'SysMenu_', b'SCN_', b'SCD_', b'SCE_', b'FL_BG_Top', b'cmps_', b'ErrorDialogBG')):
             table[key.decode()] = zlib.decompress(data[pos:pos+size])
     return table
 
@@ -177,7 +177,7 @@ for path in sys.argv[2:]:
     blend(buf, pack['SysMenu_SelectBar.tgf'], 48, 84)
     assert tuple(buf) == unpack_from('<49152H',actual), (path,'system menu')
     actual = actual[98304:]
-    for panel in ('Custom_TopMsg', 'Custom_BG', 'MemoEdit_BGBottom', 'MemoEdit_BGTop'):
+    for panel in ('Setup_BG_Top', 'Setup_BG_Bottom', 'Custom_TopMsg', 'Custom_BG', 'MemoEdit_BGBottom', 'MemoEdit_BGTop'):
         buf = [p | 32768 for p in unpack_from('<49152H', pack[panel+'.b15'], 8)]
         assert tuple(buf) == unpack_from('<49152H', actual), (path, panel)
         actual = actual[98304:]
@@ -185,4 +185,4 @@ for path in sys.argv[2:]:
     assert tuple(buf) == unpack_from('<49152H',actual), (path, 'memo status panel')
     actual = actual[98304:]
     assert not actual
-print('PASS folder, music, movie, bookmark, launcher, clock, long-press, error, confirmation, radio, full-height list, settings, memo and system menu pixels for', len(sys.argv)-2, 'skins')
+print('PASS folder, music, movie, bookmark, launcher, clock, long-press, error, confirmation, radio, full-height list, setup, settings, memo and system menu pixels for', len(sys.argv)-2, 'skins')

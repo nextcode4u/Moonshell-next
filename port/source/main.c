@@ -30,6 +30,7 @@
 #include "calendar.h"
 #include "classic.h"
 #include "memo.h"
+#include "../probe/alignment.h"
 static bool memo_name(const char *name);
 #include "wallpaper.h"
 #include "settings.h"
@@ -2030,6 +2031,93 @@ static void show_report(void)
     skin_options(sub, true);
 }
 
+static void menu_click(bool enabled)
+{
+    if (!enabled)
+        return;
+    static const int8_t tick[64] __attribute__((aligned(32))) = {
+        0,   30,  58,  70,  46, 13, -29, -56, -68, -45, -15, 19,  42,  51,  37, 12,
+        -13, -31, -41, -27, -9, 8,  21,  29,  22,  8,   -5,  -16, -21, -15, -5, 4,
+        12,  14,  9,   4,   -3, -6, -8,  -6,  -2,  1,   3,   4,   3,   1};
+    DC_FlushRange(tick, sizeof tick);
+    soundPlaySample(tick, SoundFormat_8Bit, sizeof tick, 8192, 25, 64, false, 0);
+}
+
+static void initial_setup(void)
+{
+    static Preferences draft;
+    draft = prefs;
+    uint16_t *background = malloc(2 * 256 * 192 * sizeof *background);
+    if (background) {
+        for (unsigned i = 0; i < 2; i++)
+            if (!skin_page(background + 256 * 192 * i, i))
+                skin_draw(background + 256 * 192 * i, i, -1);
+    }
+    consoleSelect(&top);
+    consoleClear();
+    consoleSelect(&bottom);
+    consoleClear();
+    int current = 5;
+    bool failed = false;
+    for (;;) {
+        if (background) {
+            memcpy(wall, background, 256 * 192 * 2);
+            memcpy(sub, background + 256 * 192, 256 * 192 * 2);
+        } else {
+            skin_draw(wall, false, -1);
+            skin_draw(sub, true, -1);
+        }
+        classic_setup(wall, sub, &draft, current, failed);
+        unsigned k;
+        do {
+            swiWaitForVBlank();
+            scanKeys();
+            k = keysDown() | (keysDownRepeat() & (KEY_UP | KEY_DOWN));
+        } while (!k);
+        if (k & KEY_B)
+            break;
+        if (k & KEY_TOUCH) {
+            touchPosition pos;
+            touchRead(&pos);
+            int hit = classic_setup_hit(pos.px, pos.py);
+            if (hit < 0)
+                continue;
+            current = hit;
+            k = KEY_A;
+        }
+        if (k & KEY_UP)
+            current = (current + 5) % 6;
+        if (k & KEY_DOWN)
+            current = (current + 1) % 6;
+        if (k & (KEY_L | KEY_R))
+            option_change(&draft, UI_LANGUAGE, k & KEY_L);
+        if (k & (KEY_SELECT | KEY_START) || ((k & KEY_A) && current == 5)) {
+            Preferences old = prefs;
+            prefs = draft;
+            if (settings_save())
+                break;
+            prefs = old;
+            failed = true;
+            continue;
+        }
+        if (k & (KEY_A | KEY_LEFT | KEY_RIGHT)) {
+            if (current == 0)
+                draft.boot_check = !draft.boot_check;
+            if (current == 1)
+                draft.menu_click = !draft.menu_click;
+            if (current == 2 || current == 3)
+                draft.double_rows = current == 3;
+            if (current == 4)
+                draft.repeat_setup = !draft.repeat_setup;
+        }
+        menu_click(draft.menu_click);
+    }
+    free(background);
+    reader_language(prefs.language);
+    skin_draw(wall, false, -1);
+    selected_row = -2;
+}
+
 static void options(void)
 {
     static Preferences draft;
@@ -2213,6 +2301,7 @@ static void options(void)
             current = (current + 1) % total;
         if (k & (KEY_A | KEY_LEFT | KEY_RIGHT))
             option_change(&draft, labels[current], (k & KEY_LEFT) != 0);
+        menu_click(draft.menu_click);
     }
     free(background);
 }
@@ -2765,15 +2854,24 @@ int main(int argc, char **argv)
         if ((!prefs.skin[0] || !skin_load(prefs.skin)) &&
             !skin_load("/moonshell-next/default.skn") && !skin_load("/fishell2/skins/default.skn"))
             skin_load("/moonshl2/internal/default.skn");
+        restore_top();
+        bool direct = argc > 1 && argv[1];
+        if (settings_setup_needed(direct, plugins.children))
+            initial_setup();
+        large = prefs.double_rows;
         wallpaper_load();
         skin_wallpaper(wallpaper_get());
-        restore_top();
         update_rows();
         if (argc > 1 && argv[1])
             launch_path(argv[1]);
         else {
             chdir("/");
             scan(NULL);
+        }
+        if (!direct && !plugins.children && prefs.boot_check && !plugins.disk_off) {
+            Alignment result = alignment_probe(plugins.disk_skip_half);
+            if (result == ALIGN_ERROR || result == ALIGN_MISSING)
+                notice = result == ALIGN_ERROR ? tr(UI_READ_ERROR) : "chk16bit.bin?";
         }
         keysSetRepeat(plugins.repeat_delay, plugins.repeat_rate);
         if (open_recent_on_start(&prefs, plugins.children, argc > 1 && argv[1])) {
@@ -3025,6 +3123,8 @@ int main(int argc, char **argv)
                 continue;
             notice = NULL;
             if (mode == FOLDER) {
+                if(k & (KEY_UP|KEY_DOWN|KEY_LEFT|KEY_RIGHT))
+                    menu_click(prefs.menu_click);
                 browser(k);
                 idle_since = systemCounterGetTicks();
             }

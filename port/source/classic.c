@@ -5,6 +5,7 @@
 #include "skin.h"
 #include "browser_font.inc"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 int classic_follow(int scroll, int selection, int length, int pitch)
@@ -400,4 +401,45 @@ void classic_options(uint16_t *top, uint16_t *bottom, Preferences *p, int tab, i
         option_box(bottom, x + 1, 171, 118, 18, 0xf7bd);
         center(bottom, x + 1, 174, 118, dark, translated(lang, i ? UI_APPLY : UI_BACK_OUT));
     }
+}
+
+static const int setup_y[] = {18, 44, 86, 108, 148, 174};
+int classic_setup_hit(int x, int y)
+{
+    if ((unsigned)x >= 256 || (unsigned)y >= 192)
+        return -1;
+    for (int i = 0; i < 6; i++)
+        if (abs(y - setup_y[i]) <= 10 && (i != 5 || x >= 168))
+            return i;
+    return -1;
+}
+
+void classic_setup(uint16_t *top, uint16_t *bottom, const Preferences *p, int current, bool failed)
+{
+    const Label fields[] = {UI_BOOT_CHECK, UI_CLICK, UI_SINGLE, UI_DOUBLE, UI_SKIP_SETUP};
+    const bool checked[] = {p->boot_check, p->menu_click, !p->double_rows, p->double_rows,
+                            !p->repeat_setup};
+    const char *name = "MoonShell-next";
+    unsigned lang = p->language;
+    line(top, 8, 6, 248, skin_ink(INK_HELP, light(top, 8, 12)), &name, false);
+    hint(top, 38, "L/R: ", translated(lang, UI_LANGUAGE));
+    hint(top, 54, "", translated(lang, UI_NAME));
+    hint(top, 84, "", translated(lang, UI_CHANGE));
+    hint(top, 100, "B: ", translated(lang, UI_BACK_OUT));
+    hint(top, 132, "START / SELECT: ", translated(lang, UI_APPLY));
+    if (failed)
+        hint(top, 160, "", translated(lang, UI_SAVE_ERR));
+    for (int i = 0; i < 5; i++) {
+        bool radio = i == 2 || i == 3;
+        int x = radio ? 17 : 8, y = setup_y[i] - 6;
+        skin_choice(bottom, x, y, radio, checked[i]);
+        unsigned color = skin_ink(INK_HELP, light(bottom, 30, y + 5));
+        const char *label = translated(lang, fields[i]);
+        line(bottom, x + 18, y, 250, color, &label, true);
+    }
+    hint(bottom, 60, "", translated(lang, UI_LIST));
+    option_box(bottom, 174, 164, 72, 20, 0xb18c);
+    option_box(bottom, 175, 165, 70, 18, 0xf79c);
+    center(bottom, 175, 168, 70, 0x8000, "OK");
+    option_box(bottom, current == 5 ? 169 : 2, setup_y[current] - 6, 3, 12, 0x83ff);
 }

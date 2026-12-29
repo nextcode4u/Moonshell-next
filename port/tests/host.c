@@ -338,6 +338,9 @@ int main(int argc, char **argv)
         assert(transport == skin_transport_ready());
     }
     puts("PASS skin loading and selection highlight");
+    assert(settings_setup_needed(false, false));
+    assert(!settings_setup_needed(true, false) && !settings_setup_needed(false, true));
+    prefs.boot_check = prefs.menu_click = true;
     prefs.history = prefs.start_recent = true;
     assert(open_recent_on_start(&prefs, false, false));
     assert(!open_recent_on_start(&prefs, true, false));
@@ -362,6 +365,10 @@ int main(int argc, char **argv)
     prefs.music = 33;
     assert(settings_save());
     assert(settings_save());
+    assert(!settings_setup_needed(false, false));
+    prefs.repeat_setup = true;
+    assert(settings_setup_needed(false, false) && !settings_setup_needed(true, false));
+    prefs.repeat_setup = prefs.boot_check = prefs.menu_click = false;
     prefs.start_recent = false;
     prefs.hide_readonly = prefs.hide_archive = prefs.hide_covers = false;
     prefs.hide_extensions = prefs.hide_nds = prefs.hide_sizes = prefs.hide_thumbnails = prefs.lock_folder = false;
@@ -377,6 +384,7 @@ int main(int argc, char **argv)
     prefs.music = 1;
     settings_load();
     assert(prefs.music == 33 && prefs.language == 3 && prefs.screen_timeout == 10);
+    assert(prefs.boot_check && prefs.menu_click && !prefs.repeat_setup);
     assert(prefs.start_recent && !prefs.history);
     assert(prefs.clock_style == 2 && prefs.clock_background == 1);
     assert(prefs.clock_twelve && prefs.clock_delay == 30);

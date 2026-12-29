@@ -45,6 +45,9 @@ int main(int argc, char **argv)
             classic_quick(bottom, i, i % 4);
             classic_memo(top, i, 1, false, "MoonMemo_sample.bmp", translated(i, UI_SAVED_OK));
             Preferences draft = {.language = i};
+            classic_setup(top,bottom,&draft,i%6,false);
+            assert(classic_setup_hit(203,175)==5);
+            assert(classic_setup_hit(12,175)==-1);
             for (int tab = 0; tab < 4; tab++) {
                 OptionPage group = option_page(false, tab);
                 for (int j = 0; j < group.count; j++)

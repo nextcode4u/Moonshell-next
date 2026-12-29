@@ -8,7 +8,8 @@
     }
 OptionPage option_page(bool compact, int tab)
 {
-    static const Label global[] = {UI_LANGUAGE, UI_CLASSIC, UI_START_RECENT, UI_NAVIGATE};
+    static const Label global[] = {UI_LANGUAGE, UI_CLASSIC,    UI_START_RECENT,
+                                   UI_NAVIGATE, UI_BOOT_CHECK, UI_CLICK};
     static const Label list[] = {UI_EXTENSIONS, UI_NDS_FILES, UI_FILE_SIZE,
                                  UI_THUMBNAILS, UI_HIDDEN,    UI_SYSTEM,
                                  UI_EMPTY,      UI_READONLY,  UI_ARCHIVE};
@@ -20,7 +21,7 @@ OptionPage option_page(bool compact, int tab)
     static const Label files[] = {UI_EXTENSIONS, UI_NDS_FILES, UI_FILE_SIZE,
                                   UI_THUMBNAILS, UI_NAVIGATE,  UI_START_RECENT};
     static const Label display[] = {UI_CLOCK_DELAY, UI_CLOCK_FORMAT, UI_CLOCK_STYLE, UI_CLOCK_BG,
-                                    UI_CLASSIC};
+                                    UI_CLASSIC,     UI_BOOT_CHECK,   UI_CLICK};
     static const OptionPage small[] = {PAGE(general), PAGE(files), PAGE(display)};
     if (tab < 0 || tab >= (compact ? 3 : 4))
         return (OptionPage){0};
@@ -31,6 +32,10 @@ OptionPage option_page(bool compact, int tab)
 static bool *flag(Preferences *p, Label id)
 {
     switch (id) {
+    case UI_BOOT_CHECK:
+        return &p->boot_check;
+    case UI_CLICK:
+        return &p->menu_click;
     case UI_HIDDEN:
         return &p->show_hidden;
     case UI_START_RECENT:
@@ -112,7 +117,9 @@ const char *option_value(Preferences *p, Label id, char text[12], int *check)
     bool *value = flag(p, id);
     *check = -1;
     if (value) {
-        *check = id == UI_HIDDEN || id == UI_START_RECENT ? *value : !*value;
+        *check = id == UI_HIDDEN || id == UI_START_RECENT || id == UI_CLICK || id == UI_BOOT_CHECK
+                     ? *value
+                     : !*value;
         return translated(l, *check ? UI_ON : UI_OFF);
     }
     switch (id) {
