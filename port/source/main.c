@@ -2316,7 +2316,22 @@ static void wallpaper_prompt(bool reset)
     printf("A OK");
     consoleSetCursor(&bottom, 20, 20);
     printf("B %s", tr(UI_BACK_OUT));
+    unsigned layout = 0, pastel = 0;
+    bool redraw = !reset;
     for (;;) {
+        if (redraw) {
+            control_box(8, 32, 240, 40, 0xaca4);
+            control_box(8, 80, 240, 48, 0xaca4);
+            consoleSetCursor(&bottom, 2, 6);
+            printf("Y  %-14s%-10s", tr(layout ? UI_SPAN_WALL : UI_REPEAT_WALL),
+                   layout == 2 ? "+ 72 px" : "");
+            consoleSetCursor(&bottom, 2, 11);
+            printf("X  %s", tr(UI_PASTEL));
+            consoleSetCursor(&bottom, 2, 13);
+            printf("[%c] %-9s [%c] %-8s", pastel & 1 ? 'x' : ' ', tr(UI_TOP_WALL),
+                   pastel & 2 ? 'x' : ' ', tr(UI_LOW_WALL));
+            redraw = false;
+        }
         swiWaitForVBlank();
         scanKeys();
         unsigned keys = keysDown();
@@ -2325,14 +2340,33 @@ static void wallpaper_prompt(bool reset)
         if (keys & KEY_TOUCH) {
             touchPosition p;
             touchRead(&p);
+            if (!reset && p.px >= 8 && p.px < 248) {
+                if (p.py >= 32 && p.py < 72)
+                    keys = KEY_Y;
+                if (p.py >= 96 && p.py < 128) {
+                    pastel ^= p.px < 128 ? 1 : 2;
+                    redraw = true;
+                    continue;
+                }
+                if (p.py >= 80 && p.py < 96)
+                    keys = KEY_X;
+            }
             int hit = skin_confirm_hit(p.px, p.py);
             if (hit < 0)
                 return;
             if (hit > 0)
                 keys = KEY_A;
         }
+        if (!reset && (keys & (KEY_X | KEY_Y))) {
+            if (keys & KEY_Y)
+                layout = (layout + 1) % 3;
+            if (keys & KEY_X)
+                pastel = (pastel + 1) % 4;
+            redraw = true;
+            continue;
+        }
         if (keys & KEY_A) {
-            bool saved = wallpaper_set(reset ? NULL : picture_frame());
+            bool saved = reset ? wallpaper_set(NULL) : picture_wallpaper(layout, pastel);
             skin_wallpaper(wallpaper_get());
             notice = tr(saved ? UI_SAVED : UI_FAILED);
             return;

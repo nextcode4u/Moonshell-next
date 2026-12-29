@@ -175,3 +175,6 @@ LABEL(UI_EDIT_NOTE,22,"Edit memo","Editar nota","Modifier","Bearbeiten","Modific
 LABEL(UI_BOOT_CHECK,25,"SD check on boot","Verificar SD","Verifier la SD","SD-Test beim Start","Verifica SD","Verificar SD","SD bij opstart","SD-tarkistus")
 LABEL(UI_CLICK,25,"Menu clicks","Sonido del menu","Clics du menu","Menutoene","Suoni menu","Som do menu","Menugeluiden","Valikkoaanet")
 LABEL(UI_SKIP_SETUP,25,"Skip setup next time","No volver a mostrar","Ne plus afficher","Nicht mehr zeigen","Non mostrare ancora","Nao mostrar de novo","Niet meer tonen","Ohita ensi kerralla")
+LABEL(UI_REPEAT_WALL,12,"Repeat","Repetir","Repeter","Wiederholen","Ripeti","Repetir","Herhaal","Toista")
+LABEL(UI_SPAN_WALL,12,"Span","Extender","Etendre","Spannen","Estendi","Estender","Spreiden","Laajenna")
+LABEL(UI_PASTEL,12,"Pastel","Pastel","Pastel","Pastell","Pastello","Pastel","Pastel","Pastelli")

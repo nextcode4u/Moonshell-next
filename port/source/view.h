@@ -3,7 +3,6 @@
 bool picture_expanded(void);
 bool picture_open(const char *path);
 void picture_close(void);
-const unsigned short *picture_frame(void);
 void picture_draw(unsigned zoom, int dx, int dy);
 
 #include <stdint.h>
@@ -12,3 +11,4 @@ bool picture_preview(const char *path, uint16_t *screen);
 
 extern unsigned picture_count, picture_index;
 bool picture_move(int step);
+bool picture_wallpaper(unsigned layout, unsigned pastel);

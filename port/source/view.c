@@ -1,5 +1,6 @@
 #include <nds.h>
 #include "view.h"
+#include "wallpaper.h"
 #include "launch.h"
 #include "expansion.h"
 #include "gallery.h"
@@ -258,7 +259,13 @@ bool picture_move(int step)
     return true;
 }
 
-const unsigned short *picture_frame(void) { return bgGetGfxPtr(bg); }
+
+bool picture_wallpaper(unsigned layout, unsigned pastel)
+{
+    if (!layout)
+        return wallpaper_apply(bgGetGfxPtr(bg), false, pastel);
+    return wallpaper_span(pixels, original_width, original_height, orientation, layout == 2, pastel);
+}
 
 void picture_close(void)
 {
