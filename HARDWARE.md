@@ -117,7 +117,7 @@ Record the card and launcher, then run the same track with SlowDiskAccess disabl
 - Drag out of a menu item before releasing. Check that it does not launch. Use B to cancel.
 - Play a WAV with no cover. Check the current track marker, pause with A, then press Y and verify the list clears. B stops playback.
 - In Options, turn off Classic browser under Global and save. Check the compact layout, then restore the classic view.
-- Open file 02 and press START, then A. Return to the list and check both screens. Restart the player, check the wallpaper again, then use START → Restore wallpaper → A. Verify your original image is intact.
+- Open file 02 and press START, then A. Return to the list and check both screens. Restart the player, check the wallpaper again, then use START → Restore wallpaper → A. Verify your original image is intact. Repeat with Y twice for Span + 72 px. Tap Bottom and check that only the lower panel lightens.
 
 ### Memo and settings
 

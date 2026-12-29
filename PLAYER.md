@@ -71,8 +71,14 @@ draft. Tap **Cancel** or press B to abandon it. START opens Playback checks.
 
 ### Set a wallpaper
 
-Open a picture, zoom or pan to frame it, then press **START → A**. The visible
-picture becomes the background on both browser screens. To undo it, press
+Open a picture and press **START**. Choose a layout with **Y** or tap the layout row.
+
+- **Repeat** uses your current zoom and pan on both screens.
+- **Span** centers and crops the decoded picture to fill both screens. For large images this may use a reduced preview.
+- **Span + 72 px** skips the strip behind the hinge.
+
+Tap **Top** or **Bottom** to lighten that screen, or cycle the combinations with **X**.
+Press **A** to save or **B** to cancel. To undo a saved change, press
 **START → Restore wallpaper → A** in the classic browser. While a wallpaper
 is active, press **Y** in the START menu to open Clock.
 
