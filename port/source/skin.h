@@ -54,7 +54,7 @@ bool skin_order_ready(unsigned mode);
 bool skin_order(uint16_t *dst, unsigned mode);
 void skin_music(uint16_t *dst, bool paused);
 
-enum { PAGE_WALL = 5, SAVE_WALL, LOAD_WALL, APP_WALL, APP_TOP, BOOK_PREVIEW, WALL_COUNT };
+enum { PAGE_WALL = 5, SAVE_WALL, LOAD_WALL, APP_WALL, APP_TOP, BOOK_PREVIEW, MEMO_TOP, MEMO_BOTTOM, CUSTOM_TOP, CUSTOM_BOTTOM, WALL_COUNT };
 void skin_panel(uint16_t *dst, unsigned panel);
 bool skin_slot(uint16_t *dst, unsigned slot, bool selected);
 bool skin_app_row(uint16_t *dst, unsigned row, bool selected);
@@ -67,3 +67,7 @@ bool skin_classic_clock(uint16_t *dst, bool playing, const char *date, const cha
 bool skin_system_menu(uint16_t *dst, int selected);
 void skin_scroll_at(uint16_t *dst, int count, int rows, int cursor, int start);
 int scroll_target_at(int cursor, int count, int rows, int y, int start);
+
+bool skin_page(uint16_t *dst, unsigned id);
+void skin_choice(uint16_t *dst, int x, int y, bool radio, bool on);
+void skin_memo_info(uint16_t *dst);

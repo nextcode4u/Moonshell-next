@@ -29,6 +29,8 @@
 #include "splash.h"
 #include "calendar.h"
 #include "classic.h"
+#include "memo.h"
+static bool memo_name(const char *name);
 #include "wallpaper.h"
 #include "settings.h"
 #include "order.h"
@@ -935,6 +937,8 @@ static void draw(void)
         printf("\n X 200%%  Y 50%%");
         if (!prefs.compact_browser && !plugins.children)
             printf("\n START %s", tr(UI_SET_WALL));
+        if (!prefs.compact_browser && !plugins.children && count && memo_name(items[cursor].name))
+            printf("\n SELECT %s", tr(UI_EDIT_NOTE));
         if (zoom)
             printf("\n %u%%", zoom);
         if (picture_count)
@@ -2240,6 +2244,124 @@ static void wallpaper_prompt(bool reset)
     }
 }
 
+static bool memo_name(const char *name)
+{
+    const char *ext = strrchr(name,'.');
+    return ext && !strcasecmp(ext, ".bmp") &&
+           (!strncasecmp(name,"MoonMemo_",9) || !strncasecmp(name,"FishMemo_",9));
+}
+
+static void memo_editor(const char *source)
+{
+    MemoPage *page = malloc(sizeof *page), *previous = malloc(sizeof *previous);
+    if (!page || !previous) {
+        notice = tr(UI_MEMORY);
+        goto done;
+    }
+    memo_blank(page);
+    if (source) {
+        FILE *in = fopen(source, "rb");
+        bool loaded = in && memo_read(page, in);
+        if (in) fclose(in);
+        if (!loaded) {
+            notice = tr(UI_BAD_PHOTO);
+            goto done;
+        }
+    }
+    char stamp[21] = "0000-00-00_00-00-00", name[MEMO_NAME];
+    time_t now = time(NULL);
+    struct tm *local = localtime(&now);
+    if (local) strftime(stamp,sizeof stamp,"%Y-%m-%d_%H-%M-%S",local);
+    snprintf(name,sizeof name,"MoonMemo_%s.bmp",stamp);
+    consoleSelect(&top);
+    consoleClear();
+    consoleSelect(&bottom);
+    consoleClear();
+    uint16_t *background = malloc(256*192*sizeof *background);
+    if (background && !skin_page(background,MEMO_TOP))
+        skin_draw(background,false,-1);
+    bool first = !source && skin_page(sub,MEMO_BOTTOM);
+    if (!first) memcpy(sub,page->pixels,sizeof page->pixels);
+    bool undo = false, drawing = false, thick = false, confirm = false, redraw = true;
+    int x = 0, y = 0, color = 0;
+    const uint16_t palette[] = {0x8000,0x801f,0x83e0,0xfc00};
+    Label status = source ? UI_SAVE_COPY : UI_MEMO;
+    for (;;) {
+        if (redraw) {
+            if (background)
+                memcpy(wall,background,256*192*sizeof *background);
+            else
+                skin_draw(wall,false,-1);
+            classic_memo(wall,prefs.language,color,thick,name,tr(status));
+            redraw = false;
+        }
+        swiWaitForVBlank();
+        scanKeys();
+        unsigned k=keysDown(), held=keysHeld();
+        if (held & KEY_TOUCH) {
+            touchPosition point;
+            touchRead(&point);
+            if (point.px >= MEMO_W || point.py >= MEMO_H) continue;
+            if (!drawing) {
+                if (first) {
+                    memcpy(sub,page->pixels,sizeof page->pixels);
+                    first = false;
+                }
+                memcpy(previous,page,sizeof *page);
+                undo = drawing = true;
+                x=point.px; y=point.py;
+                confirm=false;
+                status=UI_SAVE_COPY;
+            }
+            bool erase = held & (KEY_L | KEY_R);
+            memo_stroke(page,sub,x,y,point.px,point.py,erase ? 0xffff : palette[color],
+                        erase ? 5 : thick ? 2 : 0);
+            x=point.px; y=point.py;
+            continue;
+        }
+        if (drawing) {
+            drawing = false;
+            redraw = true;
+        }
+        if (!k) continue;
+        if (k & KEY_START) {
+            if (!page->dirty || confirm) break;
+            confirm = redraw = true;
+            status=UI_DISCARD;
+            continue;
+        }
+        confirm = false;
+        status = page->dirty || source ? UI_SAVE_COPY : UI_MEMO;
+        if (k & KEY_SELECT && undo) {
+            MemoPage *swap=page;
+            page=previous;
+            previous=swap;
+            memcpy(sub,page->pixels,sizeof page->pixels);
+        }
+        if (k & KEY_DOWN) color=0;
+        if (k & KEY_LEFT) color=1;
+        if (k & KEY_UP) color=2;
+        if (k & KEY_RIGHT) color=3;
+        if (k & KEY_X) thick=true;
+        if (k & KEY_Y) thick=false;
+        if (k & (KEY_A | KEY_B)) {
+            if (!page->dirty || memo_empty(page)) break;
+            if (memo_save(page,stamp,name)) {
+                scan(name);
+                notice=tr(UI_SAVED_OK);
+                break;
+            }
+            status=UI_FAILED;
+        }
+        redraw=true;
+    }
+    free(background);
+done:
+    free(page);
+    free(previous);
+    selected_row=-2;
+}
+
 static bool system_menu(void)
 {
     int selected = -1;
@@ -2289,7 +2411,7 @@ static bool system_menu(void)
         if (!(k & KEY_A) || selected < 0)
             continue;
         if (selected == 0)
-            recents(false);
+            memo_editor(NULL);
         else if (selected == 1) {
             prefs.double_rows = large = !large;
             update_rows();
@@ -2754,6 +2876,15 @@ int main(int argc, char **argv)
                 }
             } else
                 select_hold = 0;
+            if (mode == IMAGE && !plugins.children && !prefs.compact_browser && count &&
+                (k & KEY_SELECT) && memo_name(items[cursor].name)) {
+                char name[MEDIA_PATH];
+                snprintf(name, sizeof name, "%s", items[cursor].name);
+                back();
+                memo_editor(name);
+                draw();
+                continue;
+            }
             bool menu_exit = false;
             if (mode == FOLDER && count && !plugins.children && !prefs.compact_browser &&
                 (k & KEY_SELECT) && !(keysHeld() & (KEY_L | KEY_R))) {

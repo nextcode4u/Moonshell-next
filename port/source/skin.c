@@ -77,6 +77,7 @@ enum {
     CHECK_ON,
     SYSTEM_BG,
     SYSTEM_BAR,
+    MEMO_INFO,
     ERROR_BG,
     CONFIRM,
     CANCEL,
@@ -148,6 +149,7 @@ static const struct {
     {"cmps_ChkOn.tgf", 13, 13},
     {"SysMenu_BG.tgf", 256, 192},
     {"SysMenu_SelectBar.tgf", 160, 24},
+    {"MemoEdit_FileInfoBG.tgf", 256, 32},
     {"ErrorDialogBG.tgf", 192, 78},
     {"cmps_Ok.tgf", 16, 16},
     {"cmps_Cancel.tgf", 16, 15},
@@ -714,9 +716,11 @@ static unsigned char *panel_data(unsigned id)
             return NULL;
         }
     }
-    unsigned char *raw = malloc(RAW);
-    bool valid = raw && stbi_zlib_decode_buffer((char *)raw, RAW, (char *)packed, l->size) == RAW &&
-                 word(raw) == (256u | (192u << 16));
+    unsigned height = id == CUSTOM_BOTTOM ? 512 : 192;
+    int size = 8 + 512 * height;
+    unsigned char *raw = malloc(size);
+    bool valid = raw && stbi_zlib_decode_buffer((char *)raw, size, (char *)packed, l->size) == size &&
+                 word(raw) == (256u | (height << 16));
     if (!l->data)
         free(packed);
     if (!valid) {
@@ -801,7 +805,7 @@ static bool unpack(FILE *f, long length, uint16_t *pair, Art *art)
                 continue;
             }
             import_layer(art, f, key, dir[name], size, stored, offset);
-            if (size != RAW)
+            if (size != RAW && size != 8 + 512 * 512)
                 continue;
             int setup = dir[name] == 16 && !memcmp(key, "Setup_BG_Top.b15", 16)      ? 0
                         : dir[name] == 19 && !memcmp(key, "Setup_BG_Bottom.b15", 19) ? 1
@@ -810,10 +814,14 @@ static bool unpack(FILE *f, long length, uint16_t *pair, Art *art)
                 setup = 2 + style;
             static const char *walls[] = {"TV_PageBG.b15", "TV_Bookmark_SaveBG.b15",
                                           "TV_Bookmark_LoadBG.b15", "Launch_BGBottom.b15",
-                                          "Launch_BGTop.b15", "TV_Bookmark_PreviewBG.b15"};
+                                          "Launch_BGTop.b15", "TV_Bookmark_PreviewBG.b15",
+                                          "MemoEdit_BGTop.b15", "MemoEdit_BGBottom.b15",
+                                          "Custom_TopMsg.b15", "Custom_BG.b15"};
             for (unsigned j = 0; j < sizeof walls / sizeof *walls; j++)
                 if (dir[name] == strlen(walls[j]) && !memcmp(key, walls[j], dir[name]))
                     setup = PAGE_WALL + j;
+            if ((setup == CUSTOM_BOTTOM) != (size != RAW))
+                continue;
             if (setup >= 0) {
                 if (!art->setup[setup].size) {
                     art->offset[setup] = offset;
@@ -1133,4 +1141,41 @@ bool skin_browser_clock(uint16_t *dst, unsigned year, unsigned month, unsigned d
                         unsigned minute)
 {
     return skin_browser_time(dst, year, month, day, hour, minute, false);
+}
+
+bool skin_page(uint16_t *dst, unsigned id)
+{
+    if (id >= WALL_COUNT)
+        return false;
+    unsigned char *raw = panel_data(id);
+    if (!raw)
+        return false;
+    for (unsigned i=0;i<PIXELS;i++)
+        dst[i] = 0x8000 | half(raw+8+2*i);
+    free(raw);
+    return true;
+}
+
+void skin_choice(uint16_t *dst, int x, int y, bool radio, bool on)
+{
+    int off = radio ? RADIO_OFF : CHECK_OFF;
+    int selected = radio ? RADIO_ON : CHECK_ON;
+    int overlay = radio ? RADIO_OVERLAY : CHECK_OVERLAY;
+    if (x<0 || y<0 || x>243 || y>179)
+        return;
+    if (on && !active.part[selected].data && active.part[overlay].data) {
+        part(off,dst,x,y);
+        part(overlay,dst,x,y);
+    } else if (!part(on ? selected : off,dst,x,y)) {
+        fill_box(dst,x,y,12,12,0xa94a);
+        fill_box(dst,x+1,y+1,10,10,0xffff);
+        if (on)
+            fill_box(dst,x+3,y+3,6,6,0xaee4);
+    }
+}
+
+void skin_memo_info(uint16_t *dst)
+{
+    if (!part(MEMO_INFO,dst,0,160))
+        fill_box(dst,0,160,256,32,0x9ce7);
 }

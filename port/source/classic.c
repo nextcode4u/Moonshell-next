@@ -161,7 +161,7 @@ void classic_dim(uint16_t *dst)
 
 void classic_menu(uint16_t *dst, int selected, unsigned language, bool large)
 {
-    const Label items[] = {UI_RECENT, large ? UI_SINGLE : UI_DOUBLE, UI_OPTIONS,
+    const Label items[] = {UI_MEMO, large ? UI_SINGLE : UI_DOUBLE, UI_OPTIONS,
                            skin_custom() ? UI_RESET_WALL : UI_CLOCK, UI_EXIT};
     classic_dim(dst);
     bool native = skin_system_menu(dst, selected);
@@ -291,4 +291,30 @@ void classic_quick(uint16_t *screen, unsigned language, int selection)
         center(screen, QUICK_X+1, y+6, QUICK_W-2, !row ? 0xbdef : selected ? 0x8000 : 0xffff,
                translated(language, commands[row]));
     }
+}
+
+void classic_memo(uint16_t *dst, unsigned language, int color, bool thick,
+                  const char *name, const char *status)
+{
+    hint(dst, 6, "", translated(language, UI_MEMO));
+    const char *keys[] = {"D","L","U","R"};
+    unsigned colors[] = {0x8000,0x801f,0x83e0,0xfc00};
+    for (int i=0; i<4; i++) {
+        int x=8+i*38;
+        unsigned ink=skin_ink(INK_HELP,light(dst,x,33));
+        line(dst,x,27,240,ink,&keys[i],false);
+        for (int j=0;j<12;j++)
+            for (int k=0;k<18;k++)
+                dst[(27+j)*256+x+10+k] = !j || !k || j==11 || k==17 ?
+                    (i==color ? 0xfc00 : 0xbdef) : colors[i];
+    }
+    const char *pen = thick ? "X [=]   Y  -" : "X  =    Y [-]";
+    line(dst,8,45,240,skin_ink(INK_HELP,light(dst,8,50)),&pen,false);
+    hint(dst,63,"A / B: ",translated(language,UI_SAVE_NOTE));
+    hint(dst,81,"SELECT: ",translated(language,UI_UNDO));
+    hint(dst,99,"L / R: ",translated(language,UI_ERASE));
+    hint(dst,130,"START x2: ",translated(language,UI_DISCARD));
+    skin_memo_info(dst);
+    line(dst,8,163,250,0xffff,&status,true);
+    line(dst,8,177,250,0xffff,&name,false);
 }
