@@ -42,3 +42,6 @@ bool label_bitmap(uint16_t *screen, unsigned x, unsigned y, unsigned height, uns
 bool reader_cell(uint16_t *screen, unsigned x, unsigned y, const char *text);
 void reader_language(unsigned language);
 unsigned reader_advance(unsigned code, unsigned original);
+
+// Borrowed bitmap, valid until the next glyph request.
+const uint16_t *reader_browser_glyph(unsigned code, unsigned *width);

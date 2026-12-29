@@ -154,3 +154,5 @@ LABEL(UI_CLOCK_STYLE,19,"Clock style","Estilo de reloj","Style horloge","Uhrstil
 LABEL(UI_CLOCK_BG,19,"Clock background","Fondo del reloj","Fond horloge","Uhrhintergrund","Sfondo orologio","Fundo do relogio","Klokachtergrond","Kellon tausta")
 LABEL(UI_TOP_WALL,8,"Top","Arriba","Haut","Oben","Alto","Superior","Boven","Yla")
 LABEL(UI_LOW_WALL,8,"Bottom","Abajo","Bas","Unten","Basso","Inferior","Onder","Ala")
+LABEL(UI_CLASSIC,19,"Classic browser","Vista clasica","Vue classique","Klassische Liste","Vista classica","Vista classica","Klassieke lijst","Perinteinen lista")
+LABEL(UI_SYSTEM_MENU,19,"System menu","Menu del sistema","Menu systeme","Systemmenu","Menu di sistema","Menu do sistema","Systeemmenu","Jarjestelmavalikko")

@@ -1,0 +1,261 @@
+#include "classic.h"
+#include "calendar.h"
+#include "labels.h"
+#include "reader.h"
+#include "skin.h"
+#include "browser_font.inc"
+#include <stdio.h>
+#include <string.h>
+
+int classic_follow(int scroll, int selection, int length, int pitch)
+{
+    if (selection < 0 || selection >= length || pitch <= 0)
+        return 0;
+    int top = selection * pitch;
+    if (scroll > top)
+        scroll = top;
+    if (scroll < top + pitch - 192)
+        scroll = top + pitch - 192;
+    if (scroll > length * pitch - 192)
+        scroll = length * pitch - 192;
+    return scroll > 0 ? scroll : 0;
+}
+
+int classic_hit(int scroll, int y, int length, int pitch)
+{
+    if (y < 0 || y >= 192 || pitch <= 0 || scroll < 0)
+        return -1;
+    int index = (scroll + y) / pitch;
+    return index < length ? index : -1;
+}
+
+int classic_menu_hit(int x, int y)
+{
+    if (x < 48 || x >= 208 || y < 36 || y >= 156)
+        return -1;
+    return (y - 36) / 24;
+}
+
+// UI labels use paired tile IDs. Filenames use UTF-8 and the active reader font.
+static int line(uint16_t *dst, int x, int y, int limit, unsigned color, const char **ptr, bool ui)
+{
+    int start = x;
+    const char *s = *ptr;
+    while (*s) {
+        const char *next = s;
+        const uint16_t *bitmap = NULL;
+        const unsigned char *tile = NULL;
+        unsigned w = 8;
+        if (ui && (unsigned char)*s >= 128 && s[1]) {
+            unsigned id = ((unsigned char)s[0] - 128) * 128 + (unsigned char)s[1] - 128;
+            tile = label_rows(id);
+            next += 2;
+        } else {
+            unsigned c = label_char(&next);
+            bitmap = reader_browser_glyph(c, &w);
+            if (!bitmap) {
+                if (c < 32 || c > 126)
+                    c = '?';
+                w = alphabet[c - 32][0];
+                bitmap = alphabet[c - 32] + 1;
+            }
+        }
+        if (x + (int)w > limit)
+            break;
+        if (dst) {
+            for (int j = 0; j < 12; j++) {
+                if ((unsigned)(y + j) >= 192)
+                    continue;
+                for (unsigned k = 0; k < w && k < 16; k++) {
+                    bool set = tile ? j >= 2 && j < 10 && (tile[j - 2] & (128 >> k))
+                                    : bitmap && (bitmap[j] & (1u << k));
+                    if (set && (unsigned)(x + (int)k) < 256)
+                        dst[(y + j) * 256 + x + k] = color;
+                }
+            }
+        }
+        x += w;
+        s = next;
+    }
+    *ptr = s;
+    return x - start;
+}
+
+static void center(uint16_t *dst, int x, int y, int w, unsigned ink, const char *s)
+{
+    const char *p = s;
+    int len = line(NULL, 0, 0, w, 0, &p, true);
+    line(dst, x + (w - len) / 2, y, x + w, ink, &s, true);
+}
+
+static bool light(const uint16_t *dst, int x, int y)
+{
+    unsigned sum = 0;
+    for (int i = 0; i < 8; i++) {
+        unsigned c = dst[y * 256 + x + i * 12];
+        sum += (c & 31) + 2 * ((c >> 5) & 31) + ((c >> 10) & 31);
+    }
+    return sum > 8 * 62;
+}
+
+void classic_row(uint16_t *dst, int y, unsigned kind, bool large, bool selected, bool playing,
+                 const char *name, unsigned bytes, bool sizes)
+{
+    bool pale = skin_classic_row(dst, y, kind, large, selected, playing);
+    unsigned ink = skin_text(pale, kind == 0, selected);
+    int x = large ? 36 : 22, mid = y + (large ? 11 : 3);
+    int right = 240;
+    if (sizes && kind) {
+        char size[24];
+        if (bytes < 1024)
+            snprintf(size, sizeof size, "%uByte", bytes);
+        else if (bytes < 1048576)
+            snprintf(size, sizeof size, "%uKB", bytes >> 10);
+        else
+            snprintf(size, sizeof size, "%uMB", bytes >> 20);
+        const char *s = size;
+        int width = line(NULL, 0, 0, 68, ink, &s, false);
+        s = size;
+        if (!playing || width <= 29)
+            line(dst, right - width, mid, right, ink, &s, false);
+        right -= width + 5;
+    }
+    if (playing)
+        right = 185;
+    const char *end = name;
+    if (large)
+        line(NULL, x, 0, right, ink, &end, false);
+    if (large && *end) {
+        line(dst, x, y + 4, right, ink, &name, false);
+        line(dst, x, y + 18, right, ink, &name, false);
+    } else {
+        line(dst, x, mid, right, ink, &name, false);
+    }
+}
+
+// Separable 1:2:1 blur and half brightness. Keep only two source scanlines.
+void classic_dim(uint16_t *dst)
+{
+    static uint16_t ring[2][256];
+    for (int y = 0; y < 192; y++) {
+        uint16_t *cur = ring[y & 1];
+        memcpy(cur, dst + y * 256, sizeof ring[0]);
+        const uint16_t *lines[] = {y ? ring[1 - (y & 1)] : cur, cur,
+                                   y == 191 ? cur : dst + (y + 1) * 256};
+        for (int x = 0; x < 256; x++) {
+            int left = x ? x - 1 : x, right = x == 255 ? x : x + 1;
+            unsigned color = 0x8000;
+            for (unsigned b = 0; b <= 10; b += 5) {
+                unsigned sum = 0;
+                for (int j = 0; j < 3; j++) {
+                    const uint16_t *r = lines[j];
+                    sum += (j == 1 ? 2 : 1) * (((r[left] >> b) & 31) + 2 * ((r[x] >> b) & 31) +
+                                               ((r[right] >> b) & 31));
+                }
+                color |= (sum >> 5) << b;
+            }
+            dst[y * 256 + x] = color;
+        }
+    }
+}
+
+void classic_menu(uint16_t *dst, int selected, unsigned language, bool large)
+{
+    const Label items[] = {UI_RECENT, large ? UI_SINGLE : UI_DOUBLE, UI_OPTIONS, UI_CLOCK, UI_EXIT};
+    classic_dim(dst);
+    bool native = skin_system_menu(dst, selected);
+    const char *title = "MoonShell-next";
+    line(dst, 8, 6, 242, 0xffff, &title, false);
+    for (int i = 0; i < 5; i++) {
+        int y = 42 + i * 24;
+        unsigned ink =
+            skin_ink(i == selected ? INK_MENU_SELECTED : INK_MENU, light(dst, 76, y + 5));
+        center(dst, 50, y, 156, ink, translated(language, items[i]));
+    }
+    if (!native) {
+        for (unsigned y = 163; y < 184; y++)
+            for (unsigned x = 170; x < 246; x++)
+                dst[y * 256 + x] = x == 170 || x == 245 || y == 163 || y == 183 ? 0xb18c : 0xfbdc;
+        center(dst, 171, 168, 74, 0x8000, translated(language, UI_BACK_OUT));
+    }
+}
+
+static void hint(uint16_t *dst, int y, const char *prefix, const char *label)
+{
+    unsigned ink = skin_ink(INK_HELP, light(dst, 8, y + 5));
+    int width = line(dst, 8, y, 248, ink, &prefix, false);
+    line(dst, 8 + width, y, 248, ink, &label, true);
+}
+
+void classic_help(uint16_t *dst, unsigned language, bool child, const char *path, const char *name,
+                  const char *notice)
+{
+    skin_classic_wall(dst, false);
+    unsigned ink = skin_ink(INK_HELP, light(dst, 8, 15));
+    line(dst, 8, 9, 165, ink, &path, false);
+    hint(dst, 38, "", translated(language, UI_OPEN));
+    hint(dst, 53, "START: ", translated(language, child ? UI_EXIT : UI_SYSTEM_MENU));
+    if (!child) {
+        hint(dst, 82, "SELECT: ", translated(language, UI_OPTIONS));
+        hint(dst, 97, "L + SELECT: ", translated(language, UI_RECENT));
+        hint(dst, 112, "R + SELECT: ", translated(language, UI_APPS));
+        hint(dst, 137, "X: ", translated(language, UI_HIDDEN));
+        hint(dst, 152, "Y: ", translated(language, UI_SYSTEM));
+    }
+    if (notice)
+        hint(dst, 174, "", notice);
+    else
+        line(dst, 8, 174, 248, skin_ink(INK_HELP, light(dst, 8, 179)), &name, false);
+}
+
+void classic_time(uint16_t *dst, int year, int month, int day, int hour, int minute, int second,
+                  bool twelve, bool music)
+{
+    char date[32], time[32];
+    snprintf(date, sizeof date, "%04d/%02d/%02d", year, month, day);
+    snprintf(time, sizeof time, "%s%02u:%02d:%02d", twelve ? (hour < 12 ? "AM" : "PM") : "",
+             clock_hour(hour, twelve), minute, second);
+    if (!skin_classic_clock(dst, music, date, time)) {
+        unsigned top = music ? 78 : 8;
+        for (unsigned y = 0; y < 32; y++)
+            for (unsigned x = 0; x < 80; x++) {
+                unsigned u = x < 40 ? x : 79 - x, v = y < 16 ? y : 31 - y;
+                if (u + v >= 3)
+                    dst[(top + y) * 256 + 172 + x] = !u || !v || u + v == 3 ? 0xbd49 : 0xf79b;
+            }
+        center(dst, 172, music ? 80 : 10, 80, 0x8000, date);
+        center(dst, 172, music ? 94 : 24, 80, 0x8000, time);
+    }
+}
+
+void classic_music(uint16_t *dst, unsigned language, const char *filename, const char *title,
+                   const char *artist, unsigned seconds, unsigned total, unsigned rate,
+                   unsigned volume, bool paused, bool all)
+{
+    skin_classic_wall(dst, false);
+    for (int i = 0; i < 256 * 68; i++)
+        dst[i] = 0x8000 | ((dst[i] & 0x739c) >> 2);
+    const char *name = *title ? title : filename;
+    line(dst, 8, 3, 248, 0xffff, &name, false);
+    line(dst, 8, 17, 248, 0xffff, &artist, false);
+    char text[64];
+    const char *s = text;
+    snprintf(text, sizeof text, "%uHz", rate);
+    line(dst, 8, 31, 124, 0xffff, &s, false);
+    s = translated(language, paused ? UI_PAUSED : UI_ONE);
+    line(dst, 8, 45, 120, 0xffff, &s, true);
+    snprintf(text, sizeof text, "%u%%  %02u:%02u / %02u:%02u", volume * 100 / 127, seconds / 60,
+             seconds % 60, total / 60, total % 60);
+    s = text;
+    int width = line(NULL, 0, 0, 126, 0, &s, false);
+    s = text;
+    line(dst, 248 - width, 45, 248, 0xffff, &s, false);
+    unsigned fill = total && seconds < total ? (uint64_t)seconds * 240 / total : total ? 240 : 0;
+    for (unsigned x = 0; x < 240; x++)
+        for (int y = 61; y < 64; y++)
+            dst[y * 256 + x + 8] = x < fill ? 0xffff : 0xa108;
+    hint(dst, 82, "A: ", translated(language, paused ? UI_PLAY : UI_PAUSE));
+    hint(dst, 97, "B: ", translated(language, UI_STOP));
+    hint(dst, 127, "X: ", translated(language, all ? UI_SONGS : UI_FILE_FOLDER));
+    hint(dst, 142, "Y: ", translated(language, UI_CONTROLS));
+}

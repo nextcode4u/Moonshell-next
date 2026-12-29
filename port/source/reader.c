@@ -558,3 +558,12 @@ bool reader_cell(uint16_t *screen, unsigned x, unsigned y, const char *text)
                 screen[(y + j * 8 / 12) * 256 + x + i * 8 / width] = 0xffff;
     return true;
 }
+
+const uint16_t *reader_browser_glyph(unsigned code, unsigned *width)
+{
+    if (code > 65535 || !reader_font() || !glyphs[code] || !widths[code] ||
+        (glyphs == widths && code < 128))
+        return NULL;
+    *width = reader_advance(code, widths[code]);
+    return glyph(code);
+}
