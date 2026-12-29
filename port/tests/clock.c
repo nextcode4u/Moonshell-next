@@ -1,8 +1,13 @@
 #include "../source/dpg_clock.h"
 #include <assert.h>
+#include "../source/calendar.h"
 #include <stdio.h>
 int main(void)
 {
+    for (unsigned h = 0; h < 24; h++) {
+        assert(clock_hour(h, false) == h);
+        assert(clock_hour(h, true) == (h % 12 ? h % 12 : 12));
+    }
     unsigned rates[] = {32000, 44100, 48000}, fps[] = {2560, 6144, 6400, 7672};
     for (unsigned r = 0; r < 3; r++) {
         unsigned rate = rates[r];

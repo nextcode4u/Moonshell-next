@@ -4,6 +4,7 @@
 #include <string.h>
 #include <strings.h>
 #include "skin.h"
+#include "calendar.h"
 
 extern int stbi_zlib_decode_buffer(char *, int, const char *, int);
 
@@ -823,25 +824,41 @@ void skin_transport(uint16_t *dst, unsigned seconds, unsigned total, unsigned vo
 }
 
 // The standard clock strip stores 0..9, colon, slash, A, P and M vertically.
-bool skin_clock(uint16_t *dst, unsigned hour, unsigned minute, unsigned style)
+bool skin_clock_display(uint16_t *dst, unsigned hour, unsigned minute, unsigned style,
+                        unsigned background, bool twelve)
 {
-    if (style > 2)
+    if (style > 2 || background > 2 || hour > 23 || minute > 59)
         return false;
     Layer *digits = &active.digits[style];
-    if (!digits->data || hour > 23 || minute > 59)
+    if (!digits->data)
         return false;
+    // Keep the skin's matching backing behind its digits. A dark typeface
+    // can disappear on a dark file-list wallpaper and vice versa.
     unsigned char *raw = panel_data(2 + style);
     if (!raw)
         return false;
-    memcpy(dst, raw + 8, PIXELS * 2);
+    if (background) {
+        skin_draw(dst, background == 2, -1);
+        memcpy(dst + 80 * 256, raw + 8 + 80 * 512, 32 * 512);
+    } else {
+        memcpy(dst, raw + 8, PIXELS * 2);
+    }
     free(raw);
-    int w = half(digits->data), x = (256 - 5 * w) / 2;
-    int values[] = {hour / 10, hour % 10, 10, minute / 10, minute % 10};
-    for (int j = 0; j < 5; j++) {
+    unsigned shown = clock_hour(hour, twelve);
+    int values[] = {shown / 10, shown % 10, 10, minute / 10, minute % 10,
+                    hour < 12 ? 12 : 13, 14};
+    int count = twelve ? 7 : 5;
+    int w = half(digits->data), x = (256 - count * w) / 2;
+    for (int j = 0; j < count; j++) {
         int offset = 24 * values[j];
         draw_layer_from(digits, dst, x + j * w, 84 - offset, w, 360, offset, offset + 24);
     }
     return true;
+}
+
+bool skin_clock(uint16_t *dst, unsigned hour, unsigned minute, unsigned style)
+{
+    return skin_clock_display(dst, hour, minute, style, 0, false);
 }
 
 bool skin_music_ready(void)
@@ -912,7 +929,8 @@ static void list_digits(uint16_t *dst, const char *text, int y)
         width += *c == ':' ? 3 : *c == '/' ? 5 : 7;
     int x = 172 + (80 - width) / 2;
     for (; *text; text++) {
-        int id = *text == ':' ? 10 : *text == '/' ? 11 : *text - '0';
+        int id = *text == ':' ? 10 : *text == '/' ? 11 : *text == 'A' ? 12
+                 : *text == 'P' ? 13 : *text == 'M' ? 14 : *text - '0';
         int pad = id == 10 ? 2 : id == 11 ? 1 : 0;
         draw_layer_from(&active.part[LIST_DIGITS], dst, x - pad, y - 10 * id, 8, 150, id * 10,
                         id * 10 + 10);
@@ -930,8 +948,8 @@ void skin_clear_clock(uint16_t *dst)
             dst[y * 256 + x] = 0x8000 | ((walls[y * 256 + x] & 0x739c) >> 2);
 }
 
-bool skin_browser_clock(uint16_t *dst, unsigned year, unsigned month, unsigned day, unsigned hour,
-                        unsigned minute)
+bool skin_browser_time(uint16_t *dst, unsigned year, unsigned month, unsigned day,
+                       unsigned hour, unsigned minute, bool twelve)
 {
     if (!walls || !active.part[LIST_CLOCK].data || !active.part[LIST_DIGITS].data || year > 9999 ||
         !month || month > 12 || !day || day > 31 || hour > 23 || minute > 59)
@@ -941,7 +959,14 @@ bool skin_browser_clock(uint16_t *dst, unsigned year, unsigned month, unsigned d
     char text[12];
     snprintf(text, sizeof text, "%04u/%02u/%02u", year, month, day);
     list_digits(dst, text, 93);
-    snprintf(text, sizeof text, "%02u:%02u", hour, minute);
+    snprintf(text, sizeof text, "%02u:%02u%s", clock_hour(hour, twelve), minute,
+             twelve ? (hour < 12 ? "AM" : "PM") : "");
     list_digits(dst, text, 105);
     return true;
+}
+
+bool skin_browser_clock(uint16_t *dst, unsigned year, unsigned month, unsigned day, unsigned hour,
+                        unsigned minute)
+{
+    return skin_browser_time(dst, year, month, day, hour, minute, false);
 }

@@ -44,6 +44,10 @@ enum SkinInk {
 uint16_t skin_ink(enum SkinInk id, bool light);
 uint16_t skin_text(bool light, bool folder, bool selected);
 void skin_options(uint16_t *dst, bool sub);
+bool skin_clock_display(uint16_t *dst, unsigned hour, unsigned minute, unsigned style,
+                        unsigned background, bool twelve);
+bool skin_browser_time(uint16_t *dst, unsigned year, unsigned month, unsigned day,
+                       unsigned hour, unsigned minute, bool twelve);
 bool skin_clock(uint16_t *dst, unsigned hour, unsigned minute, unsigned style);
 bool skin_music_ready(void);
 void skin_music(uint16_t *dst, bool paused);

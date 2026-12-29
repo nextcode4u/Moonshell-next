@@ -15,7 +15,7 @@ def assets(path):
         key = data[name+1:name+1+data[name]]
         if key.startswith((b'FL_BG_Bottom', b'FL_Single_', b'FL_Double_', b'MP3Cnt_', b'mp_',
                            b'TV_Bookmark_', b'Launch_Item_', b'FLCLK_', b'LongTap_',
-                           b'FL_BG_Top', b'cmps_', b'ErrorDialogBG')):
+                           b'SCN_', b'SCD_', b'SCE_', b'FL_BG_Top', b'cmps_', b'ErrorDialogBG')):
             table[key.decode()] = zlib.decompress(data[pos:pos+size])
     return table
 
@@ -126,5 +126,27 @@ for path in sys.argv[2:]:
         blend(buf, pack['cmps_RadioOn.tgf' if i==3 else 'cmps_RadioOff.tgf'], x, y)
     assert tuple(buf) == unpack_from('<49152H',actual), (path,'long press and radios')
     actual = actual[98304:]
+    for period in ('AM', 'PM'):
+        buf = top.copy()
+        blend(buf, pack['FLCLK_BG.tgf'], 172, 88)
+        for text, x, y in [('2026/12/28', 179, 93), ('12:05'+period, 189, 105)]:
+            for c in text:
+                glyph = '0123456789:/APM'.index(c)
+                pad = {':': 2, '/': 1}.get(c, 0)
+                blend(buf, pack['FLCLK_digits.tgf'], x-pad, y-10*glyph, 10*glyph, 10*glyph+10)
+                x += 7 - 2*pad
+        assert tuple(buf) == unpack_from('<49152H', actual), (path, 'browser', period)
+        actual = actual[98304:]
+        for style, bg in zip(('SCN', 'SCD', 'SCE'),
+                             (unpack_from('<49152H', pack['SCN_BG.b15'], 8), top, wall)):
+            buf = list(bg)
+            buf[80*256:112*256] = unpack_from('<8192H', pack[style+'_BG.b15'], 8+80*512)
+            strip = pack[style+'_Font24.tgf']
+            width, = unpack_from('<H', strip)
+            for i, c in enumerate('12:05'+period):
+                first = '0123456789:/APM'.index(c)*24
+                blend(buf, strip, (256-7*width)//2+i*width, 84-first, first, first+24)
+            assert tuple(buf) == unpack_from('<49152H', actual), (path, style, period)
+            actual = actual[98304:]
     assert not actual
 print('PASS folder, music, movie, bookmark, launcher, clock, long-press, error, confirmation and radio pixels for', len(sys.argv)-2, 'skins')

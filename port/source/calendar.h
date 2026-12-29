@@ -1,6 +1,11 @@
 #pragma once
 #include <stdbool.h>
 
+static inline unsigned clock_hour(unsigned hour, bool twelve)
+{
+    return twelve ? (hour + 11) % 12 + 1 : hour;
+}
+
 static inline int calendar_days(int year, int month)
 {
     static const unsigned char days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};

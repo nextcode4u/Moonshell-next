@@ -64,4 +64,13 @@ int main(int argc, char **argv)
     for (int i = 0; i < 12; i++)
         skin_radio(screen, i, i == 3);
     assert(fwrite(screen, 2, 49152, stdout) == 49152);
+    for (unsigned h = 0; h <= 12; h += 12) {
+        skin_draw(screen, false, -1);
+        assert(skin_browser_time(screen, 2026, 12, 28, h, 5, true));
+        assert(fwrite(screen, 2, 49152, stdout) == 49152);
+        for (unsigned style = 0; style < 3; style++) {
+            assert(skin_clock_display(screen, h, 5, style, style, true));
+            assert(fwrite(screen, 2, 49152, stdout) == 49152);
+        }
+    }
 }
