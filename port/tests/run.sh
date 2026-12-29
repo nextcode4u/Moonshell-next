@@ -59,6 +59,8 @@ cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/plugins.c s
 "$dir/plugins"
 cc -std=c11 -g -Wall -Wextra -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie \
   '-DROOT="data"' tests/host.c source/art.c source/wave.c source/skin.c source/splash.c source/settings.c -lm -o "$dir/check"
+cc -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -fsanitize=address,undefined -no-pie tests/memo.c source/memo.c -o "$dir/memo-test"
+(cd "$dir" && ./memo-test)
 cc -O1 -Wall -std=c11 -D_DEFAULT_SOURCE -fsanitize=address,undefined -no-pie '-DROOT="walls"' tests/wallpaper.c source/wallpaper.c -o "$dir/wall-test"
 (cd "$dir" && ./wall-test)
 cc -O1 -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/classic.c source/classic.c source/reader.c source/labels.c source/skin.c -lm -o "$dir/classic-ui-test"
