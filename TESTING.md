@@ -58,7 +58,7 @@ Tested 29 skin files from 28 entries in the [Kernel Themes collection](https://t
 
 - An authored NDS probe launched from both a DLDI image and DSi SD in melonDS. A separate TXT handler received two arguments, read the file with a space in its name and found the short alias in the generated EXT0 record. A second player launched by full path opened the storage probe and returned to the player on START in both modes.
 - Tested accessory paging with six entries, including touch selection. The Japanese menu launched the alarm in Japanese. The reader saved page five in the second slot, moved away and restored it. The host skin tests include the original FishShell default, six Stable skins and synthetic partial packs. The original zlib startup file decoded in the host suite.
-- The host label checks cover 157 entries in 15 profiles. The controls use eight-pixel tiles. Screenshot checks included both Chinese variants, Japanese, Korean, Russian and Arabic. These checks do not establish native translation quality.
+- The host label checks cover 160 entries in 15 profiles. The controls use eight-pixel tiles. Screenshot checks included both Chinese variants, Japanese, Korean, Russian and Arabic. These checks do not establish native translation quality.
 - Four WMAv1/2 fixtures cover mono at 22,050 Hz and 32 kbps and stereo at 44,100 Hz and 128 kbps. Tests check output length, channel duplication, tone frequency, seeking and truncated input. DS emulation ran mono WMAv1 and stereo WMAv2 without late service intervals in the short samples. These tests do not verify audible quality.
 - TTA tests now cover 24 combinations of bit depth, sample rate and channel count. They compare the 16-bit output with FFmpeg including ten seeks per input.
 
@@ -312,3 +312,8 @@ Wallpaper tests cover indexed and 15-bit input, separate upper and lower
 images, truncated data, fallback after an interrupted save and protection
 of unrelated files. The picture viewer captures the current 256 by 192
 frame for both panels. It does not reproduce the original wallpaper effects.
+
+The classic SELECT panel keeps the original four-row geometry. Options
+occupies the last row instead of the original power-off timer. In melonDS,
+Audio player opened a WAV from the folder and a second SELECT opened
+Options. The host test checks every touch coordinate of both menus.

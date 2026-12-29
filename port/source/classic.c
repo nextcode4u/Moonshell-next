@@ -203,7 +203,7 @@ void classic_help(uint16_t *dst, unsigned language, bool child, const char *path
     hint(dst, 38, "", translated(language, UI_OPEN));
     hint(dst, 53, "START: ", translated(language, child ? UI_EXIT : UI_SYSTEM_MENU));
     if (!child) {
-        hint(dst, 82, "SELECT: ", translated(language, UI_OPTIONS));
+        hint(dst, 82, "SELECT: ", translated(language, UI_QUICK));
         hint(dst, 97, "L + SELECT: ", translated(language, UI_RECENT));
         hint(dst, 112, "R + SELECT: ", translated(language, UI_APPS));
         hint(dst, 137, "X: ", translated(language, UI_HIDDEN));
@@ -265,4 +265,30 @@ void classic_music(uint16_t *dst, unsigned language, const char *filename, const
     hint(dst, 97, "B: ", translated(language, UI_STOP));
     hint(dst, 127, "X: ", translated(language, all ? UI_SONGS : UI_FILE_FOLDER));
     hint(dst, 142, "Y: ", translated(language, UI_CONTROLS));
+}
+
+enum { QUICK_X = 54, QUICK_Y = 22, QUICK_W = 100, QUICK_ROW = 24 };
+
+int classic_quick_hit(int x, int y)
+{
+    if (x < QUICK_X || x >= QUICK_X + QUICK_W || y < QUICK_Y + QUICK_ROW ||
+        y >= QUICK_Y + 5 * QUICK_ROW)
+        return -1;
+    return (y - QUICK_Y) / QUICK_ROW - 1;
+}
+
+void classic_quick(uint16_t *screen, unsigned language, int selection)
+{
+    const Label commands[] = {UI_QUICK, UI_QUICK_APP, UI_QUICK_AUDIO, UI_SYSTEM_MENU, UI_OPTIONS};
+    for (int row = 0; row < 5; row++) {
+        int y = QUICK_Y + row * QUICK_ROW;
+        bool selected = row && row - 1 == selection;
+        for (int j = 0; j < QUICK_ROW; j++)
+            for (int x = 0; x < QUICK_W; x++) {
+                bool edge = !x || x == QUICK_W - 1 || (row == 4 && j == QUICK_ROW - 1);
+                screen[(y+j)*256+QUICK_X+x] = edge || !row ? 0xffff : selected ? 0xf738 : 0x8000;
+            }
+        center(screen, QUICK_X+1, y+6, QUICK_W-2, !row ? 0xbdef : selected ? 0x8000 : 0xffff,
+               translated(language, commands[row]));
+    }
 }

@@ -158,3 +158,6 @@ LABEL(UI_CLASSIC,19,"Classic browser","Vista clasica","Vue classique","Klassisch
 LABEL(UI_SYSTEM_MENU,19,"System menu","Menu del sistema","Menu systeme","Systemmenu","Menu di sistema","Menu do sistema","Systeemmenu","Jarjestelmavalikko")
 LABEL(UI_SET_WALL,19,"Set wallpaper","Usar como fondo","Fond d'ecran","Als Hintergrund","Usa come sfondo","Usar como fundo","Als achtergrond","Aseta taustakuva")
 LABEL(UI_RESET_WALL,19,"Restore wallpaper","Restaurar fondo","Fond par defaut","Bild zuruecksetzen","Ripristina sfondo","Restaurar fundo","Herstel achtergrond","Palauta taustakuva")
+LABEL(UI_QUICK,17,"Select menu","Menu rapido","Menu rapide","Schnellmenue","Menu rapido","Menu rapido","Snelmenu","Pikavalikko")
+LABEL(UI_QUICK_APP,17,"App launcher","Aplicaciones","Applications","App-Start","Applicazioni","Aplicativos","Apps","Sovellukset")
+LABEL(UI_QUICK_AUDIO,17,"Audio player","Reproducir","Lecteur audio","Audioplayer","Riproduttore","Reprodutor","Audiospeler","Soitin")

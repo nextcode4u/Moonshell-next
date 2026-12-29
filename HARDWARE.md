@@ -34,7 +34,7 @@ Physical results are still pending. These checks use a separate folder and leave
 | 26 Big5 | Press X, select CP950 and confirm with A. Check for 漢字. Press A again to edit and START to write a UTF-8 copy. Check the copy after reopening it. |
 | 27 Mixed scripts | With the compact font, check the accented Latin, Japanese, two Chinese lines and Korean. Test both the reader and the editor. |
 
-After a playback test, press **B** to stop, **SELECT** for Options, then **START** for Playback checks. Photograph that screen before starting another track. The longest service gap measures how long the player went between audio updates. A late gap is a warning, not proof of an audible dropout.
+After a playback test, press **B** to stop, open Options, then press **START** for Playback checks. Photograph that screen before starting another track. The longest service gap measures how long the player went between audio updates. A late gap is a warning, not proof of an audible dropout.
 
 ## Check the console
 
@@ -55,7 +55,7 @@ Allow 24 MiB extra on the card. Run it twice on each console.
 
 1. Play from the beginning without seeking. Check that the cyan side matches the speaker at the start, 15 minutes and 29 minutes. Note the first mismatch and whether it grows.
 2. Tap halfway along the seek bar, then near the beginning and finally near the end. Pause, seek five seconds and resume. Check that playback ends in the same folder with the file selected.
-3. After each run, open **SELECT → START**. Record the longest service gap, late gaps, skipped draws and peak lag. These counters measure scheduling and drawing. Use the left/right signal to judge sound alignment.
+3. After each run, open **Options → START**. Record the longest service gap, late gaps, skipped draws and peak lag. These counters measure scheduling and drawing. Use the left/right signal to judge sound alignment.
 
 Press X on the playback checks screen to save the counters before starting another file. Keep each report with the console, card and test number.
 

@@ -16,6 +16,11 @@ Press **START** for **Recent**, **Single** or **Double**, **Options**, **Clock**
 and **Exit**. The row-size command names the layout you can switch to. Tap a
 command or highlight it with Up/Down and press A. B or START cancels.
 
+Press **SELECT** for **App launcher**, **Audio player**, **System menu**
+and **Options**. The audio shortcut opens the highlighted music file or
+the first track in the folder. Press SELECT again for Options, or B to
+cancel. Empty folders and the compact browser open Options directly.
+
 ### Set a wallpaper
 
 Open a picture, zoom or pan to frame it, then press **START → A**. The visible
@@ -30,7 +35,7 @@ Next stores two rotating snapshots in `/moonshell-next/wallpaper0.msw` and
 
 ### Switch layouts
 
-Prefer the previous layout? Open **SELECT → page 3 → Classic browser**, turn
+Prefer the previous layout? Open **Options → page 3 → Classic browser**, turn
 it off and press SELECT to save. ChildrenMode retains the compact layout.
 
 - Move with Up/Down and change pages with Left/Right or L/R. A opens your selection and B goes up a folder.
@@ -38,10 +43,10 @@ it off and press SELECT to save. ChildrenMode retains the compact layout.
 - Choose **START → Recent** or hold L and press SELECT. X turns history on or off and saves the current settings. History starts off. When enabled it remembers up to eight files as you close them. Press Y twice to clear the list. Turning it off keeps the saved list. Enable **Options → page 2 → Recent on startup** to open a nonempty history at boot. History must also be on. ChildrenMode and direct launches skip this menu.
 - Drag the right edge to jump through a long folder. Tap its arrows to move one item. In the song list, tap the bar to jump.
 - Flick the list to keep moving after release. Touch again or press a key to stop it. Numbers sort naturally, so Volume 2 comes before Volume 10.
-- Hold SELECT for three seconds in the browser to save a BMP of both screens under `/moonshell-next/screenshots/`. A short press opens Options when released.
+- Hold SELECT for three seconds in the browser to save a BMP of both screens under `/moonshell-next/screenshots/`. A short press opens the SELECT menu in the classic list.
 - Drag the list to scroll. Tap an item to select it and tap it again to open it.
 - X toggles hidden files. Y toggles system files. Choose **START → Exit** to return to your launcher. In the compact browser START exits directly.
-- Press SELECT for **Options**. Use L/R or tap the heading to switch pages. Use Up/Down to choose a setting and A or Left/Right to change it. Press SELECT again to save, or B to cancel.
+- In the classic browser choose **START → Options**. Use L/R or tap the heading to switch pages. Use Up/Down to choose a setting and A or Left/Right to change it. Press SELECT again to save, or B to cancel.
 
 If a folder looks empty, check the lower screen. **Filtered items** lists the settings that hid supported files. Press **A** or tap **Show once** to reveal them until the next scan. For a lasting change, press **SELECT**, turn on **Show archive** and press **SELECT** again. The archive attribute is common on copied MP3s and other ordinary files. **Show once** is unavailable in ChildrenMode. If the card could not be read, A retries the scan.
 
@@ -151,7 +156,7 @@ The optional startup sequence is visible in the INI file. Anyone with access to 
 
 ### Checking a playback problem
 
-After stopping the file, press SELECT and then START. Press **X** in **Playback checks** to save the counters to `/moonshell-next/report001.txt` before playing another file. Reports use the next free number up to 999 and exclude filenames. No report is written during playback. See [hardware checks](HARDWARE.md) for the optional test kit. ARM9 SP* shows the deepest stack sample observed at instrumented points. VRAM A+C shows the fixed bank allocation. The Files line reports the last scan size and elapsed milliseconds. RAM counts 4 KiB filename blocks.
+After stopping the file, open Options and press START. Press **X** in **Playback checks** to save the counters to `/moonshell-next/report001.txt` before playing another file. Reports use the next free number up to 999 and exclude filenames. No report is written during playback. See [hardware checks](HARDWARE.md) for the optional test kit. ARM9 SP* shows the deepest stack sample observed at instrumented points. VRAM A+C shows the fixed bank allocation. The Files line reports the last scan size and elapsed milliseconds. RAM counts 4 KiB filename blocks.
 
 ## Pictures and skins
 

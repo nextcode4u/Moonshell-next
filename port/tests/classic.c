@@ -29,6 +29,10 @@ int main(int argc, char **argv)
         for (int x = 0; x < 256; x++)
             assert(classic_menu_hit(x, y) ==
                    (x >= 48 && x < 208 && y >= 36 && y < 156 ? (y - 36) / 24 : -1));
+    for (int y = 0; y < 192; y++)
+        for (int x = 0; x < 256; x++)
+            assert(classic_quick_hit(x,y) == (x >= 54 && x < 154 && y >= 46 && y < 142 ?
+                                               (y-46)/24 : -1));
     for (int pack = 0; pack < argc; pack++) {
         if (pack)
             assert(skin_load(argv[pack]));
@@ -38,6 +42,7 @@ int main(int argc, char **argv)
             classic_time(top, 2026, 12, 28, 23, 59, 59, true, false);
             classic_music(top, i, "file.wav", "", "artist", 60, 120, 32000, 127, true, false);
             classic_menu(bottom, i % 6 - 1, i, false);
+            classic_quick(bottom, i, i % 4);
         }
         for (int y = -33; y < 192; y++) {
             classic_row(bottom, y, 1, true, true, true, "Playing.ogg", 99999999, true);

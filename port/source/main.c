@@ -2309,6 +2309,82 @@ static bool system_menu(void)
     }
 }
 
+// Return true only for an explicit Exit choice in the nested system menu.
+static bool quick_menu(void)
+{
+    int selected = 0;
+    browser_display(false);
+    classic_list(false);
+    classic_dim(sub);
+    for (;;) {
+        classic_quick(sub, prefs.language, selected);
+        unsigned k;
+        do {
+            swiWaitForVBlank();
+            scanKeys();
+            k = keysDown() | (keysDownRepeat() & (KEY_UP | KEY_DOWN));
+        } while (!k);
+        if (k & KEY_B)
+            return false;
+        if (k & KEY_TOUCH) {
+            touchPosition p;
+            touchRead(&p);
+            int hit = classic_quick_hit(p.px, p.py);
+            if (hit < 0)
+                return false;
+            classic_quick(sub, prefs.language, hit);
+            while (keysHeld() & KEY_TOUCH) {
+                swiWaitForVBlank();
+                scanKeys();
+                if (keysHeld() & KEY_TOUCH) {
+                    touchRead(&p);
+                    if (classic_quick_hit(p.px, p.py) != hit)
+                        hit = -1;
+                }
+            }
+            if (hit < 0)
+                continue;
+            selected = hit;
+            k = KEY_A;
+        }
+        if (k & KEY_UP)
+            selected = (selected + 3) % 4;
+        if (k & KEY_DOWN)
+            selected = (selected + 1) % 4;
+        if (k & KEY_START)
+            return system_menu();
+        if (k & KEY_SELECT) {
+            selected = 3;
+            k = KEY_A;
+        }
+        if (!(k & KEY_A))
+            continue;
+        if (selected == 0)
+            accessories();
+        else if (selected == 1) {
+            int song = cursor;
+            if (count && items[song].kind != MUSIC) {
+                for (song = 0; song < count && !is_song(song); song++)
+                    ;
+            }
+            if (!count || song >= count) {
+                notice = tr(UI_NONE);
+                return false;
+            }
+            cursor = song;
+            open_item();
+            if (mode == MUSIC && queue)
+                close_queue();
+        } else if (selected == 2)
+            return system_menu();
+        else {
+            options();
+            skin_draw(wall, false, -1);
+        }
+        return false;
+    }
+}
+
 static const char *capture_browser(void)
 {
     static char path[64];
@@ -2678,13 +2754,24 @@ int main(int argc, char **argv)
                 }
             } else
                 select_hold = 0;
-            if (k & KEY_START) {
+            bool menu_exit = false;
+            if (mode == FOLDER && count && !plugins.children && !prefs.compact_browser &&
+                (k & KEY_SELECT) && !(keysHeld() & (KEY_L | KEY_R))) {
+                notice = NULL;
+                menu_exit = quick_menu();
+                if (!menu_exit) {
+                    idle_since = systemCounterGetTicks();
+                    draw();
+                    continue;
+                }
+            }
+            if (menu_exit || (k & KEY_START)) {
                 if (mode == IMAGE && !prefs.compact_browser && !plugins.children) {
                     wallpaper_prompt(false);
                     draw();
                     continue;
                 }
-                if (mode == FOLDER && !prefs.compact_browser && !plugins.children && !system_menu()) {
+                if (!menu_exit && mode == FOLDER && !prefs.compact_browser && !plugins.children && !system_menu()) {
                     idle_since = systemCounterGetTicks();
                     skin_draw(wall, false, -1);
                     draw();
