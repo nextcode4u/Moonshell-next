@@ -41,6 +41,29 @@ int main(void)
     fclose(in);
     memo_stroke(&a, screen, 100, 95, 100, 95, 0xffff, 5);
     assert(!memo_save(&a, stamp, path));
+    static MemoBrush brush;
+    assert(sizeof brush <= 24600);
+    memo_blank(&b);
+    memo_blank(&a);
+    memo_begin(&brush, 0x801f, false);
+    memo_drag(&brush, &b, &a, screen, 10, 10, 10, 10);
+    assert(a.pixels[10][10] == 0x9cff && a.pixels[9][9] == 0x9cff);
+    memo_drag(&brush, &b, &a, screen, 10, 10, 10, 10);
+    assert(a.pixels[10][10] == 0x9cff);
+    memo_drag(&brush, &b, &a, screen, 10, 10, 200, 10);
+    assert(a.pixels[10][50] == 0x801f);
+    b = a;
+    memo_begin(&brush, 0xffff, false);
+    memo_drag(&brush, &b, &a, screen, 50, 10, 50, 10);
+    assert(a.pixels[10][50] == 0xffff && a.pixels[10][60] == 0x801f);
+    memo_blank(&a);
+    memo_blank(&b);
+    memo_begin(&brush, 0x8000, true);
+    memo_drag(&brush, &b, &a, screen, 0, 0, 255, 191);
+    assert(a.pixels[0][0] == 0x9ce7 && a.pixels[191][255] != 0xffff);
+    memo_drag(&brush, &b, &a, screen, 0, 191, 255, 0);
+    assert(a.pixels[191][0] != 0xffff && a.pixels[0][255] != 0xffff);
+    puts("PASS subpixel coverage, stroke joins, clipped corners, thick ink and erasing");
     puts("PASS memo edge clipping, interpolation, crop, row padding, colors, collisions and "
          "truncation");
 }

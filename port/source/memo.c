@@ -159,3 +159,70 @@ bool memo_save(const MemoPage *page, const char *timestamp, char name[MEMO_NAME]
     }
     return false;
 }
+
+void memo_begin(MemoBrush *brush, uint16_t ink, bool thick)
+{
+    memset(brush->coverage, 0, sizeof brush->coverage);
+    brush->ink = ink;
+    brush->thick = thick || ink == 0xffff;
+}
+
+// Match the 2x brush footprints in proc_MemoEdit.cpp. Recompute from the undo
+// image so slow movement and duplicate stylus samples do not darken joins.
+static uint16_t blend_ink(const MemoBrush *brush, unsigned mask, uint16_t original)
+{
+    if (brush->ink == 0xffff)
+        return 0xffff;
+    unsigned count = (mask & 1) + ((mask >> 1) & 1) + ((mask >> 2) & 1) + ((mask >> 3) & 1);
+    int amount = count * (brush->thick && brush->ink == 0x8000 ? 6 : 8);
+    unsigned result = 0x8000;
+    for (int bit = 0; bit <= 10; bit += 5) {
+        int component = (original >> bit) & 31;
+        component += ((brush->ink >> bit) & 31) ? amount / 2 : -amount;
+        result |= (unsigned)(component < 0 ? 0 : component > 31 ? 31 : component) << bit;
+    }
+    return result;
+}
+
+static void stamp(MemoBrush *brush, const MemoPage *base, MemoPage *page, uint16_t *screen, int cx,
+                  int cy)
+{
+    static const int inset[2][8] = {{1, 0, 0, 1}, {2, 1, 0, 0, 0, 0, 1, 2}};
+    int radius = brush->thick ? 4 : 2;
+    for (int j = -radius; j < radius; j++) {
+        int sy = cy + j;
+        if ((unsigned)sy >= 2 * MEMO_H)
+            continue;
+        int span = radius - inset[brush->thick][j + radius];
+        for (int i = -span; i < span; i++) {
+            int sx = cx + i;
+            if ((unsigned)sx >= 2 * MEMO_W)
+                continue;
+            unsigned at = (sy / 2) * MEMO_W + sx / 2;
+            unsigned shift = (at & 1) * 4;
+            unsigned bit = 1u << (shift + (sy & 1) * 2 + (sx & 1));
+            uint8_t *packed = &brush->coverage[at / 2];
+            if (*packed & bit)
+                continue;
+            *packed |= bit;
+            uint16_t c = blend_ink(brush, (*packed >> shift) & 15, base->pixels[sy / 2][sx / 2]);
+            if (page->pixels[sy / 2][sx / 2] != c) {
+                page->pixels[sy / 2][sx / 2] = screen[at] = c;
+                page->dirty = true;
+            }
+        }
+    }
+}
+
+void memo_drag(MemoBrush *brush, const MemoPage *base, MemoPage *page, uint16_t *screen, int x,
+               int y, int end_x, int end_y)
+{
+    if ((unsigned)x >= MEMO_W || (unsigned)y >= MEMO_H || (unsigned)end_x >= MEMO_W ||
+        (unsigned)end_y >= MEMO_H)
+        return;
+    int dx = 2 * (end_x - x), dy = 2 * (end_y - y);
+    int steps = abs(dx) > abs(dy) ? abs(dx) : abs(dy);
+    stamp(brush, base, page, screen, 2 * x, 2 * y);
+    for (int i = 1; i <= steps; i++)
+        stamp(brush, base, page, screen, 2 * x + i * dx / steps, 2 * y + i * dy / steps);
+}

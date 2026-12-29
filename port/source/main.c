@@ -2375,6 +2375,7 @@ static void memo_editor(const char *source)
     consoleClear();
     consoleSelect(&bottom);
     consoleClear();
+    MemoBrush *brush = malloc(sizeof *brush);
     uint16_t *background = malloc(256 * 192 * sizeof *background);
     if (background && !skin_page(background, MEMO_TOP))
         skin_draw(background, false, -1);
@@ -2408,6 +2409,8 @@ static void memo_editor(const char *source)
                     first = false;
                 }
                 memcpy(previous, page, sizeof *page);
+                if (brush)
+                    memo_begin(brush, held & (KEY_L | KEY_R) ? 0xffff : palette[color], thick);
                 undo = drawing = true;
                 x = point.px;
                 y = point.py;
@@ -2415,10 +2418,13 @@ static void memo_editor(const char *source)
                 status = UI_SAVE_COPY;
             }
             bool erase = held & (KEY_L | KEY_R);
-            memo_stroke(page, sub, x, y, point.px, point.py, erase ? 0xffff : palette[color],
-                        erase   ? 5
-                        : thick ? 2
-                                : 0);
+            if (brush)
+                memo_drag(brush, previous, page, sub, x, y, point.px, point.py);
+            else
+                memo_stroke(page, sub, x, y, point.px, point.py, erase ? 0xffff : palette[color],
+                            erase   ? 5
+                            : thick ? 2
+                                    : 0);
             x = point.px;
             y = point.py;
             continue;
@@ -2446,22 +2452,29 @@ static void memo_editor(const char *source)
         }
         if (k & KEY_DOWN)
             color = 0;
-        if (k & KEY_LEFT) color=1;
-        if (k & KEY_UP) color=2;
-        if (k & KEY_RIGHT) color=3;
-        if (k & KEY_X) thick=true;
-        if (k & KEY_Y) thick=false;
+        if (k & KEY_LEFT)
+            color = 1;
+        if (k & KEY_UP)
+            color = 2;
+        if (k & KEY_RIGHT)
+            color = 3;
+        if (k & KEY_X)
+            thick = true;
+        if (k & KEY_Y)
+            thick = false;
         if (k & (KEY_A | KEY_B)) {
-            if (!page->dirty || memo_empty(page)) break;
-            if (memo_save(page,stamp,name)) {
+            if (!page->dirty || memo_empty(page))
+                break;
+            if (memo_save(page, stamp, name)) {
                 scan(name);
-                notice=tr(UI_SAVED_OK);
+                notice = tr(UI_SAVED_OK);
                 break;
             }
-            status=UI_FAILED;
+            status = UI_FAILED;
         }
-        redraw=true;
+        redraw = true;
     }
+    free(brush);
     free(background);
 done:
     free(page);

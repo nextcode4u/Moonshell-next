@@ -16,3 +16,13 @@ bool memo_write(const MemoPage *page, FILE *file);
 bool memo_save(const MemoPage *page, const char *timestamp, char name[MEMO_NAME]);
 void memo_stroke(MemoPage *page, uint16_t *screen, int x, int y, int end_x, int end_y,
                  uint16_t color, int radius);
+
+// Four subpixels per pixel, packed two pixels to a byte for one pen-down gesture.
+typedef struct {
+    uint8_t coverage[MEMO_W * MEMO_H / 2];
+    uint16_t ink;
+    bool thick;
+} MemoBrush;
+void memo_begin(MemoBrush *brush, uint16_t ink, bool thick);
+void memo_drag(MemoBrush *brush, const MemoPage *base, MemoPage *page, uint16_t *screen, int x,
+               int y, int end_x, int end_y);
