@@ -107,7 +107,7 @@ Record the card and launcher, then run the same track with SlowDiskAccess disabl
 
 ### Clock and play mode
 
-- On page three of Options, choose five seconds, 12-hour time and a wallpaper. Save with SELECT. Wait in the file browser. The first A press should wake the display without opening a file.
+- Under ScrSaver in classic Options, choose five seconds, 12-hour time and a wallpaper. Save with SELECT. Wait in the file browser. The first A press should wake the display without opening a file.
 - Open the clock manually. Try L/R, switch months and tap the screen to return. Check the clock digits against light and dark backgrounds.
 - Play file 01. Press Y if the file list stays open. Change modes with X and the button between the volume controls. With a classic skin, check the repeat, loop and shuffle artwork. The idle clock should stay off during playback.
 
@@ -116,5 +116,11 @@ Record the card and launcher, then run the same track with SlowDiskAccess disabl
 - Press START and switch between Single and Double. Scroll past the first screen and tap a partially visible row. The highlight and filename should agree.
 - Drag out of a menu item before releasing. Check that it does not launch. Use B to cancel.
 - Play a WAV with no cover. Check the current track marker, pause with A, then press Y and verify the list clears. B stops playback.
-- In Options, turn off Classic browser on page three and save. Check the compact layout, then restore the classic view.
+- In Options, turn off Classic browser under Global and save. Check the compact layout, then restore the classic view.
 - Open file 02 and press START, then A. Return to the list and check both screens. Restart the player, check the wallpaper again, then use START → Restore wallpaper → A. Verify your original image is intact.
+
+### Memo and settings
+
+- Open a disposable writable folder. Press START → Memo, draw at all four edges, change colors and widths, then hold L to erase. Press SELECT twice to check undo and redo. Press B to save.
+- Open the new BMP, press SELECT, add a stroke and save. Confirm both files open and the first is unchanged. START twice should discard an edit without creating another file.
+- Change a file filter, tap Apply, then reopen the screen. Change it back and tap Cancel. Check that the saved setting remains in effect after a restart.

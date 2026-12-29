@@ -12,7 +12,7 @@ The classic browser fills the lower screen with files. The upper screen shows
 the path, time, controls and selected name. A fresh setup uses two-line rows
 and 12-hour time. Existing row and time preferences still apply.
 
-Press **START** for **Recent**, **Single** or **Double**, **Options**, **Clock**
+Press **START** for **Memo**, **Single** or **Double**, **Options**, **Clock**
 and **Exit**. The row-size command names the layout you can switch to. Tap a
 command or highlight it with Up/Down and press A. B or START cancels.
 
@@ -20,6 +20,37 @@ Press **SELECT** for **App launcher**, **Audio player**, **System menu**
 and **Options**. The audio shortcut opens the highlighted music file or
 the first track in the folder. Press SELECT again for Options, or B to
 cancel. Empty folders and the compact browser open Options directly.
+
+### Draw a memo
+
+Open a writable folder, then press **START → Memo**. The first stroke
+clears the pen illustration. Use the D-pad to choose ink.
+
+| Down | Left | Up | Right |
+|---|---|---|---|
+| Black | Red | Green | Blue |
+
+- X selects a thick line and Y a thin line. Hold L or R while drawing to erase.
+- SELECT swaps between the last two states for undo and redo.
+- Press A or B to save and exit. Press START twice to discard. Blank or unchanged pages create no file.
+- If saving fails, the drawing stays open. Retry with A or discard with START twice.
+
+The player saves a cropped 24-bit `MoonMemo_*.bmp` in the open folder. Open
+it like a picture and press SELECT to edit a copy. This also accepts
+`FishMemo_*.bmp` in the same format, up to 256 by 192 pixels. The original
+file stays untouched. These controls are available in the classic browser.
+
+### Classic settings
+
+Open **START → Options**. Tap **Apply** or press SELECT to save the whole
+draft. Tap **Cancel** or press B to abandon it. START opens Playback checks.
+
+| Category | Controls |
+|---|---|
+| Global | Language, browser layout, startup history and folder navigation |
+| File list | Extensions, NDS files, file sizes, thumbnails and attribute filters |
+| ScrSaver | Idle clock, time format, style and background |
+| Music | Play mode, cover art and bottom backlight timeout |
 
 ### Set a wallpaper
 
@@ -35,18 +66,18 @@ Next stores two rotating snapshots in `/moonshell-next/wallpaper0.msw` and
 
 ### Switch layouts
 
-Prefer the previous layout? Open **Options → page 3 → Classic browser**, turn
-it off and press SELECT to save. ChildrenMode retains the compact layout.
+Prefer the previous layout? Open **Options → Global → Classic browser**, turn
+it off and press SELECT to save. To switch back, use page three of compact Options. ChildrenMode retains the compact layout.
 
 - Move with Up/Down and change pages with Left/Right or L/R. A opens your selection and B goes up a folder.
 - Choose **START → Clock** or tap **Clock** in the compact header for the time. Use L/R to change the style, Left/Right to browse months, A for today and B to return.
-- Choose **START → Recent** or hold L and press SELECT. X turns history on or off and saves the current settings. History starts off. When enabled it remembers up to eight files as you close them. Press Y twice to clear the list. Turning it off keeps the saved list. Enable **Options → page 2 → Recent on startup** to open a nonempty history at boot. History must also be on. ChildrenMode and direct launches skip this menu.
+- Hold L and press SELECT for Recent. X turns history on or off and saves the current settings. History starts off. When enabled it remembers up to eight files as you close them. Press Y twice to clear the list. Turning it off keeps the saved list. Enable **Options → Global → Recent on startup** to open a nonempty history at boot. History must also be on. ChildrenMode and direct launches skip this menu.
 - Drag the right edge to jump through a long folder. Tap its arrows to move one item. In the song list, tap the bar to jump.
 - Flick the list to keep moving after release. Touch again or press a key to stop it. Numbers sort naturally, so Volume 2 comes before Volume 10.
 - Hold SELECT for three seconds in the browser to save a BMP of both screens under `/moonshell-next/screenshots/`. A short press opens the SELECT menu in the classic list.
 - Drag the list to scroll. Tap an item to select it and tap it again to open it.
 - X toggles hidden files. Y toggles system files. Choose **START → Exit** to return to your launcher. In the compact browser START exits directly.
-- In the classic browser choose **START → Options**. Use L/R or tap the heading to switch pages. Use Up/Down to choose a setting and A or Left/Right to change it. Press SELECT again to save, or B to cancel.
+- In the classic browser choose **START → Options**. Use L/R or tap a category. Drag the bar on the right to reach more rows. Use Up/Down to choose a setting and A or Left/Right to change it. Press SELECT again to save, or B to cancel.
 
 If a folder looks empty, check the lower screen. **Filtered items** lists the settings that hid supported files. Press **A** or tap **Show once** to reveal them until the next scan. For a lasting change, press **SELECT**, turn on **Show archive** and press **SELECT** again. The archive attribute is common on copied MP3s and other ordinary files. **Show once** is unavailable in ChildrenMode. If the card could not be read, A retries the scan.
 
@@ -54,11 +85,11 @@ Hold a text file, picture or DPG still for about two thirds of a second, then li
 
 To hide specific folders, list their full card paths in `/moonshell-next/hidepath.ini`. Use UTF-8 and one path per line, up to 64. For example, `/media/private` hides only that folder. X shows hidden entries. An existing `/moonshl2/hidepath.ini` or `/fishell2/hidepath.ini` works as a fallback. These are display filters and do not block explicit file launches.
 
-On page three, **Idle clock** opens the clock after 5, 10, 30 or 60 seconds without input in the file browser. It starts off. Tap or press a button to wake the browser. An existing power-off timer keeps counting while the idle clock is visible. The clock never interrupts playback.
+Under **ScrSaver**, **Idle clock** opens the clock after 5, 10, 30 or 60 seconds without input in the file browser. It starts off. Tap or press a button to wake the browser. An existing power-off timer keeps counting while the idle clock is visible. The clock never interrupts playback.
 
 Choose **Time format** for 12-hour or 24-hour time, **Clock style** for one of three skin layouts, and **Clock background** for the skin clock, upper or lower wallpaper. Use SELECT to save. The file-list clock follows the same time format.
 
-On page two you can show or hide filename extensions in list rows, NDS files, file sizes and image or movie thumbnails. The upper screen keeps the full filename. Turn **Change folders** off to keep A and B from changing directories. This is a navigation preference. Recent files and direct launches can still open another path.
+Under **File list** you can show or hide filename extensions in list rows, NDS files, file sizes and image or movie thumbnails. The upper screen keeps the full filename. In **Global**, turn **Change folders** off to keep A and B from changing directories. This is a navigation preference. Recent files and direct launches can still open another path.
 
 Options include language, cover art, folder playback and file filters. **Bottom light** turns off the lower screen during playback after 5, 10 or 15 seconds. The default is off. Tap once to wake the controls. The language picker has 15 choices. Arabic, Russian, both Japanese profiles, Simplified Chinese, Traditional Chinese and Korean have built-in control fonts. The Japanese entries share menu glyphs. Fixed Japanese uses half and full cells for reader text and bitmap filenames. Next looks for a matching installed Japanese, Korean, Chinese or Western font pair when a custom pair is absent. Save the selection with SELECT before opening the separate tools. Some startup errors and technical details remain English.
 

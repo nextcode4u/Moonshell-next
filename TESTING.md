@@ -58,7 +58,7 @@ Tested 29 skin files from 28 entries in the [Kernel Themes collection](https://t
 
 - An authored NDS probe launched from both a DLDI image and DSi SD in melonDS. A separate TXT handler received two arguments, read the file with a space in its name and found the short alias in the generated EXT0 record. A second player launched by full path opened the storage probe and returned to the player on START in both modes.
 - Tested accessory paging with six entries, including touch selection. The Japanese menu launched the alarm in Japanese. The reader saved page five in the second slot, moved away and restored it. The host skin tests include the original FishShell default, six Stable skins and synthetic partial packs. The original zlib startup file decoded in the host suite.
-- The host label checks cover 160 entries in 15 profiles. The controls use eight-pixel tiles. Screenshot checks included both Chinese variants, Japanese, Korean, Russian and Arabic. These checks do not establish native translation quality.
+- The host label checks cover 171 entries in 15 profiles. The controls use eight-pixel tiles. Screenshot checks included both Chinese variants, Japanese, Korean, Russian and Arabic. These checks do not establish native translation quality.
 - Four WMAv1/2 fixtures cover mono at 22,050 Hz and 32 kbps and stereo at 44,100 Hz and 128 kbps. Tests check output length, channel duplication, tone frequency, seeking and truncated input. DS emulation ran mono WMAv1 and stereo WMAv2 without late service intervals in the short samples. These tests do not verify audible quality.
 - TTA tests now cover 24 combinations of bit depth, sample rate and channel count. They compare the 16-bit output with FFmpeg including ten seeks per input.
 
@@ -272,7 +272,7 @@ layout remains unverified.
 
 ## Standby and music controls
 
-The skin comparison now checks 36 rendered regions or states per pack.
+The skin comparison now checks 41 rendered regions or states per pack.
 It compares the browser clock at midnight and noon, all three clock styles,
 the wallpaper backing behind the digits, three song order icons and the
 restored area when leaving shuffle. It uses an independent Python decoder,
@@ -302,9 +302,8 @@ review remains pending. The reference screenshots use local assets that are not 
 test kit. The built-in alphabet uses DejaVu Sans. Rebuild it with
 `python3 port/tools/browser_font.py /path/to/DejaVuSans.ttf` and Pillow.
 
-The menu uses Recent instead of the memo tool. Clock occupies the restore
-row until a custom wallpaper is active. Exit follows the current launcher. Next retains its own setup,
-options and playback controls. These checks do not establish pixel parity
+Memo opens the drawing surface. L + SELECT opens Recent. Clock occupies the restore
+row until a custom wallpaper is active. Exit follows the current launcher. Next retains its own setup and playback controls. These checks do not establish pixel parity
 across entire screens or physical console performance.
 
 
@@ -317,3 +316,20 @@ The classic SELECT panel keeps the original four-row geometry. Options
 occupies the last row instead of the original power-off timer. In melonDS,
 Audio player opened a WAV from the folder and a second SELECT opened
 Options. The host test checks every touch coordinate of both menus.
+
+## Memo and settings
+
+The Stable build tested in melonDS opened a blank drawing surface from
+the first START menu item. Next uses the same four pen colors, X/Y width
+controls, L/R eraser, SELECT undo and A/B save. A DS-mode test saved and
+reopened a drawing and wrote a second edited BMP. Host checks cover stroke
+interpolation, clipping, row padding, collision handling and truncated input.
+Editing always saves a copy. The original destructive delete action is absent.
+
+The classic screen groups Next’s 20 preferences into four categories. A
+host test checks that each setting appears exactly once in each layout and
+that reverse input restores its previous value. DSi emulation checked touch
+selection, applying the file extension filter and cancelling a later change
+in Arabic. The skin suite compares classic options and memo art including
+the memo information strip. Text, pen smoothing, the first-run wizard and
+the complete set of original settings still differ from Stable.
