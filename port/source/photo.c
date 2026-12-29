@@ -98,3 +98,40 @@ unsigned photo_index(unsigned o, unsigned w, unsigned h, unsigned x, unsigned y)
         y = h - 1 - y;
     return y * w + x;
 }
+
+PhotoRect photo_map(int w, int h)
+{
+    if (w <= 256 && h <= 192)
+        return (PhotoRect){0};
+    int mw = 160, mh = 56;
+    if (w * mh > h * mw)
+        mh = h * mw / w;
+    else
+        mw = w * mh / h;
+    if (mw < 2)
+        mw = 2;
+    if (mh < 2)
+        mh = 2;
+    return (PhotoRect){128 - mw / 2, 160 - mh / 2, mw, mh};
+}
+
+PhotoRect photo_window(PhotoRect map, int w, int h, int left, int top)
+{
+    int x = left * map.w / w, y = top * map.h / h;
+    int right = w <= 256 ? map.w : ((left + 256) * map.w + w - 1) / w;
+    int bottom = h <= 192 ? map.h : ((top + 192) * map.h + h - 1) / h;
+    return (PhotoRect){map.x + x, map.y + y, right - x, bottom - y};
+}
+
+// Center the view on a tap. A drag beyond either edge reaches the last pixel.
+int photo_offset(int point, int span, int size, int visible)
+{
+    if (size <= visible || point <= 0 || span < 2)
+        return 0;
+    if (point >= span - 1)
+        return size - visible;
+    int offset = point * size / (span - 1) - visible / 2;
+    if (offset < 0)
+        return 0;
+    return offset > size - visible ? size - visible : offset;
+}

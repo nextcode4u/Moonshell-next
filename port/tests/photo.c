@@ -31,5 +31,31 @@ int main(void)
                 mask |= 1u << photo_index(o, 3, 2, x, y);
         assert(mask == 63);
     }
+    int sizes[] = {1, 2, 191, 192, 193, 255, 256, 257, 1024, 16384, 131070};
+    for (unsigned i = 0; i < sizeof sizes / sizeof *sizes; i++) {
+        for (unsigned j = 0; j < sizeof sizes / sizeof *sizes; j++) {
+            int w = sizes[i], h = sizes[j];
+            PhotoRect m = photo_map(w, h);
+            if (w <= 256 && h <= 192) {
+                assert(!m.w && !m.h);
+                continue;
+            }
+            assert(m.x >= 0 && m.x + m.w <= 256 && m.y >= 132 && m.y + m.h <= 188);
+            int x = 0, y = 0;
+            for (int t = -1; t <= 161; t++) {
+                int nx = photo_offset(t, m.w, w, 256);
+                int ny = photo_offset(t, m.h, h, 192);
+                assert(nx >= x && ny >= y);
+                x = nx;
+                y = ny;
+                PhotoRect r = photo_window(m, w, h, x, y);
+                assert(r.w && r.h && r.x >= m.x && r.y >= m.y);
+                assert(r.x + r.w <= m.x + m.w && r.y + r.h <= m.y + m.h);
+            }
+            assert(x == (w > 256 ? w - 256 : 0));
+            assert(y == (h > 192 ? h - 192 : 0));
+        }
+    }
+    puts("PASS zoom overview geometry and drag limits for 121 image sizes");
     puts("PASS EXIF thumbnail bounds, truncation and all eight orientations");
 }
