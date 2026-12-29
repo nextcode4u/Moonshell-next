@@ -24,6 +24,10 @@ Hold a text file, picture or DPG still for about two thirds of a second, then li
 
 To hide specific folders, list their full card paths in `/moonshell-next/hidepath.ini`. Use UTF-8 and one path per line, up to 64. For example, `/media/private` hides only that folder. X shows hidden entries. An existing `/moonshl2/hidepath.ini` or `/fishell2/hidepath.ini` works as a fallback. These are display filters and do not block explicit file launches.
 
+On page three, **Idle clock** opens the clock after 5, 10, 30 or 60 seconds without input in the file browser. It starts off. Tap or press a button to wake the browser. An existing power-off timer keeps counting while the idle clock is visible. The clock never interrupts playback.
+
+Choose **Time format** for 12-hour or 24-hour time, **Clock style** for one of three skin layouts, and **Clock background** for the skin clock, upper or lower wallpaper. Use SELECT to save. The file-list clock follows the same time format.
+
 On page two you can show or hide filename extensions in list rows, NDS files, file sizes and image or movie thumbnails. The upper screen keeps the full filename. Turn **Change folders** off to keep A and B from changing directories. This is a navigation preference. Recent files and direct launches can still open another path.
 
 Options include language, cover art, folder playback and file filters. **Bottom light** turns off the lower screen during playback after 5, 10 or 15 seconds. The default is off. Tap once to wake the controls. The language picker has 15 choices. Arabic, Russian, both Japanese profiles, Simplified Chinese, Traditional Chinese and Korean have built-in control fonts. The Japanese entries share menu glyphs. Fixed Japanese uses half and full cells for reader text and bitmap filenames. Next looks for a matching installed Japanese, Korean, Chinese or Western font pair when a custom pair is absent. Save the selection with SELECT before opening the separate tools. Some startup errors and technical details remain English.

@@ -3,6 +3,8 @@
 typedef struct {
     unsigned music, movie, language, screen_timeout;
     unsigned order;
+    unsigned clock_style, clock_background, clock_delay;
+    bool clock_twelve;
     bool history, start_recent, show_hidden, hide_system;
     bool double_rows, hide_empty, hide_archive, hide_readonly, hide_covers;
     bool hide_extensions, hide_nds, hide_sizes, hide_thumbnails, lock_folder;

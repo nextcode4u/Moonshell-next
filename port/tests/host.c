@@ -346,6 +346,10 @@ int main(int argc, char **argv)
     prefs.order = 4;
     prefs.hide_empty = false;
     prefs.screen_timeout = 10;
+    prefs.clock_style = 2;
+    prefs.clock_background = 1;
+    prefs.clock_twelve = true;
+    prefs.clock_delay = 30;
     prefs.language = 3;
     prefs.double_rows = true;
     strcpy(prefs.skin, "/Theme folder/Space = Moon.skn");
@@ -360,6 +364,8 @@ int main(int argc, char **argv)
     prefs.order = 0;
     prefs.hide_empty = true;
     prefs.screen_timeout = 0;
+    prefs.clock_style = prefs.clock_background = prefs.clock_delay = 0;
+    prefs.clock_twelve = false;
     prefs.language = 0;
     prefs.double_rows = false;
     prefs.skin[0] = 0;
@@ -367,6 +373,8 @@ int main(int argc, char **argv)
     settings_load();
     assert(prefs.music == 33 && prefs.language == 3 && prefs.screen_timeout == 10);
     assert(prefs.start_recent && !prefs.history);
+    assert(prefs.clock_style == 2 && prefs.clock_background == 1);
+    assert(prefs.clock_twelve && prefs.clock_delay == 30);
     assert(prefs.order == 4);
     assert(prefs.hide_extensions && prefs.hide_nds && prefs.hide_sizes && prefs.hide_thumbnails && prefs.lock_folder);
     assert(prefs.hide_readonly && prefs.hide_archive && prefs.hide_covers && !prefs.hide_empty);

@@ -627,8 +627,8 @@ static void file_clock(void)
         saved = *local;
         last = ticks;
     }
-    skin_browser_clock(wall, saved.tm_year + 1900, saved.tm_mon + 1, saved.tm_mday,
-                       saved.tm_hour, saved.tm_min);
+    skin_browser_time(wall, saved.tm_year + 1900, saved.tm_mon + 1, saved.tm_mday,
+                       saved.tm_hour, saved.tm_min, prefs.clock_twelve);
 }
 
 static void draw(void)
@@ -1331,7 +1331,7 @@ static void skip(int step, bool manual)
         back();
 }
 
-static void calendar_view(const struct tm *now, int delta, unsigned style)
+static void calendar_view(const struct tm *now, int delta, unsigned style, bool automatic)
 {
     int month_id = (now->tm_year + 1900) * 12 + now->tm_mon + delta;
     int year = month_id / 12, month = month_id % 12 + 1;
@@ -1351,13 +1351,18 @@ static void calendar_view(const struct tm *now, int delta, unsigned style)
     }
     consoleSetColor(&bottom, CONSOLE_LIGHT_CYAN);
     consoleSetCursor(&bottom, 1, 19);
+    if (automatic) {
+        printf("A / B  %s", tr(UI_BACK));
+        return;
+    }
     printf("L/R %s  %u/3", tr(UI_CLOCK), style + 1);
     consoleSetCursor(&bottom, 1, 21);
     printf("A %s    B %s", tr(UI_TODAY), tr(UI_BACK));
 }
-static void standby_clock(void)
+static bool standby_clock(bool automatic, uint64_t since)
 {
-    static unsigned style;
+    unsigned style = prefs.clock_style;
+    browser_display(false);
     int last = -1, delta = 0;
     unsigned ticks = 0;
     for (;;) {
@@ -1371,18 +1376,33 @@ static void standby_clock(void)
                 last = minute;
                 consoleSelect(&top);
                 consoleClear();
-                if (!skin_clock(wall, local->tm_hour, local->tm_min, style)) {
-                    skin_draw(wall, false, -1);
+                if (!skin_clock_display(wall, local->tm_hour, local->tm_min, style,
+                                        prefs.clock_background, prefs.clock_twelve)) {
+                    skin_draw(wall, prefs.clock_background == 2, -1);
                     consoleSetColor(&top, CONSOLE_WHITE);
-                    consoleSetCursor(&top, 13, 11);
-                    printf("%02d:%02d", local->tm_hour, local->tm_min);
+                    consoleSetCursor(&top, prefs.clock_twelve ? 12 : 13, 11);
+                    printf("%02u:%02d%s", clock_hour(local->tm_hour, prefs.clock_twelve),
+                           local->tm_min, prefs.clock_twelve ? (local->tm_hour < 12 ? " AM" : " PM") : "");
                 }
-                calendar_view(local, delta, style);
+                calendar_view(local, delta, style, automatic);
             }
         }
         swiWaitForVBlank();
         scanKeys();
         unsigned key = keysDown();
+        if (automatic) {
+            if (key || keysHeld()) {
+                do {
+                    swiWaitForVBlank();
+                    scanKeys();
+                } while (keysHeld());
+                break;
+            }
+            if (browser_expired(&since, systemCounterGetTicks(), BUS_CLOCK / 64,
+                                plugins.idle_seconds, false))
+                return false;
+            continue;
+        }
         if (key & KEY_TOUCH) {
             touchPosition p;
             touchRead(&p);
@@ -1412,8 +1432,11 @@ static void standby_clock(void)
         ticks = 0;
         last = -1;
     }
+    if (!automatic)
+        prefs.clock_style = style;
     selected_row = -2;
     skin_draw(wall, false, -1);
+    return true;
 }
 
 static unsigned swipe(unsigned keys)
@@ -1729,7 +1752,7 @@ static bool pen(unsigned keys)
         return true;
     }
     if (y < 16 && x >= 112 && x < 168) {
-        standby_clock();
+        standby_clock(false, 0);
         return true;
     }
     if (y < 16 && !plugins.children && x >= 168 && skin_rows(false) && skin_rows(true)) {
@@ -1920,22 +1943,39 @@ static void options(void)
     bool *browser_values[] = {&draft.hide_extensions, &draft.hide_nds, &draft.hide_sizes,
                         &draft.hide_thumbnails, &draft.lock_folder, &draft.start_recent};
     int current = 0;
-    bool second = false, redraw = true, failed = false;
+    const Label clock_labels[] = {UI_CLOCK_DELAY, UI_CLOCK_FORMAT, UI_CLOCK_STYLE, UI_CLOCK_BG};
+    const Label backgrounds[] = {UI_FILE_SKIN, UI_TOP_WALL, UI_LOW_WALL};
+    const unsigned delays[] = {0, 5, 10, 30, 60};
+    unsigned tab = 0;
+    bool redraw = true, failed = false;
     skin_options(wall, false);
     skin_options(sub, true);
     selected_row = -2;
     for (;;) {
-        int total = second ? (int)(sizeof files / sizeof *files) : (int)(sizeof names / sizeof *names);
-        int offset = second ? 2 : 0;
+        const Label *labels = tab == 2 ? clock_labels : tab == 1 ? files : names;
+        int total = tab == 2 ? (int)(sizeof clock_labels / sizeof *clock_labels)
+                  : tab == 1 ? (int)(sizeof files / sizeof *files) : (int)(sizeof names / sizeof *names);
+        int offset = tab ? 2 : 0;
         if (redraw) {
             header(&bottom, translated(draft.language, UI_OPTIONS));
             consoleSetCursor(&bottom, 21, 0);
-            printf("L/R  %d/2", second ? 2 : 1);
+            printf("L/R  %u/3", tab + 1);
             for (int i = 0; i < total; i++) {
-                const char *name = translated(draft.language, second ? files[i] : names[i]);
+                const char *name = translated(draft.language, labels[i]);
                 const char *value;
                 char seconds[8];
-                if (second) {
+                if (tab == 2) {
+                    if (i == 0) {
+                        snprintf(seconds, sizeof seconds, "%u s", draft.clock_delay);
+                        value = draft.clock_delay ? seconds : translated(draft.language, UI_OFF);
+                    } else if (i == 1)
+                        value = draft.clock_twelve ? "12 h" : "24 h";
+                    else if (i == 2) {
+                        snprintf(seconds, sizeof seconds, "%u/3", draft.clock_style + 1);
+                        value = seconds;
+                    } else
+                        value = translated(draft.language, backgrounds[draft.clock_background]);
+                } else if (tab == 1) {
                     bool on = files[i] == UI_START_RECENT ? *browser_values[i] : !*browser_values[i];
                     skin_check(sub, offset + i, on);
                     value = translated(draft.language, on ? UI_ON : UI_OFF);
@@ -1958,7 +1998,7 @@ static void options(void)
                     consoleSetCursor(&bottom, rtl ? 31 : 1, line);
                     putchar(rtl ? '<' : '>');
                 }
-                int end = second || (i >= 2 && i < total - 1) ? 28 : 31;
+                int end = tab == 1 || (!tab && i >= 2 && i < total - 1) ? 28 : 31;
                 consoleSetCursor(&bottom, rtl ? end - label_cells(name) : 3, line);
                 printf("%s", name);
                 consoleSetCursor(&bottom, rtl ? 2 : end - label_cells(value), line);
@@ -2001,7 +2041,7 @@ static void options(void)
             }
         }
         if (k & (KEY_L | KEY_R)) {
-            second = !second;
+            tab = (tab + (k & KEY_L ? 2 : 1)) % 3;
             current = 0;
             skin_options(sub, true);
             continue;
@@ -2027,7 +2067,20 @@ static void options(void)
         if (k & KEY_DOWN)
             current = (current + 1) % total;
         if (k & (KEY_A | KEY_LEFT | KEY_RIGHT)) {
-            if (second)
+            if (tab == 2) {
+                unsigned step = (k & KEY_LEFT) ? 2 : 1;
+                if (current == 0) {
+                    unsigned index = 0;
+                    while (index < 4 && delays[index] != draft.clock_delay)
+                        index++;
+                    draft.clock_delay = delays[(index + (k & KEY_LEFT ? 4 : 1)) % 5];
+                } else if (current == 1)
+                    draft.clock_twelve = !draft.clock_twelve;
+                else if (current == 2)
+                    draft.clock_style = (draft.clock_style + step) % 3;
+                else
+                    draft.clock_background = (draft.clock_background + step) % 3;
+            } else if (tab == 1)
                 *browser_values[current] = !*browser_values[current];
             else if (current == total - 1)
                 draft.screen_timeout = (draft.screen_timeout + ((k & KEY_LEFT) ? 15 : 5)) % 20;
@@ -2343,11 +2396,25 @@ int main(int argc, char **argv)
             } else {
                 supply = (CarSupply){0};
             }
-            if (plugins.idle_seconds && browser_expired(&idle_since, systemCounterGetTicks(),
-                    BUS_CLOCK / 64, plugins.idle_seconds, mode != FOLDER || keysHeld() || k || motion.speed)) {
-                browser_display(false);
-                systemShutDown();
-                return 0;
+            if (plugins.idle_seconds || prefs.clock_delay) {
+                uint64_t now = systemCounterGetTicks();
+                bool active = mode != FOLDER || keysHeld() || k || motion.speed;
+                enum BrowserIdle event = browser_idle(&idle_since, now, BUS_CLOCK / 64,
+                                                      plugins.idle_seconds, prefs.clock_delay, active);
+                if (event == IDLE_POWER_OFF) {
+                    browser_display(false);
+                    systemShutDown();
+                    return 0;
+                }
+                if (event == IDLE_CLOCK) {
+                    if (!standby_clock(true, idle_since)) {
+                        systemShutDown();
+                        return 0;
+                    }
+                    idle_since = systemCounterGetTicks();
+                    draw();
+                    continue;
+                }
             }
             if (mode == FOLDER && plugins.swap_browser) {
                 if ((k & KEY_TOUCH) && swapped) {

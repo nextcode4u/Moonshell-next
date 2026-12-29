@@ -40,3 +40,18 @@ static inline bool browser_expired(uint64_t *since, uint64_t now, uint32_t hz,
     }
     return now - *since >= (uint64_t)seconds * hz;
 }
+
+enum BrowserIdle { IDLE_NONE, IDLE_CLOCK, IDLE_POWER_OFF };
+static inline enum BrowserIdle browser_idle(uint64_t *since, uint64_t now, uint32_t hz,
+                                            unsigned shutdown, unsigned clock, bool active)
+{
+    if (active || (!shutdown && !clock)) {
+        *since = now;
+        return IDLE_NONE;
+    }
+    if (shutdown && browser_expired(since, now, hz, shutdown, false))
+        return IDLE_POWER_OFF;
+    if (clock && now - *since >= (uint64_t)clock * hz)
+        return IDLE_CLOCK;
+    return IDLE_NONE;
+}
