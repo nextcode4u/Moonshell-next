@@ -65,7 +65,7 @@ draft. Tap **Cancel** or press B to abandon it. START opens Playback checks.
 | Category | Controls |
 |---|---|
 | Global | Language, browser layout, startup history, folder navigation, SD check and menu clicks |
-| File list | Extensions, NDS files, file sizes, thumbnails and attribute filters |
+| File list | Extensions, NDS files, file sizes, thumbnails, attribute filters and picture controls |
 | ScrSaver | Idle clock, time format, style and background |
 | Music | Play mode, cover art and bottom backlight timeout |
 
@@ -215,6 +215,10 @@ After stopping the file, open Options and press START. Press **X** in **Playback
 ## Pictures and skins
 
 Open a JPEG, PNG, BMP or still GIF. Press A for original size and again to fit. Y selects 50% and X selects 200%. L/R steps through pictures in this folder. Oversized uncompressed 24- and 32-bit BMPs can open as reduced previews.
+
+Under **Options → File list**, enable **Remember zoom** to carry the last zoom level across pictures and IPK pages until you quit. Each picture starts centered. With this option off, pictures open in Fit. A long press on a picture in the browser lets you pick a different zoom before opening it.
+
+**Fast pan (D-pad)** increases each step from 32 to 64 screen pixels. **Fast drag (stylus)** doubles the distance moved when dragging outside the overview. Both switches start off.
 
 When the picture extends past the screen, the lower display shows an overview. The yellow outline marks the visible area. Tap the overview to jump or drag across it to scroll. Outside the overview, drag to pan or tap to switch zoom.
 
