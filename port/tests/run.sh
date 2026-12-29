@@ -61,7 +61,7 @@ cc -std=c11 -g -Wall -Wextra -fsanitize=address,undefined -fno-omit-frame-pointe
   '-DROOT="data"' tests/host.c source/art.c source/wave.c source/skin.c source/splash.c source/settings.c -lm -o "$dir/check"
 cc -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -fsanitize=address,undefined -no-pie tests/memo.c source/memo.c -o "$dir/memo-test"
 (cd "$dir" && ./memo-test)
-cc -O1 -Wall -std=c11 -D_DEFAULT_SOURCE -fsanitize=address,undefined -no-pie '-DROOT="walls"' tests/wallpaper.c source/wallpaper.c -o "$dir/wall-test"
+cc -O1 -Wall -std=c11 -D_DEFAULT_SOURCE -fsanitize=address,undefined -no-pie '-DROOT="walls"' tests/wallpaper.c source/wallpaper.c source/photo.c -o "$dir/wall-test"
 (cd "$dir" && ./wall-test)
 cc -O1 -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/option_rows.c source/option_rows.c source/labels.c -o "$dir/rows-test"
 "$dir/rows-test"

@@ -56,6 +56,41 @@ int main(void)
     assert(wallpaper_set(NULL));
     wallpaper_load();
     assert(!wallpaper_get());
+    static unsigned char rgb[456][256][3];
+    for (int i = 0; i < 456; i++)
+        for (int j = 0; j < 256; j++)
+            rgb[i][j][i < 192 ? 0 : i < 264 ? 1 : 2] = 255;
+    assert(!wallpaper_span(NULL, 256, 456, 1, true, 0));
+    assert(!wallpaper_span(&rgb[0][0][0], 256, 456, 0, true, 0));
+    assert(wallpaper_span(&rgb[0][0][0], 256, 456, 1, true, 0));
+    wallpaper_load();
+    current = wallpaper_get();
+    assert(current[0] == 0x801f && current[N - 1] == 0x801f && current[N] == 0xfc00);
+    assert(wallpaper_span(&rgb[0][0][0], 256, 456, 1, false, 0));
+    wallpaper_load();
+    assert(wallpaper_get()[N] == 0x83e0);
+    assert(wallpaper_span(&rgb[0][0][0], 256, 456, 3, true, 0));
+    wallpaper_load();
+    assert(wallpaper_get()[0] == 0xfc00 && wallpaper_get()[N] == 0x801f);
+    for (int i = 0; i < 32768; i++) {
+        unsigned top = 0x8000, bot = 0x8000;
+        for (int b = 0; b <= 10; b += 5) {
+            unsigned c = (i >> b) & 31;
+            top |= (16 + c / 2) << b;
+            bot |= (20 + c * 12 / 32) << b;
+        }
+        assert(wallpaper_pastel(i, false) == top && wallpaper_pastel(i, true) == bot);
+    }
+    for (int f = 0; f < 4; f++) {
+        pixels[0] = 0;
+        assert(wallpaper_apply(pixels, false, f));
+        wallpaper_load();
+        assert(wallpaper_get()[0] == ((f & 1) ? 0xc210 : 0x8000));
+        assert(wallpaper_get()[N] == ((f & 2) ? 0xd294 : 0x8000));
+    }
+    assert(wallpaper_set(NULL));
+    puts("PASS 32768 pastel colors per screen, mirrored and split snapshots, rotation and hinge "
+         "gap");
     puts("PASS indexed and direct wallpapers, split screens, interrupted writes, restore and "
          "collisions");
 }
