@@ -58,7 +58,7 @@ Tested 29 skin files from 28 entries in the [Kernel Themes collection](https://t
 
 - An authored NDS probe launched from both a DLDI image and DSi SD in melonDS. A separate TXT handler received two arguments, read the file with a space in its name and found the short alias in the generated EXT0 record. A second player launched by full path opened the storage probe and returned to the player on START in both modes.
 - Tested accessory paging with six entries, including touch selection. The Japanese menu launched the alarm in Japanese. The reader saved page five in the second slot, moved away and restored it. The host skin tests include the original FishShell default, six Stable skins and synthetic partial packs. The original zlib startup file decoded in the host suite.
-- The host label checks cover 153 entries in 15 profiles. The controls use eight-pixel tiles. Screenshot checks included both Chinese variants, Japanese, Korean, Russian and Arabic. These checks do not establish native translation quality.
+- The host label checks cover 155 entries in 15 profiles. The controls use eight-pixel tiles. Screenshot checks included both Chinese variants, Japanese, Korean, Russian and Arabic. These checks do not establish native translation quality.
 - Four WMAv1/2 fixtures cover mono at 22,050 Hz and 32 kbps and stereo at 44,100 Hz and 128 kbps. Tests check output length, channel duplication, tone frequency, seeking and truncated input. DS emulation ran mono WMAv1 and stereo WMAv2 without late service intervals in the short samples. These tests do not verify audible quality.
 - TTA tests now cover 24 combinations of bit depth, sample rate and channel count. They compare the 16-bit output with FFmpeg including ten seeks per input.
 
@@ -272,7 +272,7 @@ layout remains unverified.
 
 ## Standby and music controls
 
-The skin comparison now checks 32 rendered regions or states per pack.
+The skin comparison now checks 36 rendered regions or states per pack.
 It compares the browser clock at midnight and noon, all three clock styles,
 the wallpaper backing behind the digits, three song order icons and the
 restored area when leaving shuffle. It uses an independent Python decoder,
@@ -284,3 +284,25 @@ lower wallpaper. The manual calendar crossed from December to January. A
 24-second diagnostic WAV continued playing past the idle deadline as touch
 and X cycled through all five play modes. Host tests check the shutdown
 deadline independently. Physical sleep, power-off and audio still need testing.
+
+## Classic file list and system menu
+
+Compared captures of 2.10 Stable and Next in melonDS with the Stable default
+skin and English font. The browser uses the skin’s full brightness, file
+icons, 18- and 34-pixel rows and 14-pixel scrollbar. The START menu uses the
+original 160 by 24 selection bar and five hit regions. Tests exercise partial
+rows, 32,768 entries, every menu coordinate, all language profiles and a
+built-in fallback. Pixel checks cover the two clipped list layouts, menu
+background with selection bar and clock with seconds.
+
+DS emulation covered music in the browser, switching to controls, scrolling,
+long filenames and compact mode. DSi emulation covered Arabic labels,
+touch selection, switching row sizes and opening Options. Native language
+review remains pending. The screenshots use local assets that are not in the
+test kit. The built-in alphabet uses DejaVu Sans. Rebuild it with
+`python3 port/tools/browser_font.py /path/to/DejaVuSans.ttf` and Pillow.
+
+The menu opens Recent and Clock in place of the original memo and wallpaper
+commands. Exit follows the current launcher. Next retains its own setup,
+options and playback controls. These checks do not establish pixel parity
+across entire screens or physical console performance.

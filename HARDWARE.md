@@ -12,9 +12,9 @@ Physical results are still pending. These checks use a separate folder and leave
 
 | File | What to check |
 |---|---|
-| 01 Left and right | Sound should start on the left and switch sides every two seconds. Pause with A, press Right once, resume with A and stop with B. The same file should stay selected. |
+| 01 Left and right | If the list stays open, press Y for controls. Sound should start on the left and switch sides every two seconds. Pause with A, press Right once, resume with A and stop with B. The same file should stay selected. |
 | 02 Test pattern | Press A twice. Check that the original view returns without leftover pixels. |
-| 03 Stereo | Check the cover and title. Listen for skips. Press Y, move through the list and press B. The track should keep playing. |
+| 03 Stereo | Check the cover and title. Listen for skips. Press Y, move through the list and press Y again. The track should keep playing. |
 | 04 Channel sync | The cyan half should match the active speaker. Check the beginning, after seeking and near the end. Wait for the browser to return. |
 | 05 Bookmark | Turn a page, press Y, reopen and press SELECT. Check that the same page returns. |
 | 06 Unicode | With a compatible Japanese bitmap font, check the first line for 東京 and café. Without one, expect fallback characters. |
@@ -109,4 +109,11 @@ Record the card and launcher, then run the same track with SlowDiskAccess disabl
 
 - On page three of Options, choose five seconds, 12-hour time and a wallpaper. Save with SELECT. Wait in the file browser. The first A press should wake the display without opening a file.
 - Open the clock manually. Try L/R, switch months and tap the screen to return. Check the clock digits against light and dark backgrounds.
-- Play file 01. Change modes with X and the button between the volume controls. With a classic skin, check the repeat, loop and shuffle artwork. The idle clock should stay off during playback.
+- Play file 01. Press Y if the file list stays open. Change modes with X and the button between the volume controls. With a classic skin, check the repeat, loop and shuffle artwork. The idle clock should stay off during playback.
+
+### Classic browser
+
+- Press START and switch between Single and Double. Scroll past the first screen and tap a partially visible row. The highlight and filename should agree.
+- Drag out of a menu item before releasing. Check that it does not launch. Use B to cancel.
+- Play a WAV with no cover. Check the current track marker, pause with A, then press Y and verify the list clears. B stops playback.
+- In Options, turn off Classic browser on page three and save. Check the compact layout, then restore the classic view.

@@ -8,14 +8,25 @@ To update, back up the app files you use and replace them. To roll back, restore
 
 ## Browse
 
+The classic browser fills the lower screen with files. The upper screen shows
+the path, time, controls and selected name. A fresh setup uses two-line rows
+and 12-hour time. Existing row and time preferences still apply.
+
+Press **START** for **Recent**, **Single** or **Double**, **Options**, **Clock**
+and **Exit**. The row-size command names the layout you can switch to. Tap a
+command or highlight it with Up/Down and press A. B or START cancels.
+
+Prefer the previous layout? Open **SELECT → page 3 → Classic browser**, turn
+it off and press SELECT to save. ChildrenMode retains the compact layout.
+
 - Move with Up/Down and change pages with Left/Right or L/R. A opens your selection and B goes up a folder.
-- Tap **Clock** in the header for the time. Use L/R to change the style, Left/Right to browse months, A for today and B to return.
-- Tap **Recent** or hold L and press SELECT. X turns history on or off and saves the current settings. History starts off. When enabled it remembers up to eight files as you close them. Press Y twice to clear the list. Turning it off keeps the saved list. Enable **Options → page 2 → Recent on startup** to open a nonempty history at boot. History must also be on. ChildrenMode and direct launches skip this menu.
+- Choose **START → Clock** or tap **Clock** in the compact header for the time. Use L/R to change the style, Left/Right to browse months, A for today and B to return.
+- Choose **START → Recent** or hold L and press SELECT. X turns history on or off and saves the current settings. History starts off. When enabled it remembers up to eight files as you close them. Press Y twice to clear the list. Turning it off keeps the saved list. Enable **Options → page 2 → Recent on startup** to open a nonempty history at boot. History must also be on. ChildrenMode and direct launches skip this menu.
 - Drag the right edge to jump through a long folder. Tap its arrows to move one item. In the song list, tap the bar to jump.
 - Flick the list to keep moving after release. Touch again or press a key to stop it. Numbers sort naturally, so Volume 2 comes before Volume 10.
 - Hold SELECT for three seconds in the browser to save a BMP of both screens under `/moonshell-next/screenshots/`. A short press opens Options when released.
 - Drag the list to scroll. Tap an item to select it and tap it again to open it.
-- X toggles hidden files. Y toggles system files. START exits to the environment provided by your launcher.
+- X toggles hidden files. Y toggles system files. Choose **START → Exit** to return to your launcher. In the compact browser START exits directly.
 - Press SELECT for **Options**. Use L/R or tap the heading to switch pages. Use Up/Down to choose a setting and A or Left/Right to change it. Press SELECT again to save, or B to cancel.
 
 If a folder looks empty, check the lower screen. **Filtered items** lists the settings that hid supported files. Press **A** or tap **Show once** to reveal them until the next scan. For a lasting change, press **SELECT**, turn on **Show archive** and press **SELECT** again. The archive attribute is common on copied MP3s and other ordinary files. **Show once** is unavailable in ChildrenMode. If the card could not be read, A retries the scan.
@@ -34,7 +45,7 @@ Options include language, cover art, folder playback and file filters. **Bottom 
 
 ## Accessories and homebrew
 
-Tap the folder path or hold R and press SELECT. Use the arrows or L/R to change pages. The top screen shows the selected path. Press A to open the confirmation, then tap **Launch** or **Cancel**, or use A and B. With touch, tap an unselected row once to highlight it and again to confirm its path. B or SELECT leaves the list. You can also open a homebrew `.nds` directly in the browser. Keep retail games in your game launcher.
+Hold R and press SELECT. In the compact browser you can also tap the folder path. Use the arrows or L/R to change pages. The top screen shows the selected path. Press A to open the confirmation, then tap **Launch** or **Cancel**, or use A and B. With touch, tap an unselected row once to highlight it and again to confirm its path. B or SELECT leaves the list. You can also open a homebrew `.nds` directly in the browser. Keep retail games in your game launcher.
 
 The menu discovers up to 64 tools at startup in `/moonshell-next/launch/`, `/moonshl2/launch/` and `/apps/Moonshell-next/`. Exit support depends on the application. MoonShell can offer a return path when the launcher supplies its full `sd:/` or `fat:/` executable path. Flashcart return also requires a DLDI driver no larger than 8 KiB.
 
@@ -45,6 +56,8 @@ Put a compatible application in `/moonshell-next/extlink/`. Name it for the file
 Next checks that folder before `/moonshl2/extlink/`. A plain extension name takes precedence over a named variant in the same folder. Up to 64 extension mappings are supported. Classic handlers also receive `/moonshl2/extlink.dat` with Unicode and short FAT paths. The first existing non-EXT0 file is retained as `msnext.orig`. Long or unrepresentable classic paths can fail. Back up existing configurations before testing older applications.
 
 ## Music and video
+
+These shortcuts apply on the playback controls screen. Press Y from the music list to reach it.
 
 | Button | Action |
 |---|---|
@@ -58,7 +71,12 @@ Next checks that folder before `/moonshl2/extlink/`. A plain extension name take
 
 Open an M3U or M3U8 file to browse its songs in playlist order, including repeats. Select a track and press A to play. Choose **Folder** to continue in order. Press B to stop and B again to return to the playlist file. Hold B to cancel a long playlist scan. Save playlists in UTF-8 and use relative paths or absolute paths on the same card. Missing files, nested playlists, external handlers and URLs are skipped.
 
-Tap the playback bar to seek. Press X in the track list to show the entire current folder, then X again to filter to tracks. Audio continues while you browse. Opening another item stops the current file. In the track list, a skin icon or `*` marks the playing file. Press A to switch tracks or B to return to the controls. The timer stops playback and returns to the browser. It never powers off the console.
+The classic browser normally keeps the file list open during music playback.
+A pauses or resumes the current track, or opens another selection. B stops
+playback. Y switches to the player controls. Cover art, MIDI, multi-track files
+and an explicit `WhenMusicShowMP3Cnt` preference can change the starting view.
+
+On the controls screen, tap the playback bar to seek. Press X in the track list to show the entire current folder, then X again to filter to tracks. Audio continues while you browse. Opening another item stops the current file. In the track list, a skin icon or `*` marks the playing file. Press A to switch tracks or Y to return to the controls. In compact mode B also returns to the controls. The timer stops playback and returns to the browser. It never powers off the console.
 
 With a compatible skin, the music buttons run from previous, pause or resume, next, to stop. The middle button below them changes the play mode. Repeat 1, Loop all and Shuffle use the skin’s original buttons when available. Tap the button or the play mode label, or press X. In video, the arrows jump five seconds. Tap the vertical volume bar to set the level and the bottom strip to change the timer.
 
@@ -131,7 +149,7 @@ The normal cache holds up to 24 tiles. With `UseSlot2RAM` enabled, a compatible 
 
 JPEGs follow EXIF orientation. Leave a JPEG highlighted to see its embedded thumbnail if present. For oversized photos without one, the player can display a reduced preview up to 512 pixels along the longer side. Progressive previews use coarse color blocks at one eighth size or smaller. Separate color scans and Adobe CMYK are supported. Files over 8192 pixels per side, over 24 megapixels or with unsupported scan layouts may still need an embedded thumbnail. Original photos stay untouched.
 
-Open a compatible `.skn` to try its backgrounds, row graphics and icons. Skins can also supply colors for lists, reader text, bookmarks and the app launcher, the scrollbar, music and video buttons, setup backgrounds and the clock. Missing controls use the built-in layout. Tap Single or Double in the header to switch between nine 18-pixel rows and five 34-pixel rows. Press SELECT twice to save. The fallback skin paths are `/moonshell-next/default.skn`, `/fishell2/skins/default.skn` and `/moonshl2/internal/default.skn`.
+Open a compatible `.skn` to try its backgrounds, row graphics and icons. Skins can also supply colors for lists, reader text, bookmarks and the app launcher, the scrollbar, music and video buttons, setup backgrounds and the clock. Missing controls use the built-in layout. Choose Single or Double in the START menu for 18-pixel or 34-pixel rows. The list scrolls to keep the selected row visible. The compact browser retains the header switch with compatible skins. The fallback skin paths are `/moonshell-next/default.skn`, `/fishell2/skins/default.skn` and `/moonshl2/internal/default.skn`.
 
 For an optional startup animation, put your own zlib or palette LZSS16 MoonShell `splash.ani` in `/moonshell-next/`. Next also checks the two original internal folders. Hold a button to skip it. Direct file launches skip the splash.
 
