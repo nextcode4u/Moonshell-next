@@ -68,3 +68,11 @@ for part in parts:
     table.extend(pack('<I', offset))
     offset += len(part)
 Path('recover.ipk').write_bytes(prefix + pack('<I', len(parts)) + table + b''.join(parts))
+
+# Odd dimensions and nonuniform pixels expose off-by-one errors at zoom and tile boundaries.
+ramp = pack('<4I', 301, 221, 5, 4)
+for ty in range(4):
+    for tx in range(5):
+        ramp += tile(pack('<4096H', *(((ty*64+y)*307 + tx*64+x) & 32767
+                                     for y in range(64) for x in range(64))))
+Path('ramp.ipk').write_bytes(prefix + pack('<II', 1, 520) + a + ramp)

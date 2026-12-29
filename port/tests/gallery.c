@@ -2,9 +2,46 @@
 #include "../source/expansion.h"
 #include <assert.h>
 #include <stdlib.h>
+#include <string.h>
 #define STBI_ONLY_PNG
 #define STB_IMAGE_IMPLEMENTATION
 #include "../stb/stb_image.h"
+static void check_zoom(void)
+{
+    static uint16_t screen[256 * 192];
+    FILE *f = fopen("ramp.ipk", "rb");
+    IpkBody *p;
+    int w, h;
+    assert(f && gallery_count(f) == 1);
+    uint8_t *preview = gallery_open_page(f, 0, &w, &h, &p);
+    assert(preview && p);
+    free(preview);
+    for (unsigned zoom = 50; zoom <= 200; zoom *= 2) {
+        unsigned width = 301 * zoom / 100, height = 221 * zoom / 100;
+        unsigned dx = width < 256 ? (256 - width) / 2 : 0;
+        unsigned dy = height < 192 ? (192 - height) / 2 : 0;
+        for (unsigned k = 0; k <= 17; k++) {
+            unsigned left = width > 256 ? (width - 256) * k / 17 : 0;
+            unsigned top = height > 192 ? (height - 192) * k / 17 : 0;
+            memset(screen, 0, sizeof screen);
+            assert(ipk_draw(p, screen, zoom, left, top));
+            for (unsigned y = 0; y < 192; y++)
+                for (unsigned x = 0; x < 256; x++) {
+                    uint16_t expected = 0;
+                    if (x >= dx && x < dx + width && y >= dy && y < dy + height) {
+                        unsigned sx = (x - dx + left) * 100 / zoom;
+                        unsigned sy = (y - dy + top) * 100 / zoom;
+                        expected = 0x8000 | ((sy * 307 + sx) & 32767);
+                    }
+                    assert(screen[y * 256 + x] == expected);
+                }
+        }
+    }
+    ipk_close(p);
+    fclose(f);
+    puts("PASS 54 full IPK frames at three zoom levels with odd sizes and unaligned pans");
+}
+
 static void check_body(void)
 {
     static uint16_t screen[256 * 192];
@@ -88,6 +125,7 @@ static void check_body(void)
 int main(void)
 {
     check_body();
+    check_zoom();
     int w, h;
     for (int i = 0; i < 3; i++) {
         FILE *book = fopen(i == 0 ? "cover.ipk" : i == 1 ? "bad-cover.ipk" : "fit.ipk", "rb");
