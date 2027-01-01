@@ -68,6 +68,7 @@ bool skin_system_menu(uint16_t *dst, int selected);
 void skin_scroll_at(uint16_t *dst, int count, int rows, int cursor, int start);
 int scroll_target_at(int cursor, int count, int rows, int y, int start);
 
+void skin_wall_progress(uint16_t *screen, unsigned pixels);
 bool skin_image_overlay(uint16_t *screen);
 bool skin_page(uint16_t *dst, unsigned id);
 void skin_choice(uint16_t *dst, int x, int y, bool radio, bool on);

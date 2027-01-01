@@ -92,6 +92,8 @@ enum {
     MP_BG,
     SEEK_OFF,
     SEEK_ON,
+    WALL_OFF,
+    WALL_ON,
     PARTS
 };
 static const struct {
@@ -164,6 +166,8 @@ static const struct {
     {"mp_bg.b15", 256, 144},
     {"mp_seekbar_off.b15", 256, 48},
     {"mp_seekbar_on.b15", 256, 48},
+    {"iv_prgbar_off.b15", 256, 16},
+    {"iv_prgbar_on.b15", 256, 16},
 };
 typedef struct {
     uint16_t text[INK_COUNT];
@@ -944,7 +948,7 @@ void skin_draw(uint16_t *dst, bool sub, int row)
 
 bool skin_transport_ready(void)
 {
-    for (int k = PREV; k < PARTS; k++)
+    for (int k = PREV; k <= SEEK_ON; k++)
         if (!active.part[k].data)
             return false;
     return true;
@@ -1157,6 +1161,23 @@ bool skin_page(uint16_t *dst, unsigned id)
         dst[i] = 0x8000 | half(raw+8+2*i);
     free(raw);
     return true;
+}
+
+void skin_wall_progress(uint16_t *screen, unsigned pixels)
+{
+    if (pixels > 256)
+        pixels = 256;
+    if (!active.part[WALL_ON].data || !active.part[WALL_OFF].data) {
+        fill_box(screen, 0, 176, 256, 16, 0x94a5);
+        fill_box(screen, 0, 178, pixels, 12, 0xeb24);
+        return;
+    }
+    for (unsigned y = 0; y < 16; y++) {
+        uint16_t *row = screen + (176 + y) * 256;
+        memcpy(row, active.part[WALL_ON].data + 8 + y * 512, pixels * 2);
+        memcpy(row + pixels, active.part[WALL_OFF].data + 8 + y * 512 + pixels * 2,
+               (256 - pixels) * 2);
+    }
 }
 
 bool skin_image_overlay(uint16_t *screen)

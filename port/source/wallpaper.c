@@ -11,6 +11,8 @@
 #endif
 enum { PIXELS = 256 * 192 };
 static uint16_t *active;
+static void (*progress)(unsigned pixels);
+void wallpaper_progress(void (*callback)(unsigned pixels)) { progress = callback; }
 static const char *slots[] = {ROOT "/wallpaper0.msw", ROOT "/wallpaper1.msw"};
 static int current = -1;
 static uint32_t generation;
@@ -138,8 +140,15 @@ static bool store(uint16_t *buffer, unsigned count)
     FILE *out = fopen(slots[next], exists ? "wb" : "wbx");
     if (!out)
         return false;
-    bool ok = fwrite(header, sizeof header, 1, out) == 1 &&
-              (!count || fwrite(buffer, 2, count * PIXELS, out) == count * PIXELS);
+    bool ok = fwrite(header, sizeof header, 1, out) == 1;
+    unsigned total = count * PIXELS;
+    for (unsigned i = 0; ok && i < total;) {
+        unsigned block = total - i < 8192 ? total - i : 8192;
+        ok = fwrite(buffer + i, 2, block, out) == block;
+        i += block;
+        if (ok && progress)
+            progress(i * 128 / total);
+    }
     if (fclose(out) || !ok)
         return false;
     FILE *in = fopen(slots[next], "rb");
@@ -148,9 +157,12 @@ static bool store(uint16_t *buffer, unsigned count)
     uint16_t chunk[512];
     ok = fread(chunk, 1, sizeof header, in) == sizeof header &&
          !memcmp(header, chunk, sizeof header);
-    for (unsigned i = 0; ok && i < count * PIXELS; i += 512)
+    for (unsigned i = 0; ok && i < total; i += 512) {
         ok = fread(chunk, 1, sizeof chunk, in) == sizeof chunk &&
              !memcmp(chunk, buffer + i, sizeof chunk);
+        if (ok && progress && (i + 512) % 8192 == 0 && i + 512 < total)
+            progress(128 + (i + 512) * 128 / total);
+    }
     ok = ok && fgetc(in) == EOF && !ferror(in);
     if (fclose(in) || !ok)
         return false;
@@ -158,6 +170,8 @@ static bool store(uint16_t *buffer, unsigned count)
     active = buffer;
     current = next;
     generation = header[1];
+    if (progress)
+        progress(256);
     return true;
 }
 

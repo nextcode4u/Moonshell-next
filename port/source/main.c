@@ -2638,6 +2638,8 @@ static void picture_options(void)
     slide_reset();
 }
 
+static void wall_progress(unsigned pixels) { skin_wall_progress(sub, pixels); }
+
 static void wallpaper_prompt(bool reset)
 {
     header(&bottom, tr(reset ? UI_RESET_WALL : UI_SET_WALL));
@@ -2698,7 +2700,12 @@ static void wallpaper_prompt(bool reset)
             continue;
         }
         if (keys & KEY_A) {
+            if (!reset) {
+                wall_progress(0);
+                wallpaper_progress(wall_progress);
+            }
             bool saved = reset ? wallpaper_set(NULL) : picture_wallpaper(layout, pastel);
+            wallpaper_progress(NULL);
             skin_wallpaper(wallpaper_get());
             notice = tr(saved ? UI_SAVED : UI_FAILED);
             return;

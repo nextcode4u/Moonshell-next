@@ -15,7 +15,7 @@ def assets(path):
         key = data[name+1:name+1+data[name]]
         if key.startswith((b'FL_BG_Bottom', b'FL_Single_', b'FL_Double_', b'MP3Cnt_', b'mp_',
                            b'TV_Bookmark_', b'Launch_Item_', b'FLCLK_', b'LongTap_',
-                           b'iv_OverlayBG.b15', b'Setup_BG_', b'MemoEdit_', b'Custom_', b'SysMenu_', b'SCN_', b'SCD_', b'SCE_', b'FL_BG_Top', b'cmps_', b'ErrorDialogBG')):
+                           b'iv_OverlayBG.b15', b'iv_prgbar_', b'Setup_BG_', b'MemoEdit_', b'Custom_', b'SysMenu_', b'SCN_', b'SCD_', b'SCE_', b'FL_BG_Top', b'cmps_', b'ErrorDialogBG')):
             table[key.decode()] = zlib.decompress(data[pos:pos+size])
     return table
 
@@ -184,6 +184,11 @@ for path in sys.argv[2:]:
     blend(buf, pack['MemoEdit_FileInfoBG.tgf'], 0, 160)
     assert tuple(buf) == unpack_from('<49152H',actual), (path, 'memo status panel')
     actual = actual[98304:]
+    on, off = [unpack_from('<4096H', pack['iv_prgbar_'+state+'.b15'], 8) for state in ('on', 'off')]
+    for x in range(0, 301, 75):
+        expected = tuple((on if i % 256 < x else off)[i] for i in range(4096))
+        assert expected == unpack_from('<4096H', actual), (path, 'wallpaper progress', x)
+        actual = actual[8192:]
     overlay = [0 if (v & 32767) == 0x03e0 else v | 32768
                for v in unpack_from('<49152H', pack['iv_OverlayBG.b15'], 8)]
     assert tuple(overlay) == unpack_from('<49152H', actual), (path, 'image overlay')

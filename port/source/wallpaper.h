@@ -3,6 +3,7 @@
 #include <stdint.h>
 
 // Stored as two screens, upper first. A null frame restores the skin.
+void wallpaper_progress(void (*callback)(unsigned pixels));
 bool wallpaper_set(const uint16_t *frame);
 void wallpaper_load(void);
 const uint16_t *wallpaper_get(void);

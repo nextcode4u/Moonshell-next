@@ -101,6 +101,10 @@ int main(int argc, char **argv)
     }
     skin_memo_info(screen);
     assert(fwrite(screen, 2, 49152, stdout) == 49152);
+    for (unsigned x = 0; x <= 300; x += 75) {
+        skin_wall_progress(screen, x);
+        assert(fwrite(screen + 176 * 256, 2, 4096, stdout) == 4096);
+    }
     assert(skin_image_overlay(screen));
     assert(fwrite(screen, 2, 49152, stdout) == 49152);
 }

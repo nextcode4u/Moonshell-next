@@ -27,6 +27,12 @@ static void original(unsigned type)
     assert(!truncate("walls/bgbmp.dat", 1024));
     assert(!wallpaper_import("walls/bgbmp.dat", pixels));
 }
+static unsigned last;
+static void check_progress(unsigned pixels)
+{
+    assert(pixels > last && pixels <= 256);
+    last = pixels;
+}
 int main(void)
 {
     assert(!mkdir("walls", 0777));
@@ -36,7 +42,10 @@ int main(void)
     assert(!wallpaper_get());
     for (int i = 0; i < N; i++)
         pixels[i] = i;
+    wallpaper_progress(check_progress);
     assert(wallpaper_set(pixels));
+    assert(last == 256);
+    wallpaper_progress(NULL);
     wallpaper_load();
     const uint16_t *current = wallpaper_get();
     assert(current && current[1] == 0x8001 && current[N + 1] == 0x8001);
