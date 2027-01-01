@@ -41,6 +41,7 @@ static bool memo_name(const char *name);
 #include "labels.h"
 static const char *tr(Label key) { return translated(prefs.language, key); }
 #include "sleep_timer.h"
+#include "music_keys.h"
 #include <nds/system_counter.h>
 #include "reader.h"
 #include "editor.h"
@@ -995,8 +996,22 @@ static void draw(void)
     }
 }
 
+static MusicKeys music_keys_state;
+static bool blank_music;
+
+static void wake_list(void)
+{
+    if (blank_music) {
+        setBrightness(3, 0);
+        powerOn(PM_BACKLIGHT_TOP | PM_BACKLIGHT_BOTTOM);
+        blank_music = false;
+    }
+    music_keys_state = (MusicKeys){0};
+}
+
 static void close_queue(void)
 {
+    wake_list();
     if (!prefs.compact_browser && !cover && mode == MUSIC)
         skin_draw(wall, false, -1);
     free(queue);
@@ -1494,6 +1509,67 @@ static void skip(int step, bool manual)
         open_item();
     } else if (!manual)
         back();
+}
+
+static void music_list_input(unsigned k)
+{
+    const unsigned shoulders = KEY_L | KEY_R;
+    unsigned held = keysHeld(), side = held & shoulders;
+    bool chord = (k | held) & ~shoulders;
+    int step = 0;
+    enum MusicAction action = music_keys(&music_keys_state, systemCounterGetTicks() * 1000 / (BUS_CLOCK / 64),
+                                        k & KEY_L ? -1 : k & KEY_R ? 1 : 0,
+                                        side == KEY_L ? -1 : side == KEY_R ? 1 : 0,
+                                        chord || side == shoulders, &step);
+    k &= ~shoulders;
+    if (side == KEY_L && k) {
+        if (k & (KEY_A | KEY_RIGHT | KEY_B)) {
+            step = k & KEY_B ? -1 : 1;
+            action = MUSIC_TRACK;
+        } else if (k & KEY_UP)
+            action = MUSIC_PAUSE;
+        else if (k & KEY_DOWN)
+            prefs.order = (prefs.order + 1) % ORDER_COUNT;
+        else
+            return;
+    } else if (side == KEY_R && k) {
+        if (k & (KEY_LEFT | KEY_RIGHT | KEY_UP | KEY_DOWN)) {
+            unsigned percent = k & (KEY_UP | KEY_DOWN) ? 5 : 1;
+            int seconds = ((uint64_t)audio_length() * percent + 99) / 100;
+            audio_seek(k & (KEY_LEFT | KEY_UP) ? -seconds : seconds);
+        } else
+            return;
+    } else if (k)
+        queue_input(k);
+    else if (action == MUSIC_NONE)
+        return;
+
+    switch (action) {
+    case MUSIC_PAGE:
+        queue_input(step < 0 ? KEY_LEFT : KEY_RIGHT);
+        break;
+    case MUSIC_TRACK: {
+        bool all = queue_all;
+        skip(step, true);
+        if (mode == MUSIC && (!queue || all != queue_all))
+            browse_music(all);
+        break;
+    }
+    case MUSIC_SEEK:
+        audio_seek(step * 5);
+        break;
+    case MUSIC_PAUSE:
+        audio_pause();
+        break;
+    case MUSIC_BLANK:
+        blank_music = true;
+        setBrightness(3, -16);
+        powerOff(PM_BACKLIGHT_TOP | PM_BACKLIGHT_BOTTOM);
+        return;
+    case MUSIC_NONE:
+        break;
+    }
+    draw();
 }
 
 static void calendar_view(const struct tm *now, int delta, unsigned style, bool automatic)
@@ -3128,6 +3204,7 @@ int main(int argc, char **argv)
                 CarAction action = car_update(&supply, systemCounterGetTicks(), BUS_CLOCK / 64,
                                               connected, keysHeld() & KEY_LID, k & ~KEY_LID, !paused);
                 if (action == CAR_PAUSE) {
+                    wake_list();
                     wake_controls();
                     if (supply.resume)
                         audio_pause();
@@ -3151,6 +3228,10 @@ int main(int argc, char **argv)
                 }
             } else {
                 supply = (CarSupply){0};
+            }
+            if (blank_music && k) {
+                wake_list();
+                k = 0;
             }
             if (plugins.idle_seconds || prefs.clock_delay) {
                 uint64_t now = systemCounterGetTicks();
@@ -3351,7 +3432,9 @@ int main(int argc, char **argv)
                 draw();
             }
             if (queue) {
-                if (k) {
+                if (!prefs.compact_browser)
+                    music_list_input(k);
+                else if (k) {
                     queue_input(k);
                     draw();
                 }

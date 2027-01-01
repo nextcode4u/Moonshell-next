@@ -284,6 +284,8 @@ void classic_music(uint16_t *dst, unsigned language, const char *filename, const
     hint(dst, 97, "B: ", translated(language, UI_STOP));
     hint(dst, 127, "X: ", translated(language, all ? UI_SONGS : UI_FILE_FOLDER));
     hint(dst, 142, "Y: ", translated(language, UI_CONTROLS));
+    hint(dst, 157, "L + B: ", translated(language, UI_PREV));
+    hint(dst, 172, "L + A: ", translated(language, UI_NEXT));
 }
 
 enum { QUICK_X = 54, QUICK_Y = 22, QUICK_W = 100, QUICK_ROW = 24 };
