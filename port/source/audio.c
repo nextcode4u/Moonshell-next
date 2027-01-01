@@ -25,6 +25,8 @@ static Ahead *ahead;
 #include "opus_stream.h"
 static bool tta, wma, opus;
 #include "aac.h"
+#include "wv.h"
+static bool wv;
 static bool container_audio;
 static bool tracker;
 #include "midi.h"
@@ -192,6 +194,13 @@ static int16_t sample(mad_fixed_t value)
 
 static unsigned read_source(int16_t *dst, unsigned count)
 {
+    if (wv) {
+        bool error = false;
+        unsigned got = wv_read(dst, count, &error);
+        if (error)
+            audio_error = "WavPack read failed";
+        return got;
+    }
     if (container_audio) {
         bool error = false;
         unsigned got = aac_read(dst, count, &error);
@@ -444,7 +453,8 @@ static mm_word fill(mm_word count, mm_addr buffer, mm_stream_formats format)
         if (got < count) {
             eof = true;
             if (ferror(file) ||
-                (!fast_video && !wma && !container_audio && !tracker && !midi && !game && !mpeg &&
+                (!wv && !fast_video && !wma && !container_audio && !tracker && !midi && !game &&
+                 !mpeg &&
                  position <
                      ((vorbis || flac || opus || tta) ? decoded_frames : wave.bytes / wave.stride)))
                 audio_error = "Audio read failed";
@@ -475,6 +485,8 @@ void audio_close(void)
     free(ahead);
     ahead = NULL;
     effects = (MusicFX){0};
+    wv_close();
+    wv = false;
     if (container_audio)
         aac_close();
     container_audio = false;
@@ -592,6 +604,12 @@ bool audio_music_open(const char *path, bool start_paused)
         movie = fast_video = true;
         rate = FV_RATE;
         decoded_frames = fv_length();
+    } else if (ext && !strcasecmp(ext, ".wv")) {
+        if (!wv_open(path, &rate, &decoded_frames)) {
+            audio_error = "Requires lossless PCM WavPack";
+            goto fail;
+        }
+        wv = true;
     } else if (aac_file(ext)) {
         if (!aac_open(file, &rate)) {
             audio_error = "Requires AAC-LC audio";
@@ -708,6 +726,8 @@ fail:
 unsigned audio_seconds(void) { return rate ? position / rate : 0; }
 unsigned audio_length(void)
 {
+    if (wv)
+        return ((uint64_t)decoded_frames + rate - 1) / rate;
     if (container_audio)
         return aac_length();
     if (tracker)
@@ -800,7 +820,8 @@ void audio_seek(int seconds)
     effects = (MusicFX){0};
     position = (unsigned)target * rate;
     seek_floor = position;
-    bool ok = mkv               ? mkv_seek(position)
+    bool ok = wv                ? wv_seek(position)
+              : mkv             ? mkv_seek(position)
               : avi             ? avi_seek(file, position)
               : fast_video      ? fv_seek(file, target, &position)
               : container_audio ? aac_seek(target)

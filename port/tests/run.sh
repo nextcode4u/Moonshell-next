@@ -70,6 +70,7 @@ cc -std=c11 -Wall -Wextra -O1 -fsanitize=address,undefined -no-pie tests/flac_pa
 ffmpeg -nostdin -v error -y -f lavfi -i 'aevalsrc=0.05*sin(2*PI*577*t)|0.05*sin(2*PI*711*t):s=24000:d=2' -c:a flac "$dir/two.flac"
 ffmpeg -nostdin -v error -y -f lavfi -i "sine=f=721:r=32000:d=1" -c:a flac "$dir/rate.flac"
 "$dir/flac-pair" "$dir/seek.flac" "$dir/two.flac" "$dir/rate.flac"
+sh tests/wv.sh
 sh tests/tta.sh "$dir"
 cc -std=c11 -DHOST_CHECK -fsanitize=undefined tests/handoff.c source/handoff.c -o "$dir/handoff"
 "$dir/handoff"
