@@ -3418,11 +3418,13 @@ broken_android_meta_hack:
 
         // MoonShell reads a version-zero ALAC sound entry and its configuration.
         case 0x616c6163:
-            if (!tr || tr->dsi || payload_bytes < 64)
+            if (!tr || tr->dsi || payload_bytes < 64) {
                 ERROR("invalid ALAC sample entry");
+            }
             SKIP(28);
-            if (READ(4) != 36 || READ(4) != 0x616c6163 || READ(4) != 0)
+            if (READ(4) != 36 || READ(4) != 0x616c6163 || READ(4) != 0) {
                 ERROR("invalid ALAC configuration");
+            }
             tr->sample_entry = box_name;
             MALLOC(unsigned char*, tr->dsi, 24);
             tr->dsi_bytes = 24;
