@@ -80,6 +80,33 @@ def chroma_book():
             + name + bytes(80) + body)
 
 
+def fv_sample():
+    """Eight one-second color steps, skip pictures and silent stereo blocks."""
+    def plane(value):
+        return "0000011111000000" + format(value & 4095, "012b")
+
+    def pack(bits):
+        bits += "0" * (-len(bits) % 16)
+        return b"".join(struct.pack("<H", int(bits[i:i+16], 2))
+                        for i in range(0, len(bits), 16))
+
+    skip = pack("1" * 577) + bytes(288)
+    out = bytearray()
+    index = bytearray()
+    for frame in range(80):
+        if frame % 10 == 0:
+            index.extend(struct.pack("<II", frame, 28 + 8*8 + len(out)))
+            block = plane(0) + plane(4 + frame // 3) + plane(30 - frame // 3)
+            video = pack("0000000" + block * 576)
+        else:
+            video = skip
+        blocks = (frame+1)*47605//2560 - frame*47605//2560
+        out.extend(struct.pack("<I", len(video) | (blocks << 17)))
+        out.extend(video)
+        out.extend(bytes(264 * blocks))
+    return struct.pack("<4sHHIIHHII", b"FVDS", 256, 144, 10, 1, 47605, 2, 80, 8) + index + out
+
+
 def samples(root, long_test=False):
     root.mkdir()
     wav = root / "01 Left and right.wav"
@@ -193,6 +220,16 @@ def samples(root, long_test=False):
         for j, label in enumerate(("First", "Second")):
             ffmpeg("-f", "lavfi", "-i", "aevalsrc=0.04*sin(2*PI*440*t):s=44100:d=4",
                    "-ac", "2", "-c:a", codec, root / f"{30+i*2+j} {label}.{suffix}")
+    (root / "38 Color steps.fv").write_bytes(fv_sample())
+    ffmpeg("-f", "lavfi", "-i", "testsrc2=s=160x120:r=10:d=8", "-i", wav, "-t", "8",
+           "-c:v", "mjpeg", "-threads", "1", "-c:a", "pcm_s16le", root / "39 Motion.avi")
+    ffmpeg("-i", wav, "-t", "4", "-c:a", "pcm_s16be", root / "40 Channels.aiff")
+    (root / "41 Chapters.cue").write_text(
+        'FILE "01 Left and right.wav" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n'
+        '  TRACK 02 AUDIO\n    INDEX 01 00:12:00\n', encoding="ascii")
+    (root / "42 Channels.pls").write_text(
+        "[playlist]\nFile1=40 Channels.aiff\nFile2=01 Left and right.wav\nNumberOfEntries=2\nVersion=2\n",
+        encoding="ascii")
     lines = [f"Line {n:03} / bookmark test" for n in range(1, 90)]
     (root / "05 Bookmark.txt").write_text("\n".join(lines), encoding="ascii")
     (root / "06 Unicode.txt").write_text("東京 / café\n" + "\n".join(lines),
@@ -221,6 +258,9 @@ if __name__ == "__main__":
             markers = "".join(f"[00:{s:02d}.00]{'Left' if s % 4 == 0 else 'Right'} {s}s\n"
                               for s in range(0, 24, 2))
             target.writestr(f"{root.name}/01 Left and right.lrc", markers)
+            target.writestr(f"{root.name}/38 Color steps.srt",
+                            "1\n00:00:00,000 --> 00:00:04,000\nFirst half\n\n"
+                            "2\n00:00:04,000 --> 00:00:08,000\nSecond half\n")
             target.writestr("apps/Moonshell-next/Channel check.argv",
                             '"sd:/apps/Moonshell-next/moonshell-next.nds" '
                             '"sd:/Moon tests/01 Left and right.wav"\n')
