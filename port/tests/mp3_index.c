@@ -27,9 +27,44 @@ static void check_window(void)
     puts("PASS aligned seek data, next byte, short windows and rejected MPEG frames");
 }
 
+static void check_vbri(void)
+{
+    unsigned char frame[384] = {255, 251, 148, 0};
+    unsigned char *v = frame + 36;
+    memcpy(v, "VBRI", 4);
+    v[5] = 1;
+    v[12] = 150; // 38400 bytes
+    v[17] = 100;
+    v[19] = 2;
+    v[21] = 128;
+    v[23] = 1;
+    v[25] = 50;
+    v[26] = 75;
+    v[27] = 225;
+    Mp3Index idx = mp3_index(frame, sizeof frame, 38400);
+    assert(idx.samples == 115200 && idx.has_toc && mp3_offset(&idx, 57600) == 9600);
+    for (unsigned i = 0; i < idx.samples; i += 100)
+        assert(mp3_offset(&idx, i) <= mp3_offset(&idx, i + 100));
+    for (unsigned n = 0; n < 64; n++)
+        assert(!mp3_index(frame, n, 38400).has_toc);
+    assert(!mp3_index(frame, sizeof frame, 38399).samples);
+    v[27] = 226;
+    idx = mp3_index(frame, sizeof frame, 38400);
+    assert(idx.samples && !idx.has_toc && mp3_offset(&idx, 57600) == 19200);
+    v[23] = 4;
+    memset(v + 26, 255, 8);
+    assert(!mp3_index(frame, sizeof frame, 38400).has_toc);
+    v[25] = 0;
+    assert(!mp3_index(frame, sizeof frame, 38400).has_toc);
+    v[5] = 2;
+    assert(!mp3_index(frame, sizeof frame, 38400).samples);
+    puts("PASS VBRI duration, uneven seek groups, invalid metadata and linear fallback");
+}
+
 int main(int argc, char **argv)
 {
     check_window();
+    check_vbri();
     unsigned char tag[48] = "ID3\003\000\000\000\000\000\000ID3\004\000\020";
     FILE *f = tmpfile();
     unsigned at;

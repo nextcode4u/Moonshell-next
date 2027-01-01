@@ -35,6 +35,47 @@ static unsigned be32(const uint8_t *p)
     return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3];
 }
 
+static unsigned be16(const uint8_t *p) { return p[0] * 256u + p[1]; }
+
+// VBRI uses variable-size byte counts per group of frames. Convert its
+// cumulative positions once to the existing fixed-size seek table.
+static Mp3Index vbri_index(const uint8_t *v, unsigned size, unsigned available, unsigned samples)
+{
+    Mp3Index index = {0};
+    unsigned bytes = be32(v + 10), frames = be32(v + 14);
+    if (be16(v + 4) != 1 || bytes < size || bytes > available || !frames ||
+        frames > UINT32_MAX / samples || frames > bytes / 24)
+        return index;
+    index.bytes = bytes;
+    index.samples = frames * samples;
+    unsigned entries = be16(v + 18), scale = be16(v + 20);
+    unsigned width = be16(v + 22), group = be16(v + 24);
+    if (!group || !entries || !scale || !width || width > 4 ||
+        entries != (frames + group - 1) / group || entries > (size - 62) / width)
+        return index;
+    unsigned base = 0, point = 0;
+    const uint8_t *table = v + 26;
+    for (unsigned i = 0; i < entries; i++) {
+        uint32_t delta = 0;
+        for (unsigned j = 0; j < width; j++)
+            delta = delta * 256 + *table++;
+        if (!delta || delta > (bytes - base) / scale)
+            return index;
+        delta *= scale;
+        unsigned start = i * group;
+        unsigned span = frames - start < group ? frames - start : group;
+        while (point < 100 && point * frames < (start + span) * 100) {
+            unsigned within = point * frames - start * 100;
+            unsigned at = base + (uint64_t)within * delta / (span * 100);
+            index.toc[point++] = (uint64_t)at * 256 / bytes;
+        }
+        base += delta;
+    }
+    // A scaled count may be rounded down by less than one unit per entry.
+    index.has_toc = point == 100 && bytes - base <= (scale - 1) * entries;
+    return index;
+}
+
 // Use the already decoded first Layer III frame. Ignore bad optional metadata.
 Mp3Index mp3_index(const uint8_t *frame, unsigned size, unsigned available)
 {
@@ -43,6 +84,8 @@ Mp3Index mp3_index(const uint8_t *frame, unsigned size, unsigned available)
         (frame[1] & 24) == 8)
         return index;
     bool v1 = (frame[1] & 24) == 24;
+    if (size >= 62 && !memcmp(frame + 36, "VBRI", 4))
+        return vbri_index(frame + 36, size, available, v1 ? 1152 : 576);
     bool mono = (frame[3] >> 6) == 3;
     unsigned pos = 4 + (v1 ? (mono ? 17 : 32) : (mono ? 9 : 17));
     if (!(frame[1] & 1))
