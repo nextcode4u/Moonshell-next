@@ -1,3 +1,4 @@
+#include "../source/media_info.h"
 #include "../source/aac.h"
 #include "../source/avc.h"
 #include <assert.h>
@@ -18,6 +19,15 @@ int main(int argc, char **argv)
             fclose(f);
             continue;
         }
+        MediaInfo media;
+        assert(media_probe(argv[i], &media) && media.audio);
+        if (strstr(argv[i], "baseline"))
+            assert(media.video && !strcmp(media.video, "H.264 Baseline") && media.width == 160 &&
+                   media.height == 112 && media.fps10 == 100);
+        if (strstr(argv[i], "lossless"))
+            assert(!strcmp(media.audio, "Apple Lossless"));
+        if (strstr(argv[i], "high.mp4") || strstr(argv[i], "main.mp4"))
+            assert(media.advice && !strcmp(media.advice, "H.264 needs Baseline"));
         assert(aac_open(f, &rate));
         assert(rate == 32000 || rate == 44100);
         assert(aac_length() == 3);

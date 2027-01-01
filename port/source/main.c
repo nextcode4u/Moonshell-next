@@ -55,6 +55,7 @@ static const char *tr(Label key) { return translated(prefs.language, key); }
 #include "mix.h"
 #include "pocket.h"
 #include "voice.h"
+#include "media_info.h"
 #include "spectrum.h"
 extern Spectrum spectrum;
 #include "chapters.h"
@@ -4400,6 +4401,47 @@ finish:
         launch_path(chosen);
 }
 
+static void inspect_media(void)
+{
+    if (!count || items[cursor].kind == FOLDER)
+        return;
+    const char *path = items[cursor].name;
+    MediaInfo m;
+    media_probe(path, &m);
+    skin_draw(sub, true, -1);
+    classic_dim(sub);
+    selected_row = -2;
+    header(&bottom, "Media information");
+    printf(" ");
+    label(display_name(path), 29);
+    printf("\n\n Container  %s\n Size       %ld KiB\n", m.container ? m.container : "Unknown",
+           m.bytes / 1024);
+    if (m.video)
+        printf(" Video      %s\n", m.video);
+    if (m.width && m.height)
+        printf(" Picture    %u x %u\n", m.width, m.height);
+    if (m.fps10)
+        printf(" Rate       %u.%u fps\n", m.fps10 / 10, m.fps10 % 10);
+    if (m.audio)
+        printf(" Audio      %s\n", m.audio);
+    if (m.hz)
+        printf(" Sample     %u Hz\n", m.hz);
+    if (m.channels)
+        printf(" Channels   %u\n", m.channels);
+    consoleSetCursor(&bottom, 1, 15);
+    consoleSetColor(&bottom, CONSOLE_YELLOW);
+    label(m.advice ? m.advice : "Header only", 29);
+    consoleSetColor(&bottom, CONSOLE_WHITE);
+    consoleSetCursor(&bottom, 1, 18);
+    printf("A Close   B Back");
+    if (playlist_file(path))
+        printf("\n SELECT + A   Export .argv");
+    do {
+        swiWaitForVBlank();
+        scanKeys();
+    } while (!(keysDown() & (KEY_A | KEY_B)));
+}
+
 static void listen_home(unsigned page)
 {
     if (!allowed_library()) {
@@ -5380,6 +5422,15 @@ int main(int argc, char **argv)
                 k = 0;
             else if (mode == MUSIC && !(keysHeld() & (KEY_L | KEY_R)) && !plugins.children)
                 k = music_buttons(k, prefs.music_buttons, KEY_A, KEY_B, KEY_X, KEY_Y);
+            if (mode == FOLDER && count && !plugins.children && (keysHeld() & KEY_SELECT) &&
+                (k & KEY_B)) {
+                file_hold = select_hold = pending_page = 0;
+                browser_display(false);
+                inspect_media();
+                draw();
+                idle_since = systemCounterGetTicks();
+                continue;
+            }
             if (mode == FOLDER && allowed_library() && (keysHeld() & KEY_SELECT) && (k & KEY_A) &&
                 count && playlist_file(items[cursor].name)) {
                 static char created[48];

@@ -233,6 +233,10 @@ void aac_metadata(TrackInfo *out)
         snprintf(out->title, sizeof(out->title), "%s", aac.demux.tag.title);
     if (aac.demux.tag.artist)
         snprintf(out->artist, sizeof(out->artist), "%s", aac.demux.tag.artist);
+    if (aac.demux.tag.genre)
+        snprintf(out->genre, sizeof out->genre, "%s", aac.demux.tag.genre);
+    if (aac.demux.tag.album)
+        snprintf(out->album, sizeof out->album, "%s", aac.demux.tag.album);
     if (aac.demux.cover_offset > 0 && aac.demux.cover_offset <= aac.size &&
         aac.demux.cover_bytes <= aac.size - aac.demux.cover_offset) {
         out->offset = aac.demux.cover_offset;
@@ -300,4 +304,75 @@ bool aac_packet(unsigned track, unsigned frame, unsigned *pos, unsigned *bytes)
         return false;
     *pos = offset;
     return true;
+}
+
+#include "media_info.h"
+// Folder-only inspection. Do not interrupt the demuxer of a playing track.
+bool mp4_probe(const char *path, MediaInfo *info, TrackInfo *tags)
+{
+    if (aac.opened)
+        return false;
+    FILE *f = fopen(path, "rb");
+    if (!f)
+        return false;
+    aac.file = f;
+    bool ok = !fseek(f, 0, SEEK_END) && (aac.size = ftell(f)) >= 16 &&
+              MP4D_open(&aac.demux, fetch, NULL, aac.size);
+    if (ok) {
+        aac.opened = true;
+        if (tags)
+            aac_metadata(tags);
+        if (info) {
+            info->container = "MP4 / M4A";
+            for (unsigned i = 0; i < aac.demux.track_count; i++) {
+                MP4D_track_t *t = aac.demux.track + i;
+                if (t->handler_type == MP4D_HANDLER_TYPE_SOUN && !info->audio) {
+                    info->channels = t->SampleDescription.audio.channelcount;
+                    info->hz = t->SampleDescription.audio.samplerate_hz;
+                    if (t->sample_entry == 0x616c6163 && t->dsi_bytes == 24 && t->dsi) {
+                        info->audio = "Apple Lossless";
+                        info->channels = t->dsi[9];
+                        info->hz = 0;
+                        for (int j = 20; j < 24; j++)
+                            info->hz = info->hz * 256 + t->dsi[j];
+                        if (t->dsi[5] != 16)
+                            info->advice = "ALAC requires 16-bit PCM";
+                    } else if (t->dsi && t->dsi_bytes >= 2 && (t->dsi[0] >> 3) == 2)
+                        info->audio = "AAC-LC";
+                    else {
+                        info->audio = "Other audio";
+                        info->advice = "Requires AAC-LC or ALAC";
+                    }
+                }
+                if (t->handler_type == MP4D_HANDLER_TYPE_VIDE && !info->video &&
+                    t->sample_count > 1) {
+                    info->width = t->SampleDescription.video.width;
+                    info->height = t->SampleDescription.video.height;
+                    if (!t->duration_hi && t->duration_lo && t->timescale &&
+                        t->timescale <= 10000000)
+                        info->fps10 =
+                            (uint64_t)t->timescale * t->sample_count * 10 / t->duration_lo;
+                    if (t->object_type_indication == 0x6c)
+                        info->video = "MJPEG";
+                    else if (t->object_type_indication == MP4_OBJECT_TYPE_AVC) {
+                        unsigned profile = t->CodecDescription.avc1.AVCProfileIndication;
+                        info->video = profile == 66    ? "H.264 Baseline"
+                                      : profile == 77  ? "H.264 Main"
+                                      : profile == 100 ? "H.264 High"
+                                                       : "H.264 other";
+                        if (profile != 66)
+                            info->advice = "H.264 needs Baseline";
+                    } else {
+                        info->video = "Other video";
+                        info->advice = "Needs MJPEG or Baseline";
+                    }
+                }
+            }
+            if (info->video && !info->audio)
+                info->advice = "MP4 requires audio";
+        }
+    }
+    aac_close();
+    fclose(f);
+    return ok;
 }

@@ -1,3 +1,4 @@
+#include "media_info.h"
 #include <nds.h>
 #include "view.h"
 #include "settings.h"
@@ -391,7 +392,7 @@ bool art_show(const char *path, uint16_t *dst, TrackInfo *info, bool show_cover)
     *info = (TrackInfo){0};
     const char *ext = strrchr(path, '.');
     bool mp4 = aac_file(ext);
-    if (mp4)
+    if (mp4 && !mp4_probe(path, NULL, info))
         aac_metadata(info);
     if ((mp4 && info->bytes && show_cover) || (ext && !strcasecmp(ext, ".mp3"))) {
         FILE *f = fopen(path, "rb");

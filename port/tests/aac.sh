@@ -6,7 +6,7 @@ trap 'rm -r "$dir"' EXIT
 lib=codecs/faad
 cc -std=gnu11 -g -fsanitize=address -no-pie -fwrapv -DFIXED_POINT -DLC_ONLY_DECODER -DDISABLE_SBR \
     -DHAVE_STDINT_H=1 -DHAVE_INTTYPES_H=1 -DHAVE_STRING_H=1 -DHAVE_STRINGS_H=1 -DHAVE_SYS_TYPES_H=1 \
-    '-DPACKAGE_VERSION="2.11.4"' -I"$lib/include" -I"$lib/libfaad" source/aac.c source/alac.c source/avc.c codecs/h264bsd/*.c tests/aac.c "$lib"/libfaad/*.c -lm -o "$dir/check"
+    '-DPACKAGE_VERSION="2.11.4"' -I"$lib/include" -I"$lib/libfaad" source/aac.c source/media_info.c source/wave.c source/alac.c source/avc.c codecs/h264bsd/*.c tests/aac.c "$lib"/libfaad/*.c -lm -o "$dir/check"
 cd "$dir"
 ffmpeg -v error -f lavfi -i 'anullsrc=r=32000:cl=stereo:d=3' -c:a aac raw.m4a
 ffmpeg -v error -f lavfi -i 'color=blue:size=24x24:d=1' -frames:v 1 -threads 1 test.png
@@ -25,3 +25,8 @@ done
 
 ffmpeg -v error -y -f lavfi -i testsrc2=size=160x112:rate=10:duration=3 -i raw.m4a -c:a copy -c:v libx264 -profile:v baseline -bf 0 -refs 1 -g 10 -threads 1 baseline.mp4
 "$dir/check" baseline.mp4
+
+for profile in main high;do
+    ffmpeg -v error -y -f lavfi -i testsrc2=size=160x112:rate=10:duration=3 -i raw.m4a -c:a copy -c:v libx264 -profile:v "$profile" -threads 1 "$profile.mp4"
+    "$dir/check" "$profile.mp4"
+done

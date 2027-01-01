@@ -1,3 +1,5 @@
+#include "media_info.h"
+#include "aac.h"
 // Native FLAC and the first two Ogg packets only. No decoder or playback state.
 #include "art.h"
 #include <stdlib.h>
@@ -213,6 +215,12 @@ Byte *tags_read(const char *path, TrackInfo *t, bool cover)
     const char *ext = strrchr(path, '.');
     if (!ext)
         return NULL;
+#ifdef MOONSHELL_NEXT
+    if (aac_file(ext)) {
+        mp4_probe(path, NULL, t);
+        return NULL;
+    }
+#endif
     bool mp3 = !strcasecmp(ext, ".mp3");
     if (!mp3 && strcasecmp(ext, ".flac") && strcasecmp(ext, ".ogg") && strcasecmp(ext, ".opus") &&
         strcasecmp(ext, ".oga"))
