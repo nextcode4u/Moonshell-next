@@ -10,3 +10,11 @@ bool ext0_write(FILE *f, const char *application, const char *media, const char 
 
 // Input contains 256 UTF-16 units, output has room for MEDIA_PATH bytes.
 bool path_from_utf16(const uint16_t *src, char *out);
+
+typedef struct {
+    const char *root;
+    const char *media;
+} StorageRequest;
+
+// Resolve a drive before loading per-card settings or handling media.
+bool storage_request(int argc, char **argv, StorageRequest *request);

@@ -161,3 +161,29 @@ bool ext0_write(FILE *f, const char *app, const char *file, const char *a, const
     free(r);
     return ok;
 }
+
+bool storage_request(int argc, char **argv, StorageRequest *request)
+{
+    *request = (StorageRequest){0};
+    if (argc < 2 || !argv || !argv[1] || !*argv[1])
+        return true;
+    const char *arg = argv[1];
+    if (!strcmp(arg, "--sd") || !strcmp(arg, "--flashcart")) {
+        request->root = !strcmp(arg, "--sd") ? "sd:/" : "fat:/";
+        if (argc < 3 || !argv[2] || !*argv[2])
+            return true;
+        arg = argv[2];
+    }
+    if (strchr(arg, ':')) {
+        const char *root = !strncasecmp(arg, "sd:/", 4) ? "sd:/"
+                         : !strncasecmp(arg, "fat:/", 5) ? "fat:/" : NULL;
+        if (!root || (request->root && strcmp(root, request->root)) ||
+            strchr(arg + strlen(root), ':'))
+            return false;
+        request->root = root;
+        if (!arg[strlen(root)])
+            return true;
+    }
+    request->media = arg;
+    return true;
+}

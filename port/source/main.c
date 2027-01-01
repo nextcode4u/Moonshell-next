@@ -3299,6 +3299,61 @@ static bool startup_buttons(void)
     return true;
 }
 
+static bool select_storage(StorageRequest *request)
+{
+    // Ordinary launches keep the SDK's choice and working directory. Only
+    // inspect the other device on an explicit request from the user.
+    scanKeys();
+    if (!request->root && !request->media && isDSiMode() && (keysHeld() & KEY_SELECT)) {
+        const char *failed = NULL;
+        for (;;) {
+            header(&bottom, "MoonShell-next");
+            printf("\n A      DSi SD      sd:/\n B      Flashcart   fat:/\n START  Default");
+            if (failed)
+                printf("\n\n Cannot open %s", failed);
+            unsigned k;
+            do {
+                swiWaitForVBlank();
+                scanKeys();
+                k = keysDown();
+            } while (!(k & (KEY_A | KEY_B | KEY_START)));
+            do {
+                swiWaitForVBlank();
+                scanKeys();
+            } while (keysHeld() & (KEY_A | KEY_B | KEY_START | KEY_SELECT));
+            if (k & KEY_START)
+                break;
+            const char *root = k & KEY_A ? "sd:/" : "fat:/";
+            if (!chdir(root)) {
+                request->root = root;
+                break;
+            }
+            failed = root;
+        }
+    } else if (request->root) {
+        bool sd = !strcmp(request->root, "sd:/");
+        if (sd && !isDSiMode()) {
+            header(&bottom, "DSi SD unavailable");
+            printf(" Launch in DSi mode.");
+            return false;
+        }
+        if (chdir(request->root)) {
+            header(&bottom, "Storage unavailable");
+            printf(" Cannot open %s", request->root);
+            return false;
+        }
+    }
+    char cwd[MEDIA_PATH];
+    if (!getcwd(cwd, sizeof cwd) ||
+        (strncasecmp(cwd, "sd:/", 4) && strncasecmp(cwd, "fat:/", 5)) ||
+        (request->root && strncasecmp(cwd, request->root, strlen(request->root)))) {
+        header(&bottom, "Storage unavailable");
+        printf(" Check SD or flashcart.");
+        return false;
+    }
+    return true;
+}
+
 int main(int argc, char **argv)
 {
     // The AAC filter bank alone needs 8 KiB. Leave main RAM below the
@@ -3310,20 +3365,23 @@ int main(int argc, char **argv)
     vramSetBankC(VRAM_C_SUB_BG);
     restore_bottom();
     header(&bottom, "Opening storage");
+    StorageRequest request;
     mm_ds_system sys = {.fifo_channel = FIFO_MAXMOD};
     if (!stack_room)
         printf(" Cannot reserve stack space");
+    else if (!storage_request(argc, argv, &request))
+        printf(" Invalid storage path");
     else if (!fatInitDefault())
         printf(" No FAT volume mounted");
     else if (!mmInit(&sys))
         printf(" Audio startup failed");
-    else {
-        if (argc < 2)
+    else if (select_storage(&request)) {
+        if (!request.media)
             startup_art();
         if (argc > 0)
             return_target(argv[0]);
         settings_load();
-        bool direct = argc > 1 && argv[1];
+        bool direct = request.media != NULL;
         bool setup = settings_setup_needed(false, false);
         StableLocation location;
         bool imported = setup && !prefs.repeat_setup && stable_load(&prefs, &location);
@@ -3353,7 +3411,7 @@ int main(int argc, char **argv)
         skin_wallpaper(wallpaper_get());
         update_rows();
         if (direct)
-            launch_path(argv[1]);
+            launch_path(request.media);
         else if (imported && !plugins.children && *location.folder && !chdir(location.folder))
             scan(location.selection);
         else {
@@ -3366,7 +3424,7 @@ int main(int argc, char **argv)
                 notice = result == ALIGN_ERROR ? tr(UI_READ_ERROR) : "chk16bit.bin?";
         }
         keysSetRepeat(plugins.repeat_delay, plugins.repeat_rate);
-        if (open_recent_on_start(&prefs, plugins.children, argc > 1 && argv[1])) {
+        if (open_recent_on_start(&prefs, plugins.children, direct)) {
             draw();
             recents(true);
         }

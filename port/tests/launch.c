@@ -18,6 +18,25 @@ static bool parse(size_t bytes)
 }
 int main(void)
 {
+    StorageRequest req;
+    char *args[] = {"fat:/app.nds", "--sd", "sd:/Music/A.mp3"};
+    assert(storage_request(1, args, &req) && !req.root && !req.media);
+    assert(storage_request(2, args, &req) && !strcmp(req.root, "sd:/") && !req.media);
+    assert(storage_request(3, args, &req) && req.media == args[2]);
+    args[1] = "--flashcart";
+    assert(!storage_request(3, args, &req));
+    args[2] = "/Music/A.mp3";
+    assert(storage_request(3, args, &req) && !strcmp(req.root, "fat:/") && req.media == args[2]);
+    args[1] = "SD:/";
+    assert(storage_request(2, args, &req) && !strcmp(req.root, "sd:/") && !req.media);
+    args[1] = "fat:/books/a.txt";
+    assert(storage_request(2, args, &req) && !strcmp(req.root, "fat:/") && req.media == args[1]);
+    args[1] = "sd:/fat:/foo";
+    assert(!storage_request(2, args, &req));
+    args[1] = "nand:/extlink.dat";
+    assert(!storage_request(2, args, &req));
+    args[1] = "Music/A.mp3";
+    assert(storage_request(2, args, &req) && !req.root && req.media == args[1]);
     const char *name;
     assert(split_media_path("sd:/a b.mp3", folder, &name) && !strcmp(folder, "sd:/") &&
            !strcmp(name, "a b.mp3"));
