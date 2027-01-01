@@ -275,7 +275,7 @@ void classic_captions(uint16_t *dst, const char *previous, const char *current,
 
 void classic_music(uint16_t *dst, unsigned language, const char *filename, const char *title,
                    const char *artist, unsigned seconds, unsigned total, unsigned rate,
-                   unsigned volume, bool paused, bool all, bool timed)
+                   unsigned volume, bool paused, bool all, bool timed, unsigned order)
 {
     skin_classic_wall(dst, false);
     for (int i = 0; i < 256 * 68; i++)
@@ -287,6 +287,8 @@ void classic_music(uint16_t *dst, unsigned language, const char *filename, const
     const char *s = text;
     snprintf(text, sizeof text, "%uHz", rate);
     line(dst, 8, 31, 124, 0xffff, &s, false);
+    s = translated(language, UI_ONCE + order);
+    line(dst, 131, 31, 248, 0xffff, &s, true);
     s = translated(language, paused ? UI_PAUSED : UI_ONE);
     line(dst, 8, 45, 120, 0xffff, &s, true);
     snprintf(text, sizeof text, "%u%%  %02u:%02u / %02u:%02u", volume * 100 / 127, seconds / 60,

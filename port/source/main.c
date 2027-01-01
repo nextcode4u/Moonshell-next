@@ -781,7 +781,8 @@ static void draw(void)
         consoleSelect(&top);
         consoleClear();
         classic_music(wall, prefs.language, display_name(items[cursor].name), current.title,
-                      current.artist, audio_seconds(), audio_length(), rate, volume, paused, queue_all, timed_text);
+                      current.artist, audio_seconds(), audio_length(), rate, volume, paused, queue_all, timed_text,
+                      play_order());
         time_t now = time(NULL);
         struct tm *local = localtime(&now);
         if (local && !timed_text)
@@ -985,8 +986,8 @@ static void draw(void)
     else if (mode == IMAGE)
         printf("\n A %s\n D-pad %s\n B %s", tr(UI_ZOOM), tr(UI_PAN), tr(UI_BACK));
     else if (!prefs.compact_browser)
-        printf("\n %s %u  %u%%\n %s\n A  %s\n X/L %s\n Y/R %s\n SELECT %s\n B %s",
-               tr(UI_PAGE), page + 1, reader_percent(), reader_encoding(), tr(UI_TURN),
+        printf("\n %s %u  %u%%\n %s\n %s\n A %s\n X/L %s\n Y/R %s\n SELECT %s\n B %s",
+               tr(UI_PAGE), page + 1, reader_percent(), reader_encoding(), tr(UI_TURN), tr(UI_NEXT),
                tr(UI_MARK), tr(UI_GOTO), tr(UI_OPTIONS), tr(UI_BACK));
     else if (plugins.children)
         printf("\n %s %u\n %s\n X %s: %s\n Y %s\n SELECT %s\n B %s", tr(UI_PAGE), page + 1,
@@ -1498,10 +1499,11 @@ static void queue_input(unsigned k)
         }
         close_queue();
         if (index != cursor) {
-            bool all = queue_all;
+            bool all = queue_all, ordered = folder_session;
             back();
             cursor = index;
             open_item();
+            folder_session = ordered && mode == MUSIC;
             if (mode == MUSIC && !queue)
                 browse_music(all);
         }
@@ -1552,6 +1554,9 @@ static void music_list_input(unsigned k)
                                         side == KEY_L ? -1 : side == KEY_R ? 1 : 0,
                                         chord || side == shoulders, &step);
     bool both = side == shoulders && (k & shoulders);
+    // A held arrow should only repeat when navigating the list.
+    if (side)
+        k &= keysDown();
     k &= ~shoulders;
     if (both) {
         action = MUSIC_PAUSE;
