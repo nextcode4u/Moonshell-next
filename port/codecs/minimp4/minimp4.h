@@ -3416,6 +3416,20 @@ broken_android_meta_hack:
             SKIP(4); // entry_count, BOX_mp4a & BOX_mp4v boxes follows immediately
             break;
 
+        // MoonShell reads a version-zero ALAC sound entry and its configuration.
+        case 0x616c6163:
+            if (!tr || tr->dsi || payload_bytes < 64)
+                ERROR("invalid ALAC sample entry");
+            SKIP(28);
+            if (READ(4) != 36 || READ(4) != 0x616c6163 || READ(4) != 0)
+                ERROR("invalid ALAC configuration");
+            tr->sample_entry = box_name;
+            MALLOC(unsigned char*, tr->dsi, 24);
+            tr->dsi_bytes = 24;
+            for (i = 0; i < 24; i++)
+                tr->dsi[i] = READ(1);
+            break;
+
         case BOX_mp4s:  // private stream
             if (!tr)
             {

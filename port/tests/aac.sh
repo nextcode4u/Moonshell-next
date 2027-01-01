@@ -6,7 +6,7 @@ trap 'rm -r "$dir"' EXIT
 lib=codecs/faad
 cc -std=gnu11 -g -fsanitize=address -no-pie -fwrapv -DFIXED_POINT -DLC_ONLY_DECODER -DDISABLE_SBR \
     -DHAVE_STDINT_H=1 -DHAVE_INTTYPES_H=1 -DHAVE_STRING_H=1 -DHAVE_STRINGS_H=1 -DHAVE_SYS_TYPES_H=1 \
-    '-DPACKAGE_VERSION="2.11.4"' -I"$lib/include" -I"$lib/libfaad" source/aac.c tests/aac.c "$lib"/libfaad/*.c -lm -o "$dir/check"
+    '-DPACKAGE_VERSION="2.11.4"' -I"$lib/include" -I"$lib/libfaad" source/aac.c source/alac.c tests/aac.c "$lib"/libfaad/*.c -lm -o "$dir/check"
 cd "$dir"
 ffmpeg -v error -f lavfi -i 'anullsrc=r=32000:cl=stereo:d=3' -c:a aac raw.m4a
 ffmpeg -v error -f lavfi -i 'color=blue:size=24x24:d=1' -frames:v 1 -threads 1 test.png
@@ -16,3 +16,9 @@ ffmpeg -v error -f lavfi -i 'anullsrc=r=44100:cl=mono:d=3' -c:a aac -movflags +f
 head -c 32 tag.m4a > reject.m4a
 ffmpeg -v error -f lavfi -i testsrc2=size=160x120:rate=10:duration=3 -i raw.m4a -c:a copy -c:v mjpeg -threads 1 motion.mp4
 "$dir/check" tag.m4a mono.mp4 reject.m4a motion.mp4
+
+for ch in 1 2; do
+    ffmpeg -v error -y -f lavfi -i 'aevalsrc=0.13*sin(2*PI*521*t)|0.09*sin(2*PI*387*t):s=32000:d=3' -ac "$ch" -sample_fmt s16p -c:a alac lossless.m4a
+    ffmpeg -v error -y -i lossless.m4a -af "pan=stereo|c0=c0|c1=c$((ch-1))" -f s16le raw.pcm
+    "$dir/check" lossless.m4a
+done

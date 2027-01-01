@@ -20,6 +20,24 @@ int main(int argc, char **argv)
         assert(aac_open(f, &rate));
         assert(rate == 32000 || rate == 44100);
         assert(aac_length() == 3);
+        if (strstr(argv[i], "lossless")) {
+            FILE *ref = fopen("raw.pcm", "rb");
+            assert(ref);
+            unsigned at[] = {0, 2, 1, 0};
+            for (unsigned j = 0; j < 4; j++) {
+                assert(aac_seek(at[j]) && !fseek(ref, at[j] * rate * 4, SEEK_SET));
+                unsigned n, frames = 0;
+                bool error = false;
+                int16_t expected[1024];
+                while ((n = aac_read(out, 511, &error))) {
+                    assert(fread(expected, 4, n, ref) == n && !memcmp(out, expected, n * 4));
+                    frames += n;
+                }
+                assert(!error && frames == (3 - at[j]) * rate);
+            }
+            fclose(ref);
+            assert(aac_seek(0));
+        }
         JpegSample jpg;
         if (strstr(argv[i], "motion")) {
             assert(aac_picture(1000, &jpg) && jpg.number == 10 && jpg.width == 160 &&

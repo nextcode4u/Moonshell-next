@@ -205,7 +205,7 @@ static unsigned read_source(int16_t *dst, unsigned count)
         bool error = false;
         unsigned got = aac_read(dst, count, &error);
         if (error)
-            audio_error = "AAC read failed";
+            audio_error = "MP4 audio read failed";
         return got;
     }
     if (tracker) {
@@ -612,7 +612,7 @@ bool audio_music_open(const char *path, bool start_paused)
         wv = true;
     } else if (aac_file(ext)) {
         if (!aac_open(file, &rate)) {
-            audio_error = "Requires AAC-LC audio";
+            audio_error = "Requires AAC-LC or 16-bit ALAC";
             goto fail;
         }
         container_audio = true;

@@ -1,4 +1,5 @@
 #include "aac.h"
+#include "alac.h"
 #include <limits.h>
 #include <strings.h>
 #include <string.h>
@@ -16,6 +17,8 @@ static struct {
     uint8_t page[8192], packet[8192];
     MP4D_demux_t demux;
     NeAACDecHandle decoder;
+    Alac *lossless;
+    unsigned frames;
     unsigned track, index, total, priming, hz, channels, pos, available;
     int16_t *pcm;
     bool opened;
@@ -59,6 +62,7 @@ bool aac_file(const char *ext)
 
 void aac_close(void)
 {
+    free(aac.lossless);
     if (aac.decoder)
         NeAACDecClose(aac.decoder);
     if (aac.opened)
@@ -73,6 +77,21 @@ static bool next_block(void)
         int sync = 0;
         uint64_t offset = MP4D_frame_offset(&aac.demux, aac.track, aac.index++, &bytes, &dts, &pts,
                                             &duration, &sync);
+        if (aac.lossless) {
+            Alac *s = aac.lossless;
+            if (bytes > sizeof s->packet || offset > (uint64_t)aac.size ||
+                fetch(offset, s->packet, bytes, NULL))
+                return false;
+            unsigned got = alac_decode(s, bytes);
+            unsigned expected =
+                aac.index < aac.total ? s->frames : aac.frames - (aac.total - 1) * s->frames;
+            if (!got || got != expected)
+                return false;
+            aac.pcm = s->pcm;
+            aac.pos = 0;
+            aac.available = got;
+            return true;
+        }
         if (!bytes || bytes > sizeof(aac.packet) || offset > (uint64_t)aac.size ||
             fetch(offset, aac.packet, bytes, NULL))
             return false;
@@ -102,6 +121,23 @@ bool aac_open(FILE *file, unsigned *rate)
     aac.opened = true;
     for (unsigned i = 0; i < aac.demux.track_count; i++) {
         MP4D_track_t *t = &aac.demux.track[i];
+        if (t->handler_type == MP4D_HANDLER_TYPE_SOUN && t->sample_entry == 0x616c6163) {
+            if (!t->sample_count || t->duration_hi || !t->dsi || t->dsi_bytes != 24)
+                goto fail;
+            Alac *s = aac.lossless = alac_new(t->dsi);
+            if (!s || t->timescale != s->rate || !t->duration_lo ||
+                (t->duration_lo - 1) / s->frames + 1 != t->sample_count)
+                goto fail;
+            aac.track = i;
+            aac.total = t->sample_count;
+            aac.frames = t->duration_lo;
+            aac.channels = s->channels;
+            aac.hz = s->rate;
+            if (!next_block())
+                goto fail;
+            *rate = aac.hz;
+            return true;
+        }
         if (t->handler_type != MP4D_HANDLER_TYPE_SOUN || !t->dsi || t->dsi_bytes < 2 ||
             t->dsi_bytes > 64 || !t->sample_count || (t->dsi[0] >> 3) != 2 || (t->dsi[1] & 4))
             continue;
@@ -131,6 +167,8 @@ fail:
 
 unsigned aac_length(void)
 {
+    if (aac.lossless)
+        return ((uint64_t)aac.frames + aac.hz - 1) / aac.hz;
     return aac.hz ? ((uint64_t)(aac.total - aac.priming) * 1024 + aac.hz / 2) / aac.hz : 0;
 }
 
@@ -162,6 +200,16 @@ unsigned aac_read(int16_t *dst, unsigned count, bool *error)
 
 bool aac_seek(unsigned seconds)
 {
+    if (aac.lossless) {
+        if (seconds >= aac_length())
+            return false;
+        unsigned sample = seconds * aac.hz;
+        aac.index = sample / aac.lossless->frames;
+        if (!next_block())
+            return false;
+        aac.pos = sample % aac.lossless->frames;
+        return aac.pos < aac.available;
+    }
     if (!aac.decoder || seconds >= aac_length())
         return false;
     uint64_t sample = (uint64_t)seconds * aac.hz;

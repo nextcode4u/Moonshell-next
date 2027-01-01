@@ -29,3 +29,5 @@ This inventory covers the active player target. The original desktop utilities, 
 The BlocksDS 2.1.0 build reads attributes in the directory pass using the SDK's FatFs library. The matching headers come from [wf-fatfs](https://github.com/blocksds/wf-fatfs/blob/2b5c26e2a1eb4cdbbcb57070d49a6ebf7b60c7f9/source/ff.h) and [libnds](https://github.com/blocksds/libnds/blob/0a32e336bf76f08b1e8dfd55d7fda7365d031dff/source/arm9/libc/fatfs/ffconf.h). Other SDK versions use the portable directory API. Recheck the ABI before enabling direct enumeration for another SDK.
 
 WavPack decoding uses the [BSD-licensed upstream sources](https://github.com/dbry/WavPack/tree/5de856633c87c2c89fd8e3a3002329efdfee548d) in `codecs/wavpack`. The build includes the current lossless decoder and seek path, without encoding, legacy, DSD or worker modules.
+
+The bounded 16-bit ALAC reader in `source/alac.c` uses the [Apple codec](https://github.com/macosforge/alac/tree/c38887c5c5e64a4b31108733bd79ca9b2496d987/codec) as a format reference. The local minimp4 change reads a 24-byte ALAC configuration inside version-zero sound entries.
