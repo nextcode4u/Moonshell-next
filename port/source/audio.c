@@ -301,7 +301,7 @@ static bool join_mp3(void)
     feed_mpeg(p->filled);
     chain.changed = p->id + 1;
     release_pending();
-    position = seek_floor = 0;
+    position = 0;
     if (!decode()) {
         audio_error = "Invalid MPEG audio";
         return false;
@@ -366,6 +366,9 @@ fail:
 int audio_changed(void)
 {
     int id = chain.changed - 1;
+    // A seek in the previous track must never pin timed text in the next one.
+    if (id >= 0)
+        seek_floor = 0;
     chain.changed = 0;
     return id;
 }
@@ -811,7 +814,7 @@ bool game_step(int delta)
         drained = stream.buffer_length;
     } else {
         track = next;
-        position = drained = 0;
+        position = drained = seek_floor = 0;
         eof = false;
     }
     return true;
