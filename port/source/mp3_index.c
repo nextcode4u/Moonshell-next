@@ -194,3 +194,36 @@ unsigned mp3_seek_window(FILE *file, unsigned at, unsigned end, unsigned rate, u
         return 0;
     return keep + extra;
 }
+
+unsigned mp3_first_frame(const uint8_t *data, unsigned size, unsigned rate)
+{
+    if (size < 4)
+        return 0;
+    unsigned n = frame_bytes(data, rate);
+    return n <= size ? n : 0;
+}
+
+// A Xing carrier frame precedes the counted audio frames. Compensate for
+// the synthesis filter delay only when a recognized encoder supplied padding.
+Mp3Trim mp3_trim(const uint8_t *p, unsigned n, const Mp3Index *index)
+{
+    Mp3Trim none = {0};
+    if (n < 4 || !index->samples)
+        return none;
+    bool v1 = (p[1] & 24) == 24, mono = (p[3] >> 6) == 3;
+    unsigned off = 4 + (v1 ? (mono ? 17 : 32) : (mono ? 9 : 17)) + (!(p[1] & 1) ? 2 : 0);
+    if (n < off + 8 || (memcmp(p + off, "Info", 4) && memcmp(p + off, "Xing", 4)))
+        return none;
+    unsigned flags = be32(p + off + 4);
+    if (!(flags & 1) || flags & ~15u)
+        return none;
+    off += 12 + (flags & 2 ? 4 : 0) + (flags & 4 ? 100 : 0) + (flags & 8 ? 4 : 0);
+    if (n < off + 24 ||
+        (memcmp(p + off, "LAME", 4) && memcmp(p + off, "Lavc", 4) && memcmp(p + off, "Lavf", 4)))
+        return none;
+    unsigned delay = p[off + 21] * 16 + (p[off + 22] >> 4);
+    unsigned padding = (p[off + 22] & 15) * 256 + p[off + 23];
+    if (delay > 3000 || padding < 529 || padding > 3000 || delay + padding >= index->samples)
+        return none;
+    return (Mp3Trim){(v1 ? 1152 : 576) + delay + 529, index->samples - delay - padding};
+}

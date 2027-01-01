@@ -1558,13 +1558,13 @@ static void plan_music(void)
     planned_cursor = cursor;
     planned_order = play_order();
     const char *ext = strrchr(items[cursor].name, '.');
-    if (!ext || strcasecmp(ext, ".wav"))
+    if (!ext || (strcasecmp(ext, ".wav") && strcasecmp(ext, ".mp3")))
         return;
     int next = planned_order == SHUFFLE
                    ? -1
                    : next_song(cursor, count, 1, planned_order, false, 0, is_song);
     const char *suffix = next < 0 ? NULL : strrchr(items[next].name, '.');
-    audio_plan(suffix && !strcasecmp(suffix, ".wav") ? items[next].name : NULL, next);
+    audio_plan(suffix && !strcasecmp(suffix, ext) ? items[next].name : NULL, next);
 }
 
 static void joined_song(int next)
@@ -1574,8 +1574,10 @@ static void joined_song(int next)
     cursor = next;
     planned_cursor = -1;
     memset(&current, 0, sizeof current);
+    skin_draw(wall, false, -1);
+    cover = art_show(items[cursor].name, wall, &current, !prefs.hide_covers);
     captions_close();
-    timed_text = !prefs.compact_browser && captions_open(items[cursor].name);
+    timed_text = !cover && !prefs.compact_browser && captions_open(items[cursor].name);
     if (queue)
         browse_music(queue_all);
     draw();

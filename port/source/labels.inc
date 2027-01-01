@@ -188,7 +188,7 @@ LABEL(UI_CENTER,19,"Center","Centro","Centre","Mitte","Centro","Centro","Midden"
 LABEL(UI_SMOOTH,16,"Extra buffer","Mas bufer","Tampon etendu","Mehr Puffer","Buffer extra","Mais buffer","Extra buffer","Lisapuskuri")
 LABEL(UI_CONTINUE,16,"Resume music","Retomar musica","Reprise audio","Fortsetzen","Riprendi audio","Retomar musica","Hervat muziek","Jatka musiikkia")
 LABEL(UI_HEAR_CLOSED,16,"Lid playback","Tapa cerrada","Capot ferme","Zugeklappt","Coperchio chiuso","Tampa fechada","Klep dicht","Kansi kiinni")
-LABEL(UI_GAPLESS,16,"Gapless WAV","WAV sin pausa","WAV en continu","WAV ohne Pause","WAV continuo","WAV continuo","WAV naadloos","WAV tauotta")
+LABEL(UI_GAPLESS,16,"Gapless","Sin pausa","Sans pause","Ohne Pause","Senza pause","Sem pausas","Naadloos","Tauotta")
 LABEL(UI_METERS,16,"Stereo meters","Nivel estereo","Niveau stereo","Stereopegel","Livelli stereo","Nivel estereo","Stereometers","Stereotasot")
 LABEL(UI_EQUALIZER,16,"Equalizer","Ecualizador","Egaliseur","Equalizer","Equalizzatore","Equalizador","Equalizer","Taajuuskorjain")
 LABEL(UI_SEARCH,20,"Music search","Buscar musica","Recherche audio","Musiksuche","Cerca musica","Buscar musica","Muziek zoeken","Musiikkihaku")

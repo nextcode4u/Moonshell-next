@@ -18,3 +18,9 @@ unsigned mp3_sync(const uint8_t *buffer, unsigned size, unsigned rate);
 // Reads an aligned decoder window and leaves the file at the next unread byte.
 enum { MP3_WINDOW = 16384, MP3_PROBE = 8192 };
 unsigned mp3_seek_window(FILE *file, unsigned at, unsigned end, unsigned rate, uint8_t *window);
+
+typedef struct {
+    unsigned skip, length;
+} Mp3Trim;
+Mp3Trim mp3_trim(const uint8_t *header, unsigned bytes, const Mp3Index *index);
+unsigned mp3_first_frame(const uint8_t *data, unsigned size, unsigned rate);

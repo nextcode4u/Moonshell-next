@@ -125,6 +125,17 @@ static bool movie;
 static unsigned remaining;
 static unsigned pcm_index, first, end, bitrate;
 static Mp3Index mp3;
+static Mp3Trim trim;
+static unsigned trim_left;
+typedef struct {
+    FILE *file;
+    unsigned first, end, filled;
+    int id;
+    Mp3Index index;
+    Mp3Trim trim;
+    uint8_t data[MP3_WINDOW];
+} PendingMP3;
+static PendingMP3 *pending_mp3;
 static bool mpeg, final_block, running, eof;
 static mm_stream stream;
 static unsigned position, drained, seek_floor;
@@ -188,7 +199,7 @@ static int16_t sample(mad_fixed_t value)
     return v > 32767 ? 32767 : v < -32768 ? -32768 : v;
 }
 
-static unsigned read_pcm(int16_t *dst, unsigned count)
+static unsigned read_source(int16_t *dst, unsigned count)
 {
     if (container_audio) {
         bool error = false;
@@ -262,6 +273,65 @@ static unsigned read_pcm(int16_t *dst, unsigned count)
     return i;
 }
 
+static unsigned read_pcm(int16_t *dst, unsigned count)
+{
+    if (!trim.length)
+        return read_source(dst, count);
+    while (trim.skip) {
+        if (pcm_index == synth.pcm.length && !decode())
+            return 0;
+        unsigned n = synth.pcm.length - pcm_index;
+        if (!n)
+            return 0;
+        if (n > trim.skip)
+            n = trim.skip;
+        pcm_index += n;
+        trim.skip -= n;
+    }
+    if (count > trim_left)
+        count = trim_left;
+    unsigned got = read_source(dst, count);
+    trim_left -= got;
+    return got;
+}
+
+static void release_pending(void)
+{
+    if (pending_mp3 && pending_mp3->file)
+        fclose(pending_mp3->file);
+    free(pending_mp3);
+    pending_mp3 = NULL;
+}
+
+static void reset_decoder(void);
+
+static bool join_mp3(void)
+{
+    if (!pending_mp3 || audio_error || trim_left)
+        return false;
+    PendingMP3 *p = pending_mp3;
+    fclose(file);
+    file = p->file;
+    p->file = NULL;
+    first = p->first;
+    end = p->end;
+    mp3 = p->index;
+    trim = p->trim;
+    trim_left = trim.length;
+    reset_decoder();
+    memcpy(compressed, p->data, p->filled);
+    feed_mpeg(p->filled);
+    chain.changed = p->id + 1;
+    release_pending();
+    position = seek_floor = 0;
+    if (!decode()) {
+        audio_error = "Invalid MPEG audio";
+        return false;
+    }
+    bitrate = frame.header.bitrate;
+    return true;
+}
+
 unsigned audio_peak(unsigned channel)
 {
     unsigned value = effects.peak[channel & 1];
@@ -271,8 +341,35 @@ unsigned audio_peak(unsigned channel)
 
 void audio_plan(const char *path, int id)
 {
-    if (standalone_wave)
-        wave_prepare(&chain, path, rate, id);
+    const char *ext = path ? strrchr(path, '.') : NULL;
+    if (standalone_wave) {
+        wave_prepare(&chain, ext && !strcasecmp(ext, ".wav") ? path : NULL, rate, id);
+        return;
+    }
+    release_pending();
+    if (!trim.length || !ext || strcasecmp(ext, ".mp3") || id < 0)
+        return;
+    PendingMP3 *p = pending_mp3 = calloc(1, sizeof *p);
+    if (!p)
+        return;
+    p->file = fopen(path, "rb");
+    if (!p->file || fseek(p->file, 0, SEEK_END))
+        goto fail;
+    long size = ftell(p->file);
+    if (size <= 0 || !mpeg_start(p->file, size, &p->first) || fseek(p->file, p->first, SEEK_SET))
+        goto fail;
+    p->end = size;
+    p->id = id;
+    p->filled = fread(p->data, 1, MP3_WINDOW, p->file);
+    unsigned n = mp3_first_frame(p->data, p->filled, rate);
+    if (!n || ferror(p->file))
+        goto fail;
+    p->index = mp3_index(p->data, n, p->end - p->first);
+    p->trim = mp3_trim(p->data, n, &p->index);
+    if (p->trim.length)
+        return;
+fail:
+    release_pending();
 }
 
 int audio_changed(void)
@@ -292,6 +389,11 @@ static unsigned buffered(int16_t *dst, unsigned count)
     if (n < count)
         n += read_pcm(dst + 2 * n, count - n);
     position += n;
+    if (n < count && join_mp3()) {
+        unsigned extra = read_pcm(dst + 2 * n, count - n);
+        position += extra;
+        n += extra;
+    }
     return n;
 }
 
@@ -345,6 +447,9 @@ void audio_close(void)
 {
     if (running)
         mmStreamClose();
+    release_pending();
+    trim = (Mp3Trim){0};
+    trim_left = 0;
     wave_cancel(&chain);
     standalone_wave = false;
     free(ahead);
@@ -409,7 +514,7 @@ static void start(void)
     running = true;
 }
 
-static bool reset_mpeg(unsigned offset, bool align)
+static void reset_decoder(void)
 {
     if (mpeg) {
         mad_frame_finish(&frame);
@@ -420,6 +525,11 @@ static bool reset_mpeg(unsigned offset, bool align)
     mad_frame_init(&frame);
     mad_synth_init(&synth);
     final_block = false;
+}
+
+static bool reset_mpeg(unsigned offset, bool align)
+{
+    reset_decoder();
     if (align) {
         unsigned bytes = mp3_seek_window(file, offset, end, rate, compressed);
         if (!bytes)
@@ -548,6 +658,10 @@ bool audio_music_open(const char *path, bool start_paused)
         if (!movie && frame.header.layer == MAD_LAYER_III && input.this_frame == compressed &&
             input.next_frame && input.next_frame > compressed)
             mp3 = mp3_index(compressed, input.next_frame - compressed, end - first);
+        if (prefs.gapless && mp3.samples) {
+            trim = mp3_trim(compressed, input.next_frame - compressed, &mp3);
+            trim_left = trim.length;
+        }
         if (!bitrate || rate < 8000 || rate > 48000)
             goto fail;
     }
@@ -573,6 +687,8 @@ unsigned audio_length(void)
         return game_seconds;
     if (vorbis || flac || opus || tta || wma)
         return decoded_frames / rate;
+    if (trim.length)
+        return trim.length / rate;
     if (mp3.samples)
         return mp3.samples / rate;
     return mpeg ? (uint64_t)(end - first) * 8 / bitrate : wave.bytes / wave.stride / rate;
@@ -593,6 +709,10 @@ static bool seek_compressed(unsigned target)
         remaining = end - first - offset;
     if (!reset_mpeg(first + offset, align))
         return false;
+    if (trim.length) {
+        trim.skip = offset ? 0 : mp3_trim(compressed, input.next_frame - compressed, &mp3).skip;
+        trim_left = position < trim.length ? trim.length - position : 0;
+    }
     while (skip && skip >= synth.pcm.length) {
         if (!synth.pcm.length)
             return false;

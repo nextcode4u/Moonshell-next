@@ -98,6 +98,18 @@ int main(int argc, char **argv)
     assert(mp3_offset(&idx, 115200) == 38400 && mp3_offset(&idx, 115199) < 38400);
     assert(!mp3_index(first, 39, 38400).samples);
     assert(!mp3_index(first, 384, 30000).samples);
+    memcpy(first + 152, "LAME", 4);
+    first[173] = 0x24;
+    first[174] = 0x02;
+    first[175] = 0xf4;
+    Mp3Trim trim = mp3_trim(first, sizeof first, &idx);
+    assert(trim.skip == 2257 && trim.length == 115200 - 576 - 756);
+    assert(!mp3_trim(first, 175, &idx).length);
+    first[174] = 0;
+    assert(!mp3_trim(first, sizeof first, &idx).length);
+    assert(mp3_first_frame(first, 384, 48000) == 384);
+    assert(!mp3_first_frame(first, 383, 48000));
+    assert(!mp3_first_frame(first, 384, 44100));
     first[90] = 0;
     assert(!mp3_index(first, 384, 38400).has_toc);
     for (int i = 1; i < argc; i++) {
