@@ -7,7 +7,14 @@
 #include <limits.h>
 
 enum { MAX_PAGE = 27 + 255 + 255 * 255, PACKET = 8192, FRAMES = 2880 };
+enum { POINTS = 64, PREROLL = 1920 };
 typedef struct {
+    unsigned frame, number;
+    long offset;
+} Point;
+typedef struct {
+    Point first, points[POINTS];
+    int gain;
     FILE *file;
     OpusDecoder *decoder;
     uint8_t page[MAX_PAGE], packet[PACKET];
@@ -38,6 +45,33 @@ static bool checksum(uint8_t *p, unsigned size)
     return expected == crc;
 }
 
+static uint64_t granule(const uint8_t *p) { return le32(p + 6) | ((uint64_t)le32(p + 10) << 32); }
+
+// Keep the first safe boundary in each time range. The index is bounded even
+// for a long recording and is discarded when the decoder closes.
+static void remember(Point point)
+{
+    if (!t->total || !t->first.offset || !point.frame || point.frame >= t->total ||
+        point.offset < 0)
+        return;
+    unsigned slot = (uint64_t)point.frame * POINTS / t->total;
+    if (!t->points[slot].offset || t->points[slot].frame > point.frame)
+        t->points[slot] = point;
+}
+
+static bool rewind_to(Point p)
+{
+    if (fseek(t->file, p.offset, SEEK_SET) ||
+        opus_decoder_ctl(t->decoder, OPUS_RESET_STATE) != OPUS_OK ||
+        opus_decoder_ctl(t->decoder, OPUS_SET_GAIN(t->gain)) != OPUS_OK)
+        return false;
+    t->number = p.number;
+    t->segment = t->page[26] = 0;
+    t->index = t->ready = 0;
+    t->failed = false;
+    return true;
+}
+
 static bool page_in(bool continued)
 {
     uint8_t *p = t->page;
@@ -54,7 +88,11 @@ static bool page_in(bool continued)
     unsigned bytes = 0;
     for (unsigned i = 0; i < p[26]; i++)
         bytes += p[27 + i];
-    return fread(p + t->at, 1, bytes, t->file) == bytes && checksum(p, t->at + bytes);
+    if (fread(p + t->at, 1, bytes, t->file) != bytes || !checksum(p, t->at + bytes))
+        return false;
+    if (t->total && p[26 + p[26]] < 255 && granule(p) / 2 < t->total)
+        remember((Point){granule(p) / 2, t->number, ftell(t->file)});
+    return true;
 }
 
 // Skip the body of large tags, retaining only their signature.
@@ -85,9 +123,9 @@ static bool reset(void)
         return false;
     t->start = (t->packet[10] + 256u * t->packet[11] + 1) / 2;
     t->drop = t->start;
-    int gain = (int16_t)(t->packet[16] + 256 * t->packet[17]);
+    t->gain = (int16_t)(t->packet[16] + 256 * t->packet[17]);
     return opus_decoder_ctl(t->decoder, OPUS_RESET_STATE) == OPUS_OK &&
-           opus_decoder_ctl(t->decoder, OPUS_SET_GAIN(gain)) == OPUS_OK && packet(true) >= 16 &&
+           opus_decoder_ctl(t->decoder, OPUS_SET_GAIN(t->gain)) == OPUS_OK && packet(true) >= 16 &&
            !memcmp(t->packet, "OpusTags", 8);
 }
 
@@ -116,7 +154,12 @@ bool opus_track_open(FILE *file, unsigned *rate, unsigned *frames)
         return false;
     t->file = file;
     t->decoder = opus_decoder_create(24000, 2, NULL);
-    if (!t->decoder || !reset() || fseek(file, 0, SEEK_END))
+    if (!t->decoder || !reset())
+        goto fail;
+    long start = ftell(file);
+    if (start > 0 && t->segment == t->page[26])
+        t->first = (Point){0, t->number, start};
+    if (fseek(file, 0, SEEK_END))
         goto fail;
     long size = ftell(file);
     if (size < 27)
@@ -128,11 +171,11 @@ bool opus_track_open(FILE *file, unsigned *rate, unsigned *frames)
         uint8_t *p = t->page + i;
         if (*p != 'O' || memcmp(p, "OggS", 4) || !(p[5] & 4) || le32(p + 14) != t->serial)
             continue;
-        uint64_t end = le32(p + 6) | ((uint64_t)le32(p + 10) << 32);
+        uint64_t end = granule(p);
         if (!checksum(p, n - i) || end > 2ULL * UINT_MAX || end / 2 <= t->start)
             goto fail;
         t->total = end / 2 - t->start;
-        if (!reset())
+        if (!(t->first.offset ? rewind_to(t->first) : reset()))
             goto fail;
         *rate = 24000;
         *frames = t->total;
@@ -175,41 +218,58 @@ bool opus_track_error(void) { return t && t->failed; }
 
 bool opus_track_seek(unsigned frame)
 {
-    if (!t || frame >= t->total || !reset())
+    if (!t || frame >= t->total)
         return false;
-    // Skip complete pages before the 80 ms decoder preroll. A page ending
-    // mid-packet must stay paired with the continuation on the next page.
     unsigned target = frame + t->start;
-    long best = ftell(t->file);
-    unsigned seq = t->number, base = 0;
-    if (best < 0)
-        return false;
-    if (t->segment == t->page[26] && target > 1920) {
+    // Some nonstandard streams put audio on the tags page.
+    if (!t->first.offset) {
+        if (!reset())
+            return false;
+        t->drop = target;
+        t->position = frame;
+        return true;
+    }
+    unsigned limit = target > PREROLL ? target - PREROLL : 0;
+    Point best = t->first;
+    for (unsigned i = 0; i < POINTS; i++) {
+        Point p = t->points[i];
+        if (p.offset && p.frame > best.frame && p.frame <= limit)
+            best = p;
+    }
+    if (limit > best.frame) {
+        if (fseek(t->file, best.offset, SEEK_SET))
+            return false;
+        bool continued = false;
+        unsigned seq = best.number;
         uint8_t h[282];
         for (;;) {
-            if (fread(h, 1, 27, t->file) != 27 || memcmp(h, "OggS", 4) ||
-                le32(h + 14) != t->serial || !h[26])
+            if (fread(h, 1, 27, t->file) != 27 || memcmp(h, "OggS", 4) || h[4] || !h[26] ||
+                !!(h[5] & 1) != continued || le32(h + 14) != t->serial || le32(h + 18) != seq++)
                 return false;
-            if (!le32(h + 10) && le32(h + 6) / 2 > target - 1920)
+            uint64_t end = granule(h);
+            if (end != UINT64_MAX && end / 2 > limit)
                 break;
             if (fread(h + 27, 1, h[26], t->file) != h[26])
                 return false;
-            unsigned size = 0;
+            unsigned bytes = 0;
             for (unsigned i = 0; i < h[26]; i++)
-                size += h[27 + i];
-            if (fseek(t->file, size, SEEK_CUR))
+                bytes += h[27 + i];
+            if (fseek(t->file, bytes, SEEK_CUR))
                 return false;
-            if (!le32(h + 10) && h[26 + h[26]] < 255) {
-                best = ftell(t->file);
-                base = le32(h + 6) / 2;
-                seq = le32(h + 18) + 1;
+            continued = h[26 + h[26]] == 255;
+            if (!continued && end != UINT64_MAX) {
+                if (end / 2 < best.frame)
+                    return false;
+                best = (Point){end / 2, seq, ftell(t->file)};
+                if (best.offset < 0)
+                    return false;
+                remember(best);
             }
         }
-        if (best < 0 || fseek(t->file, best, SEEK_SET))
-            return false;
-        t->number = seq;
     }
-    t->drop = target - base;
+    if (!rewind_to(best))
+        return false;
+    t->drop = target - best.frame;
     t->position = frame;
     return true;
 }
