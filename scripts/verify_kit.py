@@ -12,7 +12,7 @@ PROGRAMS = {"moonshell-next.nds", "moonshell-alarm.nds", "moonshell-probe.nds",
 NOTICES = {"GPL-3.txt", "GPL-2.txt", "LGPL-2.1.txt", "ARM7.txt", "Maxmod.txt",
            "bootstub.txt", "nds-bootloader.txt", "Tremor.txt", "TinySoundFont.txt",
            "TinyMidiLoader.txt", "stb.txt", "libxmp.txt", "FAAD2.txt", "FAAD2-notice.txt",
-           "WMA.md", "dr_flac.txt", "True-Audio.txt", "LICENSE.FatFs", "minimp4.txt",
+           "WMA.md", "Opus.txt", "dr_flac.txt", "True-Audio.txt", "LICENSE.FatFs", "minimp4.txt",
            "interface-fonts/OFL.txt", "interface-fonts/DejaVu.txt"}
 
 

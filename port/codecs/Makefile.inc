@@ -7,3 +7,7 @@ FAAD := codecs/faad
 SOURCES_C += $(wildcard $(FAAD)/libfaad/*.c)
 INCLUDEDIRS += $(FAAD)/include
 build/$(NAME)/$(FAAD)/%.o: CFLAGS += -I$(FAAD)/libfaad -DHAVE_STDINT_H=1 -DHAVE_STRING_H=1 -DHAVE_STRINGS_H=1 -DHAVE_INTTYPES_H=1 -DHAVE_SYS_TYPES_H=1 -DFIXED_POINT -DLC_ONLY_DECODER -DDISABLE_SBR -DPACKAGE_VERSION='"2.11.4"' -fwrapv
+
+OPUS := codecs/opus
+SOURCES_C += $(wildcard $(OPUS)/src/*.c $(OPUS)/silk/*.c $(OPUS)/celt/*.c)
+build/$(NAME)/$(OPUS)/%.o: CFLAGS += -I$(OPUS)/include -I$(OPUS)/silk -I$(OPUS)/celt -DOPUS_BUILD -DVAR_ARRAYS -DFIXED_POINT=1 -DDISABLE_FLOAT_API -DENABLE_HARDENING -fwrapv -Os
