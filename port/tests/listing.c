@@ -54,7 +54,7 @@ int main(void)
     const int pitches[] = {8,18,34};
     for (int h = 0; h < 3; h++) {
         int height = pitches[h];
-        Flick up = {200}, down = {-200};
+        Flick up = {.speed = 200}, down = {.speed = -200};
         int sum = 0;
         for (int i = 0; i < 40; i++) {
             int n = flick_step(&up, height);
