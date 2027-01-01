@@ -36,6 +36,7 @@
 static bool memo_name(const char *name);
 #include "wallpaper.h"
 #include "settings.h"
+#include "stable.h"
 #include "order.h"
 #include "history.h"
 #include "labels.h"
@@ -3322,6 +3323,10 @@ int main(int argc, char **argv)
         if (argc > 0)
             return_target(argv[0]);
         settings_load();
+        bool direct = argc > 1 && argv[1];
+        bool setup = settings_setup_needed(false, false);
+        StableLocation location;
+        bool imported = setup && !prefs.repeat_setup && stable_load(&prefs, &location);
         reader_language(prefs.language);
         plugins_load();
         hidden_load();
@@ -3341,15 +3346,16 @@ int main(int argc, char **argv)
             !skin_load("/moonshell-next/default.skn") && !skin_load("/fishell2/skins/default.skn"))
             skin_load("/moonshl2/internal/default.skn");
         restore_top();
-        bool direct = argc > 1 && argv[1];
-        if (settings_setup_needed(direct, plugins.children))
+        if (setup && !imported && !direct && !plugins.children)
             initial_setup();
         large = prefs.double_rows;
         wallpaper_load();
         skin_wallpaper(wallpaper_get());
         update_rows();
-        if (argc > 1 && argv[1])
+        if (direct)
             launch_path(argv[1]);
+        else if (imported && !plugins.children && *location.folder && !chdir(location.folder))
+            scan(location.selection);
         else {
             chdir("/");
             scan(NULL);

@@ -9,7 +9,7 @@ typedef uint32_t u32;
 
 _Static_assert(sizeof(TExtLinkBody) == 4624, "EXT0 layout changed");
 
-static bool unicode_path(const u16 *src, char *out)
+bool path_from_utf16(const uint16_t *src, char *out)
 {
     // At most 255 UTF-16 code units. Even three UTF-8 bytes per unit fit.
     for (unsigned i = 0; i < ExtLinkBody_MaxLength; i++) {
@@ -55,7 +55,7 @@ bool ext0_read(FILE *f, char path[MEDIA_PATH])
     if (fread(record, 1, sizeof(*record), f) == sizeof(*record) && record->ID == ExtLinkBody_ID) {
         const char *alias = record->DataFullPathFilenameAlias;
         if (record->DataFullPathFilenameUnicode[0])
-            ok = unicode_path(record->DataFullPathFilenameUnicode, path);
+            ok = path_from_utf16(record->DataFullPathFilenameUnicode, path);
         else if (*alias && memchr(alias, 0, ExtLinkBody_MaxLength)) {
             strcpy(path, alias);
             ok = true;
