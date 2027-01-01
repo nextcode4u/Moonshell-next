@@ -51,6 +51,7 @@ static const char *tr(Label key) { return translated(prefs.language, key); }
 #include "music_scan.h"
 #include "music_search.h"
 #include "groups.h"
+#include "catalog.h"
 #include "mix.h"
 #include "pocket.h"
 #include "captions.h"
@@ -4076,6 +4077,233 @@ static void play_mix(unsigned row, bool resume)
     }
 }
 
+static Catalog catalog;
+static bool index_audio(const char *path, unsigned size)
+{
+    return kind(path) != MUSIC || playlist_file(path) || catalog_visit(&catalog, path, size);
+}
+static int by_added(const void *a, const void *b)
+{
+    uint32_t x = catalog.song[*(const uint16_t *)a].added,
+             y = catalog.song[*(const uint16_t *)b].added;
+    return x < y ? 1 : x > y ? -1 : 0;
+}
+static void album_art(const char *path, int x, int y)
+{
+    for (int i = -1; i <= 72; i++)
+        for (int j = -1; j <= 72; j++)
+            wall[(y + i) * 256 + x + j] = x == 92 ? 0xfec6 : 0x9ca5;
+    for (int i = 0; i < 72; i++)
+        for (int j = 0; j < 72; j++)
+            wall[(y + i) * 256 + x + j] = 0x9041;
+    bool has = !prefs.hide_covers && art_tile(path, wall, x, y);
+    if (!has) {
+        for (int i = 0; i < 72; i++)
+            for (int j = 0; j < 72; j++) {
+                int radius = (i - 36) * (i - 36) + (j - 36) * (j - 36);
+                wall[(y + i) * 256 + x + j] = radius < 30     ? 0x8000
+                                              : radius < 150  ? 0xef27
+                                              : radius < 1000 ? (radius % 73 < 22 ? 0xaca4 : 0xa483)
+                                                              : 0xb108;
+            }
+    }
+}
+static void album_shelf(bool newest)
+{
+    if (!allowed_library())
+        return;
+    char cwd[MEDIA_PATH];
+    if (!getcwd(cwd, sizeof cwd) || !strchr(cwd, '/'))
+        return;
+    strchr(cwd, '/')[1] = 0;
+    Groups albums = {0};
+    Entry *entries = NULL;
+    uint16_t *ids = NULL, *first = NULL;
+    char chosen[MEDIA_PATH] = {0};
+    unsigned max = isDSiMode() ? 12000 : 1800;
+    bool cached = false;
+    if (!catalog_begin(&catalog, max)) {
+        notice = tr(UI_FULL);
+        goto finish;
+    }
+    header(&top, "Music library");
+    header(&bottom, "Looking for music");
+    printf(" B Cancel");
+    enum ScanResult state = music_begin(cwd);
+    unsigned tick = 0;
+    while (state == SCAN_BUSY) {
+        swiWaitForVBlank();
+        scanKeys();
+        if (keysDown() & KEY_B) {
+            music_cancel();
+            goto finish;
+        }
+        unsigned parsed = catalog.parsed;
+        for (unsigned j = 0; j < 24 && state == SCAN_BUSY && parsed == catalog.parsed; j++)
+            state = music_step(&prefs, 1, index_audio);
+        if (!(tick++ % 8)) {
+            consoleSetCursor(&bottom, 1, 6);
+            printf("%u tracks   %u cached", catalog.used, catalog.matched);
+        }
+    }
+    if (state == SCAN_OK)
+        cached = catalog_finish(&catalog, true);
+    if (!catalog.used) {
+        notice = tr(UI_NONE);
+        goto finish;
+    }
+    if (!groups_init(&albums, max) || !(entries = calloc(catalog.count, sizeof *entries)) ||
+        !(ids = malloc(catalog.count * sizeof *ids)) ||
+        !(first = malloc(catalog.count * sizeof *first))) {
+        notice = tr(UI_FULL);
+        goto finish;
+    }
+    for (unsigned i = 0; i < catalog.count; i++) {
+        Song *s = catalog.song + i;
+        if (!s->seen)
+            continue;
+        entries[i].name = s->path;
+        albums.order[i] = s->order;
+        unsigned id = groups_note(&albums, i, s->album);
+        if (id && albums.groups[id - 1].tracks == 1)
+            first[id - 1] = i;
+    }
+    unsigned row = 0, group = 0, prior = 0, n = 0;
+    const char *message = cached && !albums.full ? NULL : "Partial or unsaved index";
+    bool redraw = true, reset = true;
+    for (;;) {
+        if (reset) {
+            n = 0;
+            if (newest || group) {
+                for (unsigned i = 0; i < catalog.count; i++)
+                    if (catalog.song[i].seen && (newest || albums.ids[i] == group))
+                        ids[n++] = i;
+                if (newest)
+                    qsort(ids, n, sizeof *ids, by_added);
+                else
+                    groups_sort(&albums, entries, ids, n);
+            } else
+                n = albums.count;
+            if (!n)
+                break;
+            reset = false;
+            redraw = true;
+        }
+        bool tracks_view = newest || group;
+        if (redraw) {
+            skin_draw(wall, false, -1);
+            classic_dim(wall);
+            skin_draw(sub, true, -1);
+            classic_dim(sub);
+            const char *title = newest ? "Recently added" : group ? "Album tracks" : "Album shelf";
+            header(&top, title);
+            const char *path = entries[tracks_view ? ids[row] : first[row]].name;
+            consoleSetCursor(&top, 1, 3);
+            label(tracks_view ? display_name(path) : albums.groups[row].label, 29);
+            if (!tracks_view) {
+                for (int j = -1; j <= 1; j++) {
+                    int at = (int)row + j;
+                    if (at >= 0 && (unsigned)at < n)
+                        album_art(entries[first[at]].name, 92 + 81 * j, 43);
+                }
+            } else
+                album_art(path, 92, 43);
+            consoleSetCursor(&top, 1, 17);
+            printf("%u / %u   %u cached", row + 1, n, catalog.matched);
+            consoleSetCursor(&top, 1, 19);
+            label(tracks_view ? path : display_name(path), 29);
+            header(&bottom, title);
+            for (unsigned i = row / 7 * 7; i < n && i < row / 7 * 7 + 7; i++) {
+                consoleSetCursor(&bottom, 1, 3 + i % 7 * 2);
+                consoleSetColor(&bottom, row == i ? CONSOLE_YELLOW : CONSOLE_WHITE);
+                printf("%c ", row == i ? '>' : ' ');
+                if (!tracks_view)
+                    printf("%3u ", albums.groups[i].tracks);
+                label(tracks_view ? display_name(entries[ids[i]].name) : albums.groups[i].label,
+                      tracks_view ? 27 : 23);
+            }
+            consoleSetColor(&bottom, CONSOLE_WHITE);
+            consoleSetCursor(&bottom, 1, 17);
+            if (message)
+                label(message, 29);
+            consoleSetCursor(&bottom, 1, 19);
+            printf("A %s   Y Queue   B Back\n L/R Albums / Recently added",
+                   tracks_view ? "Play" : "Open");
+            redraw = false;
+        }
+        swiWaitForVBlank();
+        scanKeys();
+        unsigned k = keysDown() | (keysDownRepeat() & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT));
+        if (!k)
+            continue;
+        message = NULL;
+        redraw = true;
+        if (k & KEY_B) {
+            if (!group)
+                break;
+            group = 0;
+            row = prior;
+            reset = true;
+        } else if (k & (KEY_L | KEY_R)) {
+            newest = !newest;
+            row = group = 0;
+            reset = true;
+        } else if (k & KEY_UP)
+            row = row ? row - 1 : n - 1;
+        else if (k & KEY_DOWN)
+            row = (row + 1) % n;
+        else if (k & KEY_LEFT)
+            row = row >= 7 ? row - 7 : 0;
+        else if (k & KEY_RIGHT)
+            row = row + 7 < n ? row + 7 : n - 1;
+        else if (k & KEY_A) {
+            if (!tracks_view) {
+                prior = row;
+                group = row + 1;
+                row = 0;
+                reset = true;
+                continue;
+            }
+            strcpy(chosen, entries[ids[row]].name);
+            break;
+        } else if (k & KEY_Y) {
+            unsigned old = session.queue.count, total = 0;
+            uint16_t list[MIX_CAPACITY];
+            if (tracks_view)
+                list[total++] = ids[row];
+            else if (albums.groups[row].tracks <= MIX_CAPACITY - old) {
+                for (unsigned j = 0; j < catalog.count; j++)
+                    if (albums.ids[j] == row + 1)
+                        list[total++] = j;
+                groups_sort(&albums, entries, list, total);
+            }
+            for (unsigned j = 0; j < total; j++)
+                if (!pocket_append(&session, cwd, entries[list[j]].name, false)) {
+                    while (session.queue.count > old)
+                        pocket_remove(&session, session.queue.count - 1);
+                    break;
+                }
+            if (session.queue.count > old) {
+                active_mix = false;
+                message = "Added to queue";
+            } else
+                message = tr(UI_FULL);
+        }
+    }
+finish:
+    groups_free(&albums);
+    free(entries);
+    free(ids);
+    free(first);
+    catalog_free(&catalog);
+    skin_draw(wall, false, -1);
+    selected_row = -2;
+    if (!pocket_store(&session))
+        notice = tr(UI_SAVE_ERR);
+    if (*chosen)
+        launch_path(chosen);
+}
+
 static void listen_home(unsigned page)
 {
     if (!allowed_library()) {
@@ -4133,9 +4361,13 @@ static void listen_home(unsigned page)
                 consoleSetCursor(&top, 1, 11);
                 if (sec)
                     printf("%u:%02u  ", sec / 60, sec % 60);
-                if (r)
-                    printf("%lu plays", (unsigned long)r->plays);
-                else
+                if (r) {
+                    if (r->plays)
+                        printf("%lu plays", (unsigned long)r->plays);
+                    else if (r->length)
+                        printf("of %lu:%02lu", (unsigned long)r->length / 60,
+                               (unsigned long)r->length % 60);
+                } else
                     printf("%u / %u", row + 1, n);
             } else if (page != 1 && !prefs.history)
                 printf(" History is off.\n Enable it in Options.");
@@ -4157,9 +4389,9 @@ static void listen_home(unsigned page)
             if (msg)
                 label(msg, 29);
             consoleSetCursor(&bottom, 1, 19);
-            printf("L/R Page   A Play   B Close\n X %s\n Y %s",
+            printf("L/R Page  A Play  B Close\n X %s\n Y %s    START Albums",
                    page == 1 ? "Remove   Left/right Move" : "Forget",
-                   page == 1 ? "Start over" : "Add to queue");
+                   page == 1 ? "Restart" : "Queue");
             redraw = false;
         }
         swiWaitForVBlank();
@@ -4169,6 +4401,10 @@ static void listen_home(unsigned page)
             continue;
         redraw = true;
         msg = NULL;
+        if (k & KEY_START) {
+            album_shelf(false);
+            break;
+        }
         if (k & KEY_B)
             break;
         if (k & (KEY_L | KEY_R)) {

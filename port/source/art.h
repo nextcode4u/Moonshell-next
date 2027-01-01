@@ -25,3 +25,5 @@ static inline unsigned tag_number(const unsigned char *s, unsigned n)
     }
     return v;
 }
+
+bool art_tile(const char *path, uint16_t *dst, unsigned x, unsigned y);

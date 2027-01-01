@@ -344,6 +344,7 @@ void picture_close(void)
     videoSetMode(MODE_0_2D);
 }
 
+static unsigned cover_x = 92, cover_y = 116;
 static bool thumbnail_data(FILE *f, unsigned bytes, uint16_t *dst, bool mp4, unsigned char *data)
 {
     if (!bytes || bytes > 512 * 1024)
@@ -378,7 +379,7 @@ static bool thumbnail_data(FILE *f, unsigned bytes, uint16_t *dst, bool mp4, uns
                 }
                 p = blended;
             }
-            dst[(y + 116 + (72 - th) / 2) * 256 + x + (256 - tw) / 2] =
+            dst[(y + cover_y + (72 - th) / 2) * 256 + x + cover_x + (72 - tw) / 2] =
                 BIT(15) | RGB15(p[0] >> 3, p[1] >> 3, p[2] >> 3);
         }
     stbi_image_free(rgb);
@@ -430,4 +431,17 @@ bool art_show(const char *path, uint16_t *dst, TrackInfo *info, bool show_cover)
             return true;
     }
     return false;
+}
+
+bool art_tile(const char *path, uint16_t *dst, unsigned x, unsigned y)
+{
+    if (x > 184 || y > 120)
+        return false;
+    static TrackInfo tags;
+    cover_x = x;
+    cover_y = y;
+    bool ok = art_show(path, dst, &tags, true);
+    cover_x = 92;
+    cover_y = 116;
+    return ok;
 }
