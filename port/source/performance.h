@@ -6,6 +6,7 @@ typedef struct {
     unsigned late, count, refills, missing;
     bool primed;
     unsigned pictures, skipped, max_lag;
+    unsigned opus_us, packet_us, update_us;
     bool armed;
 } StreamStats;
 

@@ -1,3 +1,4 @@
+#include "audio_meter.h"
 // Indexed Matroska and WebM. Single video and audio tracks without lacing.
 // Element IDs and SimpleBlock layout from https://www.matroska.org/technical/elements.html
 #include "mkv.h"
@@ -378,10 +379,14 @@ unsigned mkv_read(FILE *f, int16_t *dst, unsigned frames)
             if (m.used == m.ready) {
                 if (m.decoded >= m.audio.count)
                     break;
+                uint64_t before = meter_now();
                 Packet p = m.audio.packets[m.decoded++];
                 if (fseek(f, p.offset, SEEK_SET) || fread(m.data, 1, p.size, f) != p.size)
                     break;
+                METER(packet_us, before);
+                before = meter_now();
                 int n = opus_decode(m.decoder, m.data, p.size, m.pcm, 2880, 0);
+                METER(opus_us, before);
                 if (n <= 0 || p.at > m.pos + m.skip)
                     break;
                 m.ready = n;

@@ -1,3 +1,4 @@
+#include "audio_meter.h"
 #include <nds.h>
 #include <maxmod9.h>
 #include <string.h>
@@ -885,7 +886,9 @@ bool audio_update(void)
     if (!running)
         return false;
     sample_stream(&timing, systemCounterGetTicks(), paused || eof);
+    uint64_t before = meter_now();
     mmStreamUpdate();
+    METER(update_us, before);
     if (ahead && !paused && !eof && !audio_error && !final_block)
         ahead_fill(ahead, read_pcm);
     return drained < stream.buffer_length;

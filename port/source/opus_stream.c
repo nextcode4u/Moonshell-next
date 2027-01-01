@@ -1,3 +1,4 @@
+#include "audio_meter.h"
 // Single logical Ogg Opus stream, mapping family zero. The container clock
 // is always 48 kHz, independent of the input and output sample rates.
 #include "opus_stream.h"
@@ -234,8 +235,12 @@ unsigned opus_track_read(int16_t *out, unsigned count)
         count = t->total - t->position;
     while (done < count && !t->failed) {
         if (t->index == t->ready) {
+            uint64_t before = meter_now();
             int n = packet(t, false);
+            METER(packet_us, before);
+            before = meter_now();
             int got = n > 0 ? opus_decode(t->decoder, t->packet, n, t->pcm, FRAMES, 0) : -1;
+            METER(opus_us, before);
             if (got <= 0) {
                 t->failed = true;
                 break;
