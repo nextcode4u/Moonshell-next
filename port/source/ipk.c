@@ -32,7 +32,7 @@ IpkBody *ipk_open(FILE *f, unsigned at, unsigned limit)
     unsigned w = word(b), h = word(b + 4), cols = half(b + 8), rows = half(b + 12),
              mode = half(b + 14);
     if (!w || !h || w > 10000 || h > 10000 || cols != (w + 63) / 64 || rows != (h + 63) / 64 ||
-        mode > 1)
+        mode > 2)
         return NULL;
     at += 16;
     if (mode) {
@@ -40,7 +40,7 @@ IpkBody *ipk_open(FILE *f, unsigned at, unsigned limit)
             return NULL;
         at += 128;
         for (int i = 0; i < 64; i++)
-            if (!half(b + 2 * i) || half(b + 2 * i) > 255)
+            if (!half(b + 2 * i) || half(b + 2 * i) > (mode == 2 ? 24200 : 255))
                 return NULL;
     }
     if (cols * rows > (limit - at) / 4)
@@ -129,6 +129,88 @@ static unsigned component(int value)
 {
     return value < 0 ? 0 : value > 1023 ? 31 : (unsigned)value >> 5;
 }
+// The 2.10 encoder stores scaled AAN coefficients. Its "411" unit is a
+// 16x16 square with four luma blocks and one 8x8 block per chroma channel.
+static int fixed(int x, int factor) { return (int)(((int64_t)x * factor) >> 8); }
+
+static void axis(int *v, int stride, unsigned shift)
+{
+    int a = v[0] + v[4 * stride], b = v[0] - v[4 * stride];
+    int c = v[2 * stride] + v[6 * stride];
+    int d = fixed(v[2 * stride] - v[6 * stride], 362) - c;
+    int even[] = {a + c, b + d, b - d, a - c};
+    int near = v[stride] + v[7 * stride], far = v[3 * stride] + v[5 * stride];
+    int u = v[stride] - v[7 * stride], w = v[5 * stride] - v[3 * stride];
+    int cross = fixed(u + w, 473);
+    int odd[4];
+    odd[0] = near + far;
+    odd[1] = cross + fixed(w, -669) - odd[0];
+    odd[2] = fixed(near - far, 362) - odd[1];
+    odd[3] = cross - fixed(u, 277) - odd[2];
+    for (int i = 0; i < 4; i++) {
+        v[i * stride] = (even[i] + odd[i]) >> shift;
+        v[(7 - i) * stride] = (even[i] - odd[i]) >> shift;
+    }
+}
+
+static unsigned dither(int value, int *carry)
+{
+    int sum = (value > 0 ? value : 0) + *carry;
+    *carry = sum & 7;
+    return sum > 255 ? 31 : (unsigned)sum >> 3;
+}
+
+static bool decode411(const IpkBody *p, unsigned bytes, uint16_t *dst)
+{
+    enum { DC_BYTES = 16 * 6 * 2 };
+    if (bytes < DC_BYTES + 96 || bytes > DC_BYTES + 96 * 64)
+        return false;
+    unsigned pos = DC_BYTES;
+    for (unsigned square = 0; square < 16; square++) {
+        int planes[6][64] = {{0}};
+        for (unsigned i = 0; i < 6; i++) {
+            if (pos >= bytes)
+                return false;
+            unsigned n = p->raw[pos++];
+            if (n > 63 || n > bytes - pos)
+                return false;
+            int *v = planes[i];
+            v[0] = 2 * (int16_t)half(p->raw + 2 * (square * 6 + i));
+            for (unsigned j = 1; j <= n; j++) {
+                unsigned idx = zig[j];
+                int scaled = (int8_t)p->raw[pos++] * (int)p->quant[idx];
+                if (scaled < -32768 || scaled > 32767)
+                    return false;
+                v[idx] = scaled * 2;
+            }
+            if (!n) {
+                int value = v[0] >> 6;
+                for (unsigned j = 0; j < 64; j++)
+                    v[j] = value;
+            } else {
+                for (int j = 0; j < 8; j++)
+                    axis(v + j, 8, 0);
+                for (int j = 0; j < 64; j += 8)
+                    axis(v + j, 1, 6);
+            }
+        }
+        int red = 0, green = 0, blue = 0;
+        unsigned base = (square / 4) * 16 * SIDE + (square % 4) * 16;
+        for (unsigned y = 0; y < 16; y++) {
+            for (unsigned x = 0; x < 16; x++) {
+                int luma = 128 + planes[(y / 8) * 2 + x / 8][(y % 8) * 8 + x % 8];
+                unsigned chroma = (y / 2) * 8 + x / 2;
+                int cb = planes[4][chroma], cr = planes[5][chroma];
+                unsigned r = dither((luma * 500 + 701 * cr) / 500, &red);
+                unsigned g = dither((luma * 10000 - 3441 * cb - 7139 * cr) / 10000, &green);
+                unsigned b = dither((luma * 5000 + 8859 * cb) / 5000, &blue);
+                dst[base + y * SIDE + x] = 0x8000 | r | (g << 5) | (b << 10);
+            }
+        }
+    }
+    return pos == bytes;
+}
+
 static bool decode(IpkBody *p, unsigned id, unsigned bytes, uint16_t *dst)
 {
     if (!p->mode) {
@@ -158,6 +240,8 @@ static bool decode(IpkBody *p, unsigned id, unsigned bytes, uint16_t *dst)
             }
         return true;
     }
+    if (p->mode == 2)
+        return decode411(p,bytes,dst);
     if (bytes < 576)
         return false;
     // 64 blocks, each with three DC values followed by length-prefixed

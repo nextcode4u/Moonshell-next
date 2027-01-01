@@ -42,6 +42,47 @@ static void check_zoom(void)
     puts("PASS 54 full IPK frames at three zoom levels with odd sizes and unaligned pans");
 }
 
+static void check_411(void)
+{
+    static uint16_t screen[256 * 192];
+    FILE *f = fopen("signed.ipk", "rb");
+    assert(f && gallery_count(f) == 5);
+    IpkBody *body = NULL;
+    int w, h;
+    uint8_t *preview = gallery_open_page(f, 0, &w, &h, &body);
+    assert(preview && body);
+    free(preview);
+    for (unsigned scale = 1; scale <= 4; scale *= 2) {
+        assert(ipk_draw(body, screen, scale * 50, 0, 0));
+        for (unsigned y = 0; y < scale * 32; y++)
+            for (unsigned x = 0; x < scale * 32; x++) {
+                unsigned sx = x * 2 / scale, sy = y * 2 / scale;
+                unsigned value = sy / 16 * 4 + sx / 16 + 4 * ((sy / 8 % 2) * 2 + sx / 8 % 2);
+                assert(screen[(96 - scale * 16 + y) * 256 + 128 - scale * 16 + x] ==
+                       (0x8000 | value * 1057));
+            }
+    }
+    ipk_close(body);
+    for (int i = 1; i < 5; i++) {
+        body = NULL;
+        assert(!gallery_open_page(f, i, &w, &h, &body) && !body);
+    }
+    fclose(f);
+    f = fopen("gradient.ipk", "rb");
+    assert(f);
+    preview = gallery_open_page(f, 0, &w, &h, &body);
+    assert(preview && body && ipk_draw(body, screen, 100, 0, 0));
+    uint32_t signature = 2166136261u;
+    for (int y = 64; y < 128; y++)
+        for (int x = 96; x < 160; x++)
+            signature = (signature ^ screen[y * 256 + x]) * 16777619u;
+    assert(signature == 0x34624f85);
+    free(preview);
+    ipk_close(body);
+    fclose(f);
+    puts("PASS YUV411 signed levels, quadrant order, three zoom levels and malformed runs");
+}
+
 static void check_body(void)
 {
     static uint16_t screen[256 * 192];
@@ -124,6 +165,7 @@ static void check_body(void)
 
 int main(void)
 {
+    check_411();
     check_body();
     check_zoom();
     int w, h;

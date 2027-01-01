@@ -57,7 +57,7 @@ for name, length in [('cover', len(cover)), ('bad-cover', len(cover)+1)]:
     ext = pack('<4s4I', b'EXT0', 1, 1, 2, length) + cover
     Path(name+'.ipk').write_bytes(prefix + pack('<II',1,520+len(ext)) + ext + a)
 
-# Unsupported YUV411 body with and without a thumbnail. No invented tile layout.
+# A truncated YUV411 body with and without a usable thumbnail.
 unknown = pack('<IIIHH', 64, 64, 1, 1, 2) + pack('<64H', *([16]*64))
 broken = bytes(84) + unknown
 partial = bytes(4) + a[64:] + pack('<5I', 2, 1, 0, 4, 99999)
@@ -76,3 +76,29 @@ for ty in range(4):
         ramp += tile(pack('<4096H', *(((ty*64+y)*307 + tx*64+x) & 32767
                                      for y in range(64) for x in range(64))))
 Path('ramp.ipk').write_bytes(prefix + pack('<II', 1, 520) + a + ramp)
+
+# 2.10 mode 2 uses four signed luma DC values per square and shared chroma.
+def book411(dc, ac):
+    quant = pack('<64H', 1, *([300]*63))
+    return bytes(84) + pack('<IIIHH', 64, 64, 1, 1, 2) + quant + tile(dc + ac)
+
+dc411 = b''.join(pack('<6h', *((i*8 + 32*j - 128)*32 for j in range(4)), 0, 0)
+                 for i in range(16))
+plain = bytes(96)
+variants = [book411(dc411, plain), book411(dc411, plain[:-1]),
+            book411(dc411, bytes([64])+plain), book411(dc411, plain+b'!'),
+            book411(dc411, bytes([1,127])+plain[1:])]
+offset = 516 + 4*len(variants)
+table = bytearray()
+for v in variants:
+    table += pack('<I', offset)
+    offset += len(v)
+Path('signed.ipk').write_bytes(prefix+pack('<I', len(variants))+table+b''.join(variants))
+
+# Original 2.10 encoder at quality 60. Each 16x16 square is a synthetic
+# BGR ramp (15*x, 15*y, 96). Its preview is checked in gallery.c.
+quant = pack('<64H', *(1, 36, 32, 52, 80, 132, 170, 202, 40, 40, 46, 62, 86, 192, 200, 182, 46, 42, 52, 80, 132, 190, 230, 186, 46, 56, 72, 96, 170, 290, 266, 206, 60, 72, 122, 186, 226, 362, 342, 256, 80, 116, 182, 212, 270, 346, 376, 306, 162, 212, 260, 290, 342, 402, 400, 336, 240, 306, 316, 326, 372, 332, 342, 330))
+dc = bytes.fromhex('91f846fa4a01f9025e0014ff') * 16
+ac = bytes.fromhex('09fcea000000000000ff09fbea000000000000ff09fceb000000000000ff09fceb000000000000ff09d719000000fe00000109061f00000000000002') * 16
+body = pack('<IIIHH',64,64,1,1,2) + quant + tile(dc+ac)
+Path('gradient.ipk').write_bytes(prefix+pack('<II',1,520)+bytes(84)+body)
