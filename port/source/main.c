@@ -28,6 +28,7 @@
 #include "thumb.h"
 #include "photo.h"
 #include "movie.h"
+#include "subtitle.h"
 #include "skin.h"
 #include "splash.h"
 #include "calendar.h"
@@ -408,6 +409,23 @@ static void playback_progress(unsigned sec, unsigned total)
     unsigned fill = total ? (uint64_t)sec * 240 / total : 0;
     if (fill)
         control_box(8, 36, fill > 240 ? 240 : fill, 19, 0xeb24);
+}
+
+static int subtitle_delay, video_delay;
+static bool subtitles;
+static unsigned video_message_frames;
+static char video_message[60];
+static void video_overlay(void)
+{
+    const char *caption = video_message_frames ? video_message : subtitles ? subtitle_text() : NULL;
+    if (!caption)
+        return;
+    consoleSelect(&bottom);
+    for (int y = 20; y <= 22; y++) {
+        consoleSetCursor(&bottom, 0, y);
+        printf("                                ");
+    }
+    classic_subtitle(sub, caption);
 }
 
 static void playback_controls(void)
@@ -983,9 +1001,11 @@ static void draw(void)
                 label(caption, 23);
         }
         skin_scroll(sub, length, rows, selection);
-    } else if (mode == MUSIC || mode == VIDEO)
+    } else if (mode == MUSIC || mode == VIDEO) {
         playback_controls();
-    else if (mode == IMAGE)
+        if (mode == VIDEO)
+            video_overlay();
+    } else if (mode == IMAGE)
         printf("\n A %s\n D-pad %s\n B %s", tr(UI_ZOOM), tr(UI_PAN), tr(UI_BACK));
     else if (!prefs.compact_browser)
         printf("\n %s %u  %u%%\n %s\n %s\n A %s\n X/L %s\n Y/R %s\n SELECT %s\n B %s",
@@ -1158,8 +1178,10 @@ static void back(void)
         skin_draw(wall, false, -1);
         cover = false;
     }
-    if (mode == VIDEO)
+    if (mode == VIDEO) {
+        subtitle_close();
         prefs.movie = volume;
+    }
     if (mode == MUSIC || mode == VIDEO)
         audio_close();
     if (mode != FOLDER && prefs.history && count) {
@@ -1431,7 +1453,10 @@ static void open_item_at(unsigned image_zoom)
             notice = tr(UI_BAD_VIDEO);
             return;
         }
+        subtitles = subtitle_open(item.name);
+        video_delay = subtitle_delay = video_message_frames = 0;
         if (!audio_open(item.name)) {
+            subtitle_close();
             movie_close();
             restore_top();
             notice = audio_error;
@@ -4016,7 +4041,9 @@ int main(int argc, char **argv)
             if (mode == VIDEO) {
                 bool playing = audio_update();
                 // A movie opened paused still needs its first display frame.
-                if (!playing || ((!paused || !timing.pictures) && !movie_update(audio_milliseconds()))) {
+                int64_t clock = (int64_t)audio_milliseconds() - video_delay;
+                if (!playing || ((!paused || !timing.pictures) &&
+                                 !movie_update(clock > 0 ? (unsigned)clock : 0))) {
                     notice = playing ? tr(UI_BAD_VIDEO) : audio_error;
                     back();
                     draw();
@@ -4056,9 +4083,13 @@ int main(int argc, char **argv)
                         draw();
                 }
             }
-            if (mode == VIDEO && second != audio_seconds()) {
-                second = audio_seconds();
-                draw();
+            if (mode == VIDEO) {
+                bool expired = video_message_frames && !--video_message_frames;
+                bool changed = subtitle_update((int64_t)audio_milliseconds() - subtitle_delay);
+                if (expired || (subtitles && changed) || second != audio_seconds()) {
+                    second = audio_seconds();
+                    draw();
+                }
             }
             if (mode == MUSIC && !(sample_tick % 4))
                 stereo_meters();
@@ -4145,7 +4176,25 @@ int main(int argc, char **argv)
                     audio_pause();
                 if (k & (KEY_UP | KEY_DOWN))
                     audio_volume(k & KEY_UP ? 4 : -4);
-                if ((k & (KEY_LEFT | KEY_RIGHT)) && !movie_seek(k & KEY_LEFT ? -5 : 5)) {
+                unsigned held = keysHeld();
+                if (k & KEY_X) {
+                    subtitles = !subtitles;
+                    snprintf(video_message, sizeof video_message, "SRT %s",
+                             subtitles ? "on" : "off");
+                    video_message_frames = 60;
+                }
+                if ((k & (KEY_LEFT | KEY_RIGHT)) && (held & (KEY_L | KEY_R))) {
+                    bool picture = held & KEY_L;
+                    int *delay = picture ? &video_delay : &subtitle_delay;
+                    *delay += k & KEY_LEFT ? -100 : 100;
+                    if (*delay > 5000)
+                        *delay = 5000;
+                    if (*delay < -5000)
+                        *delay = -5000;
+                    snprintf(video_message, sizeof video_message, "%s %+d ms",
+                             picture ? "Video" : "SRT", *delay);
+                    video_message_frames = 60;
+                } else if ((k & (KEY_LEFT | KEY_RIGHT)) && !movie_seek(k & KEY_LEFT ? -5 : 5)) {
                     back();
                     notice = (REG_KEYINPUT & KEY_B) ? tr(UI_BAD_SEEK) : tr(UI_CANCEL);
                 }

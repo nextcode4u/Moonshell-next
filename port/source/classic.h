@@ -39,3 +39,4 @@ void classic_photo_options(uint16_t *screen, const Preferences *draft, int curre
 
 int classic_reader_hit(int x, int y);
 void classic_reader_options(uint16_t *screen, unsigned language, unsigned selection);
+void classic_subtitle(uint16_t *dst, const char *text);

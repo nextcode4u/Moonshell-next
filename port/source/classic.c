@@ -600,3 +600,35 @@ void classic_reader_options(uint16_t *screen, unsigned language, unsigned select
         center(screen, 10, y + 11, 236, 0x8000, translated(language, choices[i]));
     }
 }
+
+void classic_subtitle(uint16_t *dst, const char *text)
+{
+    option_box(dst, 0, 161, 256, 31, 0x8842);
+    for (int row = 0; row < 2 && *text; row++) {
+        char buf[256];
+        unsigned len = 0;
+        while (*text == ' ')
+            text++;
+        while (text[len] && text[len] != '\n' && len < sizeof(buf) - 1)
+            len++;
+        memcpy(buf, text, len);
+        buf[len] = 0;
+        const char *end = buf;
+        int width = line(NULL, 0, 0, 242, 0, &end, false);
+        if (*end && row == 0) {
+            const char *word = end;
+            while (word > buf && *word != ' ')
+                word--;
+            if (word > buf) {
+                buf[word - buf] = 0;
+                end = buf;
+                width = line(NULL, 0, 0, 242, 0, &end, false);
+            }
+        }
+        const char *s = buf;
+        line(dst, (256 - width) / 2, 164 + row * 13, 249, 0xffff, &s, false);
+        text += end - buf;
+        if (*text == '\n')
+            text++;
+    }
+}

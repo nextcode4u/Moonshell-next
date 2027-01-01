@@ -12,6 +12,8 @@ cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/tone.c alar
 "$dir/tone"
 cc -std=c11 -O1 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/fv.c source/fv.c source/fv_decode.c -o "$dir/fv"
 "$dir/fv"
+cc -std=c11 -O1 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/subtitle.c source/subtitle.c -o "$dir/subtitle"
+(cd "$dir" && ./subtitle)
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/join.c source/wave.c -o "$dir/join"
 (cd "$dir" && ./join)
 cc -std=c11 -DHOST_CHECK -Wall -fsanitize=address,undefined -no-pie tests/alignment.c probe/alignment.c -o "$dir/alignment"
