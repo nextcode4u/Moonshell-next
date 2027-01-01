@@ -98,3 +98,39 @@ void folder_tail(char out[121], const char *path)
     }
     memcpy(out, start, end - start + 1);
 }
+
+// Insert during discovery so the final sort can yield after any removal.
+void music_heap_add(Entry *list, unsigned length)
+{
+    if (length < 2)
+        return;
+    unsigned at = length - 1;
+    Entry item = list[at];
+    while (at) {
+        unsigned parent = (at - 1) / 2;
+        if (file_order(list[parent].name, item.name) >= 0)
+            break;
+        list[at] = list[parent];
+        at = parent;
+    }
+    list[at] = item;
+}
+
+void music_heap_finish(Entry *list, unsigned length)
+{
+    if (length < 2)
+        return;
+    Entry item = list[--length];
+    list[length] = list[0];
+    unsigned at = 0;
+    while (2 * at + 1 < length) {
+        unsigned child = 2 * at + 1;
+        if (child + 1 < length && file_order(list[child].name, list[child + 1].name) < 0)
+            child++;
+        if (file_order(list[child].name, item.name) <= 0)
+            break;
+        list[at] = list[child];
+        at = child;
+    }
+    list[at] = item;
+}

@@ -55,12 +55,6 @@ static const char *tr(Label key) { return translated(prefs.language, key); }
 #include "handoff.h"
 #include "accessories.h"
 
-enum Kind { FOLDER, MUSIC, IMAGE, TEXT, VIDEO, SKIN, APP, EXTERNAL, OTHER };
-typedef struct {
-    char *name;
-    enum Kind kind;
-    unsigned bytes;
-} Entry;
 static Entry *items;
 static Names names_pool;
 static char folder_caption[121];
@@ -3098,13 +3092,19 @@ static struct {
     Names pool;
     char root[16];
     bool active;
+    unsigned sorting;
+    unsigned displayed;
 } library;
 
 static bool music_add(const char *path, unsigned bytes)
 {
-    return kind(path) != MUSIC || playlist_file(path) ||
-           list_append(&library.list, &library.count, &library.capacity, &library.pool, path, MUSIC,
-                       bytes);
+    if (kind(path) != MUSIC || playlist_file(path))
+        return true;
+    if (!list_append(&library.list, &library.count, &library.capacity, &library.pool, path, MUSIC,
+                     bytes))
+        return false;
+    music_heap_add(library.list, library.count);
+    return true;
 }
 
 static void play_list_shortcut(bool whole_card)
@@ -3148,13 +3148,32 @@ static bool library_tick(unsigned k)
         return false;
     enum ScanResult result = SCAN_BUSY;
     uint64_t start = systemCounterGetTicks();
-    for (int i = 0; !cancel && i < 12 && result == SCAN_BUSY; i++) {
-        result = music_step(&prefs, 1, music_add);
+    for (int i = 0; !cancel && i < (library.sorting ? 96 : 12) && result == SCAN_BUSY; i++) {
+        if (library.sorting) {
+            music_heap_finish(library.list, library.sorting);
+            if (--library.sorting == 1)
+                result = SCAN_OK;
+        } else {
+            result = music_step(&prefs, 1, music_add);
+            if (result == SCAN_OK && library.count > 1) {
+                library.sorting = library.count;
+                result = SCAN_BUSY;
+            }
+        }
         if (systemCounterGetTicks() - start >= (BUS_CLOCK / 64) / 500)
             break;
     }
-    if (!cancel && result == SCAN_BUSY)
+    if (!cancel && result == SCAN_BUSY) {
+        if ((unsigned)library.count / 128 != library.displayed) {
+            static char status[80];
+            library.displayed = library.count / 128;
+            snprintf(status, sizeof status, "%s %d   B %s", tr(UI_FILE_AUDIO), library.count,
+                     tr(UI_BACK_OUT));
+            notice = status;
+            draw();
+        }
         return false;
+    }
     music_cancel();
     if (!cancel && result == SCAN_OK && library.count) {
         snprintf(playlist_name, sizeof playlist_name, "%s", count ? items[cursor].name : ".");
@@ -3168,7 +3187,6 @@ static bool library_tick(unsigned k)
         cursor = scroll_y = queue_y = hidden_count = hidden_reasons = 0;
         scan_failed = false;
         selected_row = -2;
-        qsort(items, count, sizeof *items, compare);
         folder_tail(folder_caption, library.root);
         notice = NULL;
         play_list_shortcut(false);

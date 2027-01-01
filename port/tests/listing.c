@@ -17,11 +17,20 @@ int main(void)
         names[i] = names_add(&pool, buf);
         assert(names[i]);
     }
+    static Entry list[32768];
+    for (unsigned i = 0; i < 32768; i++) {
+        unsigned j = (i * 1987) % 32768;
+        list[i] = (Entry){names[j], MUSIC, j};
+        music_heap_add(list, i + 1);
+    }
+    for (unsigned i = 32768; i; i--)
+        music_heap_finish(list, i);
     qsort(names, 32768, sizeof names[0], cmp);
     for (unsigned i = 0; i < 32768; i++) {
         char buf[96];
         snprintf(buf, sizeof buf, "東京 - Episode %u.mp3", i);
         assert(!strcmp(names[i], buf));
+        assert(list[i].name == names[i] && list[i].bytes == 32767 - i);
     }
     assert(file_order("A2", "a10") < 0 && file_order("a2", "a002") < 0);
     assert(file_order("x12345678901234567890", "x9999999999999999999") > 0);
