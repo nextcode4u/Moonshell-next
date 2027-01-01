@@ -581,7 +581,8 @@ bool audio_music_open(const char *path, bool start_paused)
             goto fail;
         }
         wma = true;
-    } else if (ext && !strcasecmp(ext, ".opus")) {
+    } else if (ext &&
+               (!strcasecmp(ext, ".opus") || (!strcasecmp(ext, ".ogg") && opus_identify(file)))) {
         if (!opus_track_open(file, &rate, &decoded_frames)) {
             audio_error = "Unsupported Opus stream";
             goto fail;

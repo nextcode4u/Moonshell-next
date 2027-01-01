@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
+bool opus_identify(FILE *file);
 bool opus_track_open(FILE *file, unsigned *rate, unsigned *frames);
 void opus_track_close(void);
 bool opus_track_seek(unsigned frame);

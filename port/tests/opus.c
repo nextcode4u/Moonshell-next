@@ -7,7 +7,8 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc; i++) {
         FILE *f = fopen(argv[i], "rb");
         unsigned rate, n;
-        assert(f && opus_track_open(f, &rate, &n) && rate == 24000 && n == 120000);
+        assert(f && opus_identify(f) && opus_track_open(f, &rate, &n) && rate == 24000 &&
+               n == 120000);
         int16_t buf[2 * 997];
         unsigned total = 0, got, peak = 0;
         while ((got = opus_track_read(buf, 997))) {

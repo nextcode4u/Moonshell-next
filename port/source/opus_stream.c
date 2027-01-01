@@ -99,6 +99,15 @@ void opus_track_close(void)
     t = NULL;
 }
 
+bool opus_identify(FILE *file)
+{
+    uint8_t header[36];
+    if (fseek(file, 0, SEEK_SET) || fread(header, 1, sizeof header, file) != sizeof header)
+        return false;
+    return !memcmp(header, "OggS", 4) && header[4] == 0 && header[26] == 1 &&
+           !memcmp(header + 28, "OpusHead", 8);
+}
+
 bool opus_track_open(FILE *file, unsigned *rate, unsigned *frames)
 {
     opus_track_close();
