@@ -12,7 +12,8 @@
 #include "tracker.h"
 #include "tta.h"
 #include "../codecs/wma/stream.h"
-static bool tta, wma;
+#include "opus_stream.h"
+static bool tta, wma, opus;
 #include "aac.h"
 static bool container_audio;
 static bool tracker;
@@ -217,6 +218,11 @@ static unsigned read_pcm(int16_t *dst, unsigned count)
             audio_error = "WMA decode failed";
         return got;
     }
+    if (opus) {
+        unsigned n = opus_track_read(dst, count);
+        if (opus_track_error()) audio_error = "Opus read failed";
+        return n;
+    }
     if (tta)
         return tta_read(dst, count);
     if (vorbis || flac) {
@@ -280,7 +286,7 @@ static mm_word fill(mm_word count, mm_addr buffer, mm_stream_formats format)
             eof = true;
             if (ferror(file) ||
                 (!wma && !container_audio && !tracker && !midi && !game && !mpeg &&
-                 position < ((vorbis || flac || tta) ? decoded_frames : wave.bytes / wave.stride)))
+                 position < ((vorbis || flac || opus || tta) ? decoded_frames : wave.bytes / wave.stride)))
                 audio_error = "Audio read failed";
         }
     }
@@ -318,6 +324,8 @@ void audio_close(void)
     if (wma)
         wma_close();
     wma = false;
+    if (opus) opus_track_close();
+    opus = false;
     if (tta)
         tta_close();
     tta = false;
@@ -410,6 +418,12 @@ bool audio_open(const char *path)
             goto fail;
         }
         wma = true;
+    } else if (ext && !strcasecmp(ext, ".opus")) {
+        if (!opus_track_open(file, &rate, &decoded_frames)) {
+            audio_error = "Unsupported Opus stream";
+            goto fail;
+        }
+        opus = true;
     } else if (ext && !strcasecmp(ext, ".tta")) {
         if (!tta_open(file, &rate, &decoded_frames)) {
             audio_error = "Requires 8/16/24-bit TTA1";
@@ -503,7 +517,7 @@ unsigned audio_length(void)
         return midi_length();
     if (game)
         return game_seconds;
-    if (vorbis || flac || tta || wma)
+    if (vorbis || flac || opus || tta || wma)
         return decoded_frames / rate;
     if (mp3.samples)
         return mp3.samples / rate;
@@ -556,6 +570,7 @@ void audio_seek(int seconds)
               : midi          ? midi_seek(target)
               : game          ? !gme_seek(game, target * 1000L)
               : wma           ? wma_seek(position)
+              : opus          ? opus_track_seek(position)
               : tta           ? tta_seek(position)
               : flac          ? drflac_seek_to_pcm_frame(flac, position)
               : vorbis        ? !ov_pcm_seek(&ogg, position)

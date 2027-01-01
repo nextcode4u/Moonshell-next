@@ -50,6 +50,7 @@ cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/id3.c sourc
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/mp3_index.c source/mp3_index.c -o "$dir/mp3"
 "$dir/mp3"
 sh tests/jpeg.sh "$dir"
+bash tests/opus.sh "$dir"
 cc -std=c11 -O1 -fsanitize=address,undefined -no-pie tests/flac_seek.c -lm -o "$dir/flac-seek"
 ffmpeg -nostdin -v error -y -f lavfi -i "sine=f=431:r=24000:d=8" -c:a flac "$dir/seek.flac"
 "$dir/flac-seek" "$dir/seek.flac"
