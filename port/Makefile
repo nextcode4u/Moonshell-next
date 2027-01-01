@@ -32,7 +32,7 @@ SOURCES_C += $(wildcard $(VIDEO)/*.c)
 INCLUDEDIRS := $(MAD)
 GME := ../source/arm9/source/plugin/Sound/libgme
 GME_DIRS := $(GME) $(wildcard $(GME)/format_*)
-SOURCES_CPP += $(addprefix $(GME)/disabled/,Fir_Resampler.cpp Snes_Spc.cpp Spc_Cpu.cpp Spc_Dsp.cpp Spc_Emu.cpp)
+SOURCES_CPP += $(addprefix $(GME)/disabled/,Fir_Resampler.cpp Nsfe_Emu.cpp Dual_Resampler.cpp Gym_Emu.cpp Vgm_Emu.cpp Vgm_Emu_Impl.cpp Ym2413_Emu.cpp Ym2612_Emu.cpp Snes_Spc.cpp Spc_Cpu.cpp Spc_Dsp.cpp Spc_Emu.cpp)
 build/$(NAME)/$(GME)/disabled/%.o: CXXFLAGS += -std=gnu++14
 SOURCES_CPP += $(foreach dir,$(GME_DIRS),$(wildcard $(dir)/*.cpp))
 INCLUDEDIRS += $(GME_DIRS)

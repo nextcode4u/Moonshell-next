@@ -27,7 +27,7 @@ unsigned plugin_tracks(const char *ext, unsigned count)
 {
     if (!ext || !count)
         return count;
-    if ((!strcasecmp(ext, ".nsf") && !plugins.nsf_multi) ||
+    if (((!strcasecmp(ext, ".nsf") || !strcasecmp(ext, ".nsfe")) && !plugins.nsf_multi) ||
         (!strcasecmp(ext, ".gbs") && !plugins.gbs_multi) ||
         (!strcasecmp(ext, ".ay") && !plugins.ay_multi) ||
         (!strcasecmp(ext, ".kss") && !plugins.kss_multi))

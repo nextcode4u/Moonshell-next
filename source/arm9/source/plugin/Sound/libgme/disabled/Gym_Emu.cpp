@@ -254,7 +254,7 @@ void Gym_Emu::run_dac( int dac_count )
 	int next_dac_count = 0;
 	const byte* p = this->pos;
 	int cmd;
-	while ( (cmd = *p++) != 0 )
+	while ( p < data_end && (cmd = *p++) != 0 )
 	{
 		int data = *p++;
 		if ( cmd <= 2 )

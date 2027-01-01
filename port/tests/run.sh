@@ -126,6 +126,8 @@ cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DROOT="marks"' 
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DROOT="classic-marks"' tests/legacy_marks.c source/bookmark.c source/reader.c -o "$dir/legacy-marks"
 (cd "$dir" && ./legacy-marks)
 cc -std=c11 -fsanitize=address,undefined -no-pie '-DBANK_PATH="bank.sf2"' tests/midi.c source/midi.c source/plugins.c -lm -o "$dir/midi-test"
+cc -std=c11 -O1 -fsanitize=address,undefined -no-pie tests/game_stream.c source/game_stream.c -lm -o "$dir/game-stream"
+(cd "$dir" && python3 "$base/tests/game_stream.py" && ./game-stream A.nsfe B.vgm C.vgz D.gym)
 gme=../source/arm9/source/plugin/Sound/libgme
 c++ -std=c++11 -I"$gme" -I"$gme/format_Gb" -fsanitize=address -no-pie tests/gb.cpp "$gme/format_Gb/Gb_Apu.cpp" "$gme/format_Gb/Gb_Oscs.cpp" "$gme/Blip_Buffer.cpp" -o "$dir/gb"
 "$dir/gb"

@@ -30,6 +30,7 @@ static bool tracker;
 static bool midi;
 #include "gme.h"
 #include "game_filter.h"
+#include "game_stream.h"
 static Music_Emu *game;
 unsigned track, tracks;
 static unsigned game_seconds;
@@ -46,6 +47,8 @@ static bool open_game(FILE *f, const char *ext)
     if (!data)
         return false;
     bool ok = fread(data, 1, size, f) == (size_t)size;
+    if (ok)
+        ok = game_stream(&data, &size, isDSiMode() ? 2097152 : 524288);
     bool spc = ok && !memcmp(data, "SNES-SPC700", 11);
     rate = spc ? 32000 : 22050;
     game_seconds = spc ? plugins.spc_seconds : plugins.game_seconds;
