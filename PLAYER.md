@@ -236,7 +236,7 @@ With a compatible skin, the music buttons run from previous, pause or resume, ne
 
 **Once** stops at the end of the track. **Folder** continues to the last song. **Repeat 1** repeats the current track. **Loop all** wraps around the folder. **Shuffle** chooses another song when possible. Save your choice in Options.
 
-**Native video** includes FVDS (.fv) with 47,605 Hz stereo ADPCM and a limited MJPEG path. Try 160×120 at 10 fps. MJPEG accepts up to 256×192 at 15 fps and 96 KiB per frame. AVI needs a single RIFF with video first and optional 16-bit PCM second. Xvid, H.264, WebM and MKV video remain unsupported. Performance depends on the file and hardware.
+**Native video** includes FVDS (.fv) with 47,605 Hz stereo ADPCM and a limited MJPEG path. Try 160×120 at 10 fps. MJPEG accepts up to 256×192 at 15 fps and 96 KiB per frame. AVI needs a single RIFF with video first and optional 16-bit PCM second. Small MKV clips need MJPEG and little-endian 16-bit PCM in separate unlaced SimpleBlocks with millisecond timestamps. Opening builds an in-memory index of up to 16,384 packets per track. Hold B to cancel. Xvid, H.264 and WebM video remain unsupported. Performance depends on the file and hardware.
 
 **Additional PCM** includes signed 8/16/24/32-bit AIFF, uncompressed AIFC (NONE, twos, sowt) and AU/SND. Compressed AIFC and µ-law AU are unsupported.
 

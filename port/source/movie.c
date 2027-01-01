@@ -5,8 +5,9 @@
 #include "fv.h"
 #include <strings.h>
 #include "avi.h"
+#include "mkv.h"
 #include "aac.h"
-static bool fast, avi, mp4;
+static bool fast, avi, mp4, mkv;
 static unsigned next_jpeg;
 #include "dpg_clock.h"
 #include "performance.h"
@@ -83,6 +84,8 @@ void movie_close(void)
     if (fast)
         fv_close();
     mp4 = false;
+    mkv = false;
+    mkv_close();
     avi_close();
     avi = false;
     fast = false;
@@ -110,6 +113,12 @@ bool movie_open(const char *path)
     if (aac_file(ext)) {
         mp4 = true;
         next_jpeg = 0;
+        goto display;
+    }
+    if (ext && !strcasecmp(ext, ".mkv")) {
+        if (!mkv_open(file))
+            goto fail;
+        mkv = true;
         goto display;
     }
     if (ext && !strcasecmp(ext, ".avi")) {
@@ -248,6 +257,8 @@ bool movie_update(unsigned milliseconds)
         next_jpeg = j.number + 1;
         return mjpeg_draw(file, j.offset, j.bytes, j.width, j.height, screen, &timing.pictures);
     }
+    if (mkv)
+        return mkv_draw(file, milliseconds, screen, &timing.pictures, &timing.skipped);
     if (avi)
         return avi_draw(file, milliseconds, screen, &timing.pictures, &timing.skipped);
     if (fast)
@@ -266,7 +277,7 @@ static bool seek_poll(void)
 
 bool movie_seek(int seconds)
 {
-    if (fast || avi || mp4) {
+    if (fast || avi || mp4 || mkv) {
         audio_seek(seconds);
         return !audio_error && movie_update(audio_milliseconds());
     }

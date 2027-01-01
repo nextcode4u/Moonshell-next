@@ -152,7 +152,7 @@ cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/labels.c so
 "$dir/labels"
 cc -std=c11 -Wall -Wextra -fsanitize=undefined -no-pie tests/performance.c -o "$dir/timing"
 "$dir/timing"
-cc -std=c11 -O1 -fsanitize=address,undefined -no-pie tests/avi.c source/avi.c -o "$dir/avi"
+cc -std=c11 -O1 -fsanitize=address,undefined -no-pie tests/avi.c source/avi.c source/mkv.c -o "$dir/avi"
 for option in silent mono stereo;do
     case "$option" in
        silent) audio="-an";;
@@ -162,6 +162,10 @@ for option in silent mono stereo;do
     ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=160x120:rate=10:duration=8 $audio -c:v mjpeg -threads 1 "$dir/$option.avi"
     "$dir/avi" "$dir/$option.avi"
 done
+ffmpeg -v error -i "$dir/stereo.avi" -c copy "$dir/simple.mkv"
+"$dir/avi" "$dir/simple.mkv"
+head -c 512 "$dir/simple.mkv" >"$dir/bad.mkv"
+"$dir/avi" "$dir/bad.mkv"
 cd "$dir"
 python3 "$base/tests/silent.py"
 "$dir/midi-test"
