@@ -23,6 +23,33 @@ static bool key(unsigned n, Key *k)
            k->frame < v->frames && (n ? k->frame > 0 : k->frame == 0) &&
            k->offset >= 28 + v->keys * 8 && k->offset <= v->limit - 4;
 }
+// Sequential reads avoid a seek per entry on large, fragmented cards.
+static bool index_ok(FILE *f, Key *first)
+{
+    Key keys[64], prev = {0};
+    for (unsigned i = 0; i < v->keys;) {
+        unsigned count = v->keys - i;
+        if (count > 64)
+            count = 64;
+        if (fread(keys, sizeof *keys, count, f) != count)
+            return false;
+        for (unsigned j = 0; j < count; j++, i++) {
+            Key k = keys[j];
+            if (k.frame >= v->frames || k.offset < 28 + 8 * v->keys || k.offset > v->limit - 8 ||
+                (v->limit - k.offset) / 8 < v->frames - k.frame)
+                return false;
+            if (!i) {
+                if (k.frame)
+                    return false;
+                *first = k;
+            } else if (k.frame <= prev.frame || k.offset <= prev.offset ||
+                       (k.offset - prev.offset) / 8 < k.frame - prev.frame)
+                return false;
+            prev = k;
+        }
+    }
+    return true;
+}
 static bool packet(FILE *f, unsigned *video, unsigned *audio)
 {
     uint32_t tag;
@@ -74,9 +101,8 @@ bool fv_open(FILE *f)
     v->used = 256;
     v->front = malloc(512 * v->height);
     v->back = malloc(512 * v->height);
-    Key first, last;
-    if (!v->front || !v->back || !key(v->keys - 1, &last) || !key(0, &first) ||
-        (v->keys > 1 && last.offset <= first.offset) || fseek(f, first.offset, SEEK_SET)) {
+    Key first = {0};
+    if (!v->front || !v->back || !index_ok(f, &first) || fseek(f, first.offset, SEEK_SET)) {
         fv_close();
         return false;
     }
