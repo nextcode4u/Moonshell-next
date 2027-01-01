@@ -52,6 +52,7 @@ static const char *tr(Label key) { return translated(prefs.language, key); }
 #include "music_search.h"
 #include "groups.h"
 #include "mix.h"
+#include "pocket.h"
 #include "captions.h"
 #include <nds/system_counter.h>
 #include "reader.h"
@@ -64,7 +65,10 @@ static const char *tr(Label key) { return translated(prefs.language, key); }
 static Entry *items;
 static Names names_pool;
 static char folder_caption[121];
-static bool mixed;
+static bool mixed, active_mix, completed;
+static Pocket session;
+static bool jump_to(unsigned second);
+static bool absolute_item(const char *name, char path[MEDIA_PATH]);
 static unsigned cue_start[99], cue_count;
 static char playlist_name[MEDIA_PATH];
 
@@ -237,6 +241,7 @@ static void scan_folder(const char *select, bool explicit_target, bool reveal)
     void *dir = folder_open();
     motion = (Flick){0};
     folder_caption[0] = 0;
+    active_mix = false;
     mixed = false;
     cue_count = 0;
     playlist_name[0] = 0;
@@ -334,6 +339,7 @@ static void open_playlist(const char *name)
         return;
     }
     uint64_t start = systemCounterGetTicks();
+    active_mix = false;
     strcpy(playlist_name, name);
     thumb_reset();
     names_clear(&names_pool);
@@ -1293,8 +1299,30 @@ static void mixer_panel(unsigned k, unsigned tick)
            profile_message ? profile_message : "");
 }
 
+static void log_playback(bool done)
+{
+    if (!count || plugins.children || prefs.lock_folder || audio_error || tracks ||
+        (!prefs.history && !active_mix))
+        return;
+    char full[MEDIA_PATH];
+    const char *name = items[cursor].name;
+    if (!*playlist_name && !absolute_item(name, full))
+        return;
+    const char *path = strchr(*playlist_name ? name : full, '/');
+    if (!path)
+        return;
+    unsigned sec = audio_seconds();
+    if (active_mix)
+        pocket_mark(&session, cursor, done ? 0 : sec);
+    if (prefs.history)
+        pocket_record(&session, path, sec, audio_length(), done);
+}
 static void back(void)
 {
+    if (mode == MUSIC || mode == VIDEO) {
+        log_playback(completed);
+        completed = false;
+    }
     mixer_open = live_mix.meter = false;
     wake_list();
     wake_controls();
@@ -1317,6 +1345,8 @@ static void back(void)
     }
     if (mode == MUSIC || mode == VIDEO)
         audio_close();
+    if ((mode == MUSIC || mode == VIDEO) && !pocket_store(&session))
+        notice = tr(UI_SAVE_ERR);
     if (mode != FOLDER && prefs.history && count) {
         char cwd[MEDIA_PATH], path[MEDIA_PATH];
         const char *root = getcwd(cwd, sizeof cwd) ? strchr(cwd, '/') : NULL;
@@ -1646,6 +1676,8 @@ static void open_item_at(unsigned image_zoom)
     heap_sample();
     loop_start = loop_end = -1;
     mode = item.kind;
+    if (active_mix && (mode == MUSIC || mode == VIDEO))
+        folder_session = true;
     if (mode == MUSIC && (plugins.car_supply || prefs.lid_music))
         disableSleep();
     if (mode == MUSIC && (plugins.folder_player ||
@@ -1765,6 +1797,7 @@ static void joined_song(int next)
     loop_start = loop_end = -1;
     if (next < 0 || next >= count)
         return;
+    log_playback(true);
     cursor = next;
     planned_cursor = -1;
     memset(&current, 0, sizeof current);
@@ -1780,10 +1813,14 @@ static void joined_song(int next)
 
 static void skip(int step, bool manual)
 {
-    if (!manual && play_order() == REPEAT_ONE && tracks && game_step(0))
+    if (!manual && play_order() == REPEAT_ONE && tracks && game_step(0)) {
+        completed = false;
         return;
-    if ((manual || play_order() != SHUFFLE) && game_step(step))
+    }
+    if ((manual || play_order() != SHUFFLE) && game_step(step)) {
+        completed = false;
         return;
+    }
     int next =
         next_song(cursor, count, step, manual && plugins.manual_order ? IN_ORDER : play_order(),
                   manual, (unsigned)systemCounterGetTicks(), is_song);
@@ -2132,6 +2169,10 @@ static void recents(bool startup)
                 continue;
             }
             ok = history_clear() && history_read(&history);
+            while (session.count)
+                pocket_forget(&session, session.count - 1);
+            if (!pocket_store(&session))
+                ok = false;
             current = 0;
         }
         confirm = false;
@@ -3443,6 +3484,7 @@ static bool library_tick(unsigned k)
     else
         music_cancel();
     if (!cancel && result == SCAN_OK && library.count) {
+        active_mix = false;
         mixed = false;
         cue_count = 0;
         snprintf(playlist_name, sizeof playlist_name, "%s", count ? items[cursor].name : ".");
@@ -3475,7 +3517,6 @@ static bool library_tick(unsigned k)
     return !cancel || (k & KEY_B);
 }
 
-static Mix mix;
 static void edit_mix(void)
 {
     int row = 0, len = 0;
@@ -3485,12 +3526,12 @@ static void edit_mix(void)
     for (;;) {
         if (redraw) {
             header(&top, "M3U8");
-            printf(" %u / %d", mix.count, MIX_CAPACITY);
-            for (int i = row / 7 * 7; i < (int)mix.count && i < row / 7 * 7 + 7; i++) {
+            printf(" %u / %d", session.queue.count, MIX_CAPACITY);
+            for (int i = row / 7 * 7; i < (int)session.queue.count && i < row / 7 * 7 + 7; i++) {
                 consoleSetCursor(&top, 1, 4 + (i % 7) * 2);
                 consoleSetColor(&top, i == row ? CONSOLE_YELLOW : CONSOLE_WHITE);
                 putchar(i == row ? '>' : ' ');
-                label(display_name(mix.path[i]), 28);
+                label(display_name(session.queue.path[i]), 28);
             }
             consoleSetColor(&top, CONSOLE_WHITE);
             consoleSetCursor(&top, 1, 18);
@@ -3519,7 +3560,7 @@ static void edit_mix(void)
         }
         if (naming) {
             if (k & KEY_START || key == '\n') {
-                if (mix_save(&mix, name, saved)) {
+                if (mix_save(&session.queue, name, saved)) {
                     message = saved;
                     naming = false;
                 } else
@@ -3532,19 +3573,19 @@ static void edit_mix(void)
             }
             continue;
         }
-        if (!mix.count)
+        if (!session.queue.count)
             continue;
         if (k & KEY_START)
             naming = true;
         if (k & KEY_X) {
-            mix_remove(&mix, row);
-            if (row && row >= (int)mix.count)
+            pocket_remove(&session, row);
+            if (row && row >= (int)session.queue.count)
                 row--;
         } else if (k & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) {
             int dest = row + ((k & (KEY_UP | KEY_LEFT)) ? -1 : 1);
-            if (dest >= 0 && dest < (int)mix.count) {
+            if (dest >= 0 && dest < (int)session.queue.count) {
                 if (k & (KEY_LEFT | KEY_RIGHT))
-                    mix_move(&mix, row, dest);
+                    pocket_move(&session, row, dest);
                 row = dest;
             }
         }
@@ -3701,7 +3742,8 @@ static void search_music(void)
                     label(buckets ? groups.groups[hits[row]].label : source[hits[row]].name, 29);
                 consoleSetCursor(&top, 1, 19);
                 printf("A %s  B Back  X Clear\n Y Add (%u)   START Mix\n R %s  L %s",
-                       buckets ? "Open" : "Play", mix.count, card ? "List" : "Card", labels[field]);
+                       buckets ? "Open" : "Play", session.queue.count, card ? "List" : "Card",
+                       labels[field]);
                 dirty = false;
             }
             swiWaitForVBlank();
@@ -3769,7 +3811,7 @@ static void search_music(void)
                     if (at < total || state == SCAN_BUSY)
                         status = "Wait for scan to finish";
                     else {
-                        unsigned old = mix.count;
+                        unsigned old = session.queue.count;
                         status = "+ M3U8";
                         uint16_t order[MIX_CAPACITY];
                         unsigned members = 0;
@@ -3784,15 +3826,17 @@ static void search_music(void)
                             }
                         groups_sort(&groups, source, order, members);
                         for (unsigned i = 0; i < members; i++)
-                            if (!mix_add(&mix, cwd, source[order[i]].name)) {
-                                while (mix.count > old)
-                                    mix_remove(&mix, mix.count - 1);
+                            if (!pocket_append(&session, cwd, source[order[i]].name, false)) {
+                                while (session.queue.count > old)
+                                    pocket_remove(&session, session.queue.count - 1);
                                 status = tr(UI_FULL);
                                 break;
                             }
                     }
                 } else
-                    status = mix_add(&mix, cwd, source[hits[row]].name) ? "+ M3U8" : tr(UI_FULL);
+                    status = pocket_append(&session, cwd, source[hits[row]].name, false)
+                                 ? "+ M3U8"
+                                 : tr(UI_FULL);
                 dirty = true;
                 continue;
             }
@@ -3845,6 +3889,11 @@ static void search_music(void)
     }
     groups_free(&groups);
     free(hits);
+    if (session.changed) {
+        active_mix = false;
+        if (!pocket_store(&session))
+            notice = tr(UI_SAVE_ERR);
+    }
     restore_bottom();
     skin_draw(wall, false, -1);
     selected_row = -2;
@@ -3958,6 +4007,234 @@ static void launch_path(const char *path)
         open_item();
     else
         notice = tr(UI_MISSING);
+}
+
+static bool allowed_library(void)
+{
+    return !plugins.children && !folder_locked() && !prefs.lock_folder;
+}
+
+static bool add_item(int index, bool next)
+{
+    char cwd[MEDIA_PATH];
+    if (!allowed_library() || index < 0 || index >= count ||
+        (!is_song(index) && items[index].kind != VIDEO) || !getcwd(cwd, sizeof cwd))
+        return false;
+    if (!pocket_append(&session, cwd, items[index].name, next))
+        return false;
+    active_mix = false;
+    return true;
+}
+
+static void play_mix(unsigned row, bool resume)
+{
+    if (!allowed_library() || row >= session.queue.count)
+        return;
+    Entry *entries = NULL;
+    Names pool = {0};
+    int used = 0, limit = 0;
+    for (unsigned i = 0; i < session.queue.count; i++) {
+        const char *path = session.queue.path[i];
+        enum Kind type = kind(path);
+        if ((type != MUSIC && type != VIDEO) || playlist_file(path) ||
+            !list_append(&entries, &used, &limit, &pool, path, type, 0)) {
+            free(entries);
+            names_clear(&pool);
+            notice = "Queue unavailable";
+            return;
+        }
+    }
+    unsigned second = resume && row == session.index &&
+                              pocket_valid(session.queue.path[row], session.bytes, session.stamp)
+                          ? session.second
+                          : 0;
+    thumb_reset();
+    names_clear(&names_pool);
+    free(items);
+    names_pool = pool;
+    items = entries;
+    count = total_entries = used;
+    capacity = limit;
+    cursor = row;
+    scroll_y = queue_y = 0;
+    selected_row = -2;
+    scan_failed = false;
+    cue_count = 0;
+    mixed = active_mix = true;
+    hidden_count = hidden_reasons = 0;
+    strcpy(playlist_name, ".");
+    strcpy(folder_caption, "Up next");
+    open_item();
+    folder_session = mode == MUSIC || mode == VIDEO;
+    if (folder_session && second && second < audio_length()) {
+        if (!paused)
+            audio_pause();
+        if (!jump_to(second)) {
+            back();
+            notice = tr(UI_BAD_SEEK);
+        }
+    }
+}
+
+static void listen_home(unsigned page)
+{
+    if (!allowed_library()) {
+        notice = tr(UI_OFF);
+        return;
+    }
+    const char *names[] = {"Continue listening", "Up next", "Most played"};
+    unsigned row = page == 1 ? session.index : 0;
+    bool redraw = true;
+    const char *msg = NULL;
+    unsigned ids[PLAYS];
+    unsigned n = 0;
+    for (;;) {
+        if (redraw) {
+            n = 0;
+            if (page == 1)
+                n = session.queue.count;
+            else if (prefs.history)
+                for (unsigned i = 0; i < session.count; i++) {
+                    Played *r = session.recent + i;
+                    if (page == 0 ? !r->second : !r->plays)
+                        continue;
+                    unsigned j = n++;
+                    if (page == 2)
+                        while (j && session.recent[ids[j - 1]].plays < r->plays) {
+                            ids[j] = ids[j - 1];
+                            j--;
+                        }
+                    ids[j] = i;
+                    if (!page && n == 5)
+                        break;
+                }
+            if (row >= n)
+                row = n ? n - 1 : 0;
+            skin_draw(wall, false, -1);
+            classic_dim(wall);
+            skin_draw(sub, true, -1);
+            classic_dim(sub);
+            header(&top, names[page]);
+            header(&bottom, names[page]);
+            consoleSelect(&top);
+            if (n) {
+                Played *r = page == 1 ? NULL : &session.recent[ids[row]];
+                const char *path = r ? r->path : session.queue.path[row];
+                TrackInfo tags = {0};
+                if (kind(path) == MUSIC)
+                    art_show(path, wall, &tags, !prefs.hide_covers);
+                consoleSetCursor(&top, 1, 4);
+                label(*tags.title ? tags.title : display_name(path), 29);
+                consoleSetCursor(&top, 1, 6);
+                label(tags.artist, 29);
+                consoleSetCursor(&top, 1, 8);
+                label(tags.album, 29);
+                unsigned sec = r ? r->second : row == session.index ? session.second : 0;
+                consoleSetCursor(&top, 1, 11);
+                if (sec)
+                    printf("%u:%02u  ", sec / 60, sec % 60);
+                if (r)
+                    printf("%lu plays", (unsigned long)r->plays);
+                else
+                    printf("%u / %u", row + 1, n);
+            } else if (page != 1 && !prefs.history)
+                printf(" History is off.\n Enable it in Options.");
+            else if (page == 1)
+                printf(
+                    " Queue is empty.\n SELECT + Down adds a track.\n SELECT + Up plays it next.");
+            else
+                printf(" Play a track to begin.");
+            consoleSelect(&bottom);
+            for (unsigned i = row / 6 * 6; i < n && i < row / 6 * 6 + 6; i++) {
+                consoleSetCursor(&bottom, 1, 4 + i % 6 * 2);
+                consoleSetColor(&bottom, i == row ? CONSOLE_YELLOW : CONSOLE_WHITE);
+                putchar(i == row ? '>' : ' ');
+                label(display_name(page == 1 ? session.queue.path[i] : session.recent[ids[i]].path),
+                      28);
+            }
+            consoleSetColor(&bottom, CONSOLE_WHITE);
+            consoleSetCursor(&bottom, 1, 17);
+            if (msg)
+                label(msg, 29);
+            consoleSetCursor(&bottom, 1, 19);
+            printf("L/R Page   A Play   B Close\n X %s\n Y %s",
+                   page == 1 ? "Remove   Left/right Move" : "Forget",
+                   page == 1 ? "Start over" : "Add to queue");
+            redraw = false;
+        }
+        swiWaitForVBlank();
+        scanKeys();
+        unsigned k = keysDown() | (keysDownRepeat() & (KEY_UP | KEY_DOWN));
+        if (!k)
+            continue;
+        redraw = true;
+        msg = NULL;
+        if (k & KEY_B)
+            break;
+        if (k & (KEY_L | KEY_R)) {
+            page = (page + (k & KEY_R ? 1 : 2)) % 3;
+            row = page == 1 ? session.index : 0;
+            continue;
+        }
+        if (!n)
+            continue;
+        if (k & KEY_UP)
+            row = row ? row - 1 : n - 1;
+        else if (k & KEY_DOWN)
+            row = (row + 1) % n;
+        else if (page == 1 && (k & (KEY_LEFT | KEY_RIGHT))) {
+            int to = (int)row + ((k & KEY_LEFT) ? -1 : 1);
+            if (to >= 0 && (unsigned)to < n) {
+                pocket_move(&session, row, to);
+                row = to;
+                active_mix = false;
+            }
+        } else if (k & KEY_X) {
+            if (page == 1) {
+                pocket_remove(&session, row);
+                active_mix = false;
+            } else
+                pocket_forget(&session, ids[row]);
+        } else if (page != 1 && (k & KEY_Y)) {
+            if (pocket_append(&session, "/", session.recent[ids[row]].path, false)) {
+                active_mix = false;
+                msg = "Added";
+            } else
+                msg = tr(UI_FULL);
+        } else if ((k & KEY_A) || (page == 1 && (k & KEY_Y))) {
+            if (!pocket_store(&session)) {
+                msg = tr(UI_SAVE_ERR);
+                continue;
+            }
+            if (page == 1) {
+                play_mix(row, !(k & KEY_Y));
+            } else {
+                Played *r = session.recent + ids[row];
+                unsigned second = r->second;
+                if (!pocket_valid(r->path, r->bytes, r->stamp) ||
+                    (kind(r->path) != MUSIC && kind(r->path) != VIDEO)) {
+                    msg = "File changed or missing";
+                    continue;
+                }
+                launch_path(r->path);
+                if (!page && (mode == VIDEO || mode == MUSIC) && second < audio_length()) {
+                    if (!paused)
+                        audio_pause();
+                    if (!jump_to(second)) {
+                        back();
+                        notice = tr(UI_BAD_SEEK);
+                    }
+                }
+            }
+            break;
+        }
+    }
+    if (!pocket_store(&session))
+        notice = tr(UI_SAVE_ERR);
+    if (mode == FOLDER) {
+        skin_draw(wall, false, -1);
+        selected_row = -2;
+    }
 }
 
 static void restore_bottom(void)
@@ -4187,6 +4464,8 @@ static void playback_marks(void)
 
 static bool checkpoint(void)
 {
+    if (active_mix)
+        return true;
     if (mode != MUSIC || !prefs.resume_music || plugins.children || tracks || audio_error)
         return true;
     char path[MEDIA_PATH];
@@ -4333,6 +4612,8 @@ int main(int argc, char **argv)
         if (setup && !imported && !direct && !plugins.children)
             initial_setup();
         large = prefs.double_rows;
+        if (!plugins.children && !prefs.lock_folder && !pocket_load(&session))
+            notice = "Queue could not be loaded";
         wallpaper_load();
         skin_wallpaper(wallpaper_get());
         update_rows();
@@ -4518,6 +4799,23 @@ int main(int argc, char **argv)
                 k = 0;
             else if (mode == MUSIC && !(keysHeld() & (KEY_L | KEY_R)) && !plugins.children)
                 k = music_buttons(k, prefs.music_buttons, KEY_A, KEY_B, KEY_X, KEY_Y);
+            if (mode == FOLDER && !plugins.children && (keysHeld() & KEY_SELECT) &&
+                (k & (KEY_UP | KEY_DOWN | KEY_RIGHT | KEY_LEFT))) {
+                file_hold = select_hold = pending_page = 0;
+                browser_display(false);
+                notice = NULL;
+                if (k & (KEY_RIGHT | KEY_LEFT))
+                    listen_home(k & KEY_LEFT ? 1 : 0);
+                else if (!add_item(cursor, k & KEY_UP))
+                    notice = "Select a playable file";
+                else if (!pocket_store(&session))
+                    notice = tr(UI_SAVE_ERR);
+                else
+                    notice = k & KEY_UP ? "Play next" : "Added to queue";
+                idle_since = systemCounterGetTicks();
+                draw();
+                continue;
+            }
             if (mode == FOLDER && !plugins.children && (k & (KEY_X | KEY_Y)) &&
                 (keysHeld() & KEY_SELECT)) {
                 file_hold = select_hold = pending_page = 0;
@@ -4671,6 +4969,7 @@ int main(int argc, char **argv)
                 int64_t clock = (int64_t)audio_milliseconds() - video_delay;
                 if (!playing || ((!paused || !timing.pictures) &&
                                  !movie_update(clock > 0 ? (unsigned)clock : 0))) {
+                    completed = !playing && !audio_error;
                     notice = playing ? tr(UI_BAD_VIDEO) : audio_error;
                     if (!playing && !audio_error && mixed && play_order() != ONCE)
                         skip(1, false);
@@ -4692,6 +4991,7 @@ int main(int argc, char **argv)
                     audio_seconds() >= cue_start[cursor + 1])
                     alive = false;
                 if (!alive) {
+                    completed = !audio_error;
                     if (!audio_error && play_order() != ONCE)
                         skip(1, false);
                     else {
