@@ -48,6 +48,7 @@ static const char *tr(Label key) { return translated(prefs.language, key); }
 #include "music_resume.h"
 #include "music_scan.h"
 #include "music_search.h"
+#include "mix.h"
 #include "captions.h"
 #include <nds/system_counter.h>
 #include "reader.h"
@@ -3137,6 +3138,7 @@ static struct {
     bool active;
     unsigned sorting;
     unsigned displayed;
+    bool search;
     StockQueue stock;
     FILE *record;
     int selected;
@@ -3149,7 +3151,8 @@ static bool music_add(const char *path, unsigned bytes)
     if (!list_append(&library.list, &library.count, &library.capacity, &library.pool, path, MUSIC,
                      bytes))
         return false;
-    music_heap_add(library.list, library.count);
+    if (!library.search)
+        music_heap_add(library.list, library.count);
     return true;
 }
 
@@ -3313,9 +3316,99 @@ static bool library_tick(unsigned k)
     return !cancel || (k & KEY_B);
 }
 
+static Mix mix;
+static void edit_mix(void)
+{
+    int row = 0, len = 0;
+    char name[25] = {0}, saved[48];
+    bool naming = false, redraw = true;
+    const char *message = NULL;
+    for (;;) {
+        if (redraw) {
+            header(&top, "M3U8");
+            printf(" %u / %d", mix.count, MIX_CAPACITY);
+            for (int i = row / 7 * 7; i < (int)mix.count && i < row / 7 * 7 + 7; i++) {
+                consoleSetCursor(&top, 1, 4 + (i % 7) * 2);
+                consoleSetColor(&top, i == row ? CONSOLE_YELLOW : CONSOLE_WHITE);
+                putchar(i == row ? '>' : ' ');
+                label(display_name(mix.path[i]), 28);
+            }
+            consoleSetColor(&top, CONSOLE_WHITE);
+            consoleSetCursor(&top, 1, 18);
+            if (message)
+                label(message, 28);
+            consoleSetCursor(&top, 1, 19);
+            if (naming)
+                printf("%s_.m3u8\n START Save    B Cancel", name);
+            else
+                printf("Left/right Move   X Remove\n START Save as    B Back");
+            redraw = false;
+        }
+        swiWaitForVBlank();
+        scanKeys();
+        int key = keyboardUpdate();
+        unsigned k = keysDown() | (keysDownRepeat() & (KEY_UP | KEY_DOWN));
+        if (!k && key == -1)
+            continue;
+        message = NULL;
+        redraw = true;
+        if (k & KEY_B) {
+            if (!naming)
+                return;
+            naming = false;
+            continue;
+        }
+        if (naming) {
+            if (k & KEY_START || key == '\n') {
+                if (mix_save(&mix, name, saved)) {
+                    message = saved;
+                    naming = false;
+                } else
+                    message = tr(UI_SAVE_ERR);
+            } else if (key == DVK_BACKSPACE && len)
+                name[--len] = 0;
+            else if (key >= 32 && key < 127 && len < 24) {
+                name[len++] = key;
+                name[len] = 0;
+            }
+            continue;
+        }
+        if (!mix.count)
+            continue;
+        if (k & KEY_START)
+            naming = true;
+        if (k & KEY_X) {
+            mix_remove(&mix, row);
+            if (row && row >= (int)mix.count)
+                row--;
+        } else if (k & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) {
+            int dest = row + ((k & (KEY_UP | KEY_LEFT)) ? -1 : 1);
+            if (dest >= 0 && dest < (int)mix.count) {
+                if (k & (KEY_LEFT | KEY_RIGHT))
+                    mix_move(&mix, row, dest);
+                row = dest;
+            }
+        }
+    }
+}
+
+static void end_search_scan(void)
+{
+    music_cancel();
+    names_clear(&library.pool);
+    free(library.list);
+    memset(&library, 0, sizeof library);
+}
+
 static void search_music(void)
 {
-    uint16_t *hits = malloc((count ? count : 1) * sizeof(*hits));
+    char cwd[MEDIA_PATH];
+    if (!getcwd(cwd, sizeof cwd) || !strchr(cwd, '/')) {
+        notice = tr(UI_BAD_PATH);
+        return;
+    }
+    int limit = isDSiMode() ? 32768 : 4096;
+    uint16_t *hits = malloc(limit * sizeof(*hits));
     if (!hits) {
         notice = tr(UI_FULL);
         return;
@@ -3324,32 +3417,62 @@ static void search_music(void)
     classic_dim(wall);
     videoSetModeSub(MODE_0_2D);
     int chosen = -1;
+    bool card = false, saved = false;
     if (keyboardDemoInit()) {
         keyboardShow();
         char query[25] = {0};
         int at = 0, n = 0, row = 0, len = 0;
         bool dirty = true;
+        enum ScanResult state = SCAN_OK;
+        const char *status = NULL;
         for (;;) {
-            if (at < count) {
-                int end = at + 96 < count ? at + 96 : count;
-                for (; at < end; at++)
-                    if (is_song(at) && music_matches(items[at].name, query))
+            if (state == SCAN_BUSY) {
+                uint64_t start = systemCounterGetTicks();
+                for (int i = 0; i < 12 && state == SCAN_BUSY; i++) {
+                    state = music_step(&prefs, 1, music_add);
+                    if (systemCounterGetTicks() - start >= (BUS_CLOCK / 64) / 500)
+                        break;
+                }
+                if (state != SCAN_BUSY) {
+                    if (state != SCAN_OK)
+                        status = tr(state == SCAN_LIMIT ? UI_FULL : UI_BAD_DIR);
+                    dirty = true;
+                }
+            }
+            Entry *source = card ? library.list : items;
+            int total = card ? library.count : count;
+            if (at < total) {
+                int end = at + 96 < total ? at + 96 : total;
+                int was = n, before = at;
+                for (; at < end; at++) {
+                    const Entry *entry = source + at;
+                    if (entry->kind == MUSIC && !playlist_file(entry->name) &&
+                        music_matches(entry->name, query))
                         hits[n++] = at;
-                if (at == count || at % 768 == 0)
+                }
+                if ((was < 7 && n != was) || at / 128 != before / 128 ||
+                    (state != SCAN_BUSY && at == total))
                     dirty = true;
             }
             if (dirty) {
                 header(&top, tr(UI_SEARCH));
-                printf(" >%s_\n %d / %d%s", query, n, count, at < count ? " ..." : "");
-                for (int i = row / 7 * 7; i < n && i < row / 7 * 7 + 7; i++) {
-                    consoleSetCursor(&top, 1, 5 + 2 * (i % 7));
+                printf(" >%s_\n %s %d/%d%s", query, card ? "Card" : "List", n, total,
+                       state == SCAN_BUSY || at < total ? " ..." : "");
+                for (int i = row / 6 * 6; i < n && i < row / 6 * 6 + 6; i++) {
+                    consoleSetCursor(&top, 1, 5 + 2 * (i % 6));
                     consoleSetColor(&top, row == i ? CONSOLE_YELLOW : CONSOLE_WHITE);
                     putchar(i == row ? '>' : ' ');
-                    label(display_name(items[hits[i]].name), 28);
+                    label(display_name(source[hits[i]].name), 28);
                 }
                 consoleSetColor(&top, CONSOLE_WHITE);
-                consoleSetCursor(&top, 1, 20);
-                printf("A %s   B %s\n X %s", tr(UI_PLAY), tr(UI_BACK), tr(UI_CLEAR));
+                consoleSetCursor(&top, 1, 17);
+                if (status)
+                    label(status, 29);
+                else if (n)
+                    label(source[hits[row]].name, 29);
+                consoleSetCursor(&top, 1, 19);
+                printf("A Play  B Back  X Clear\n Y Add (%u)   START Mix\n R %s", mix.count,
+                       card ? "Current list" : "Whole card");
                 dirty = false;
             }
             swiWaitForVBlank();
@@ -3357,8 +3480,52 @@ static void search_music(void)
             int key = keyboardUpdate();
             unsigned k =
                 keysDown() | (keysDownRepeat() & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT));
+            if (!k && key == -1)
+                continue;
+            status = NULL;
             if (k & KEY_B)
                 break;
+            if (k & KEY_R) {
+                if (!card) {
+                    if (prefs.lock_folder) {
+                        status = tr(UI_OFF);
+                        dirty = true;
+                        continue;
+                    }
+                    size_t root = strchr(cwd, '/') - cwd + 1;
+                    if (root >= sizeof library.root)
+                        break;
+                    memcpy(library.root, cwd, root);
+                    library.root[root] = 0;
+                    library.search = true;
+                    state = music_begin(library.root);
+                    if (state != SCAN_BUSY) {
+                        status = tr(UI_BAD_DIR);
+                        end_search_scan();
+                        dirty = true;
+                        continue;
+                    }
+                    card = true;
+                } else {
+                    end_search_scan();
+                    state = SCAN_OK;
+                    card = false;
+                }
+                at = n = row = 0;
+                dirty = true;
+                continue;
+            }
+            if (k & KEY_Y && n) {
+                status = mix_add(&mix, cwd, source[hits[row]].name) ? "+ M3U8" : tr(UI_FULL);
+                dirty = true;
+                continue;
+            }
+            if (k & KEY_START) {
+                edit_mix();
+                saved = true;
+                dirty = true;
+                continue;
+            }
             if ((k & KEY_A || key == '\n') && n) {
                 chosen = hits[row];
                 break;
@@ -3372,7 +3539,7 @@ static void search_music(void)
             else {
                 if (!n || !(k & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)))
                     continue;
-                row += k & KEY_UP ? -1 : k & KEY_DOWN ? 1 : k & KEY_LEFT ? -7 : 7;
+                row += (k & KEY_UP) ? -1 : (k & KEY_DOWN) ? 1 : (k & KEY_LEFT) ? -6 : 6;
                 if (row < 0)
                     row = 0;
                 if (row >= n)
@@ -3391,9 +3558,19 @@ static void search_music(void)
     restore_bottom();
     skin_draw(wall, false, -1);
     selected_row = -2;
-    if (chosen >= 0) {
-        cursor = chosen;
-        open_item();
+    if (card && chosen >= 0) {
+        char selected[MEDIA_PATH];
+        strcpy(selected, library.list[chosen].name);
+        end_search_scan();
+        launch_path(selected);
+    } else {
+        if (card)
+            end_search_scan();
+        if (chosen >= 0) {
+            cursor = chosen;
+            open_item();
+        } else if (saved)
+            refresh();
     }
 }
 
