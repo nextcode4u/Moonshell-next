@@ -210,3 +210,5 @@ if [ "${CHECK_ROW_PIXELS:-0}" = 1 ]; then
         "$base/source/skin.c" -lm -o "$dir/rows"
     python3 "$base/tests/skin_rows.py" "$dir/rows" "$@"
 fi
+cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/pcm.c source/wave.c -o "$dir/pcm"
+"$dir/pcm"

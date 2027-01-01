@@ -328,7 +328,7 @@ void audio_plan(const char *path, int id)
 {
     const char *ext = path ? strrchr(path, '.') : NULL;
     if (standalone_wave) {
-        wave_prepare(&chain, ext && !strcasecmp(ext, ".wav") ? path : NULL, rate, id);
+        wave_prepare(&chain, pcm_extension(ext) ? path : NULL, rate, id);
         return;
     }
     if (opus) {
@@ -618,7 +618,7 @@ bool audio_music_open(const char *path, bool start_paused)
     } else if (ext && !strcasecmp(ext, ".ogg")) {
         if (fseek(file, 0, SEEK_END) || !open_ogg(0, ftell(file)))
             goto fail;
-    } else if (ext && !strcasecmp(ext, ".wav")) {
+    } else if (pcm_extension(ext)) {
         if (!wave_open(file, &wave))
             goto fail;
         standalone_wave = true;

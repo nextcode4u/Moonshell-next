@@ -1,12 +1,128 @@
 #include "wave.h"
 #include <string.h>
+#include <strings.h>
 #include <limits.h>
 
 static unsigned le16(const uint8_t *p) { return p[0] | (p[1] << 8); }
 
 static uint32_t le32(const uint8_t *p) { return le16(p) | ((uint32_t)le16(p + 2) << 16); }
 
-bool wave_open(FILE *file, Wave *out) { return wave_open_range(file, out, 0, UINT32_MAX); }
+static unsigned be16(const uint8_t *p) { return p[0] * 256 + p[1]; }
+static uint32_t be32(const uint8_t *p) { return be16(p) * 65536u + be16(p + 2); }
+static bool pcm_valid(Wave *w)
+{
+    if (!w->rate || w->rate < 8000 || w->rate > 48000 || !w->bytes ||
+        (w->channels != 1 && w->channels != 2) ||
+        (w->bits != 8 && w->bits != 16 && w->bits != 24 && w->bits != 32))
+        return false;
+    w->stride = w->channels * w->bits / 8;
+    return !(w->bytes % w->stride);
+}
+
+static bool sun_pcm(FILE *file, Wave *out, unsigned size)
+{
+    uint8_t b[24];
+    if (fseek(file, 0, SEEK_SET) || fread(b, 1, sizeof b, file) != sizeof b)
+        return false;
+    unsigned encoding = be32(b + 12);
+    if (encoding < 2 || encoding > 5)
+        return false;
+    Wave w = {.rate = be32(b + 16),
+              .channels = be32(b + 20),
+              .bits = (encoding - 1) * 8,
+              .start = be32(b + 4),
+              .bytes = be32(b + 8),
+              .big = true,
+              .signed_byte = true};
+    if (w.start < 24 || w.start >= size)
+        return false;
+    if (w.bytes == UINT32_MAX)
+        w.bytes = size - w.start;
+    if (w.bytes > size - w.start || !pcm_valid(&w) || fseek(file, w.start, SEEK_SET))
+        return false;
+    *out = w;
+    return true;
+}
+
+static bool aiff_pcm(FILE *file, Wave *out, unsigned size, const uint8_t *header)
+{
+    bool compressed = !memcmp(header + 8, "AIFC", 4);
+    if (!compressed && memcmp(header + 8, "AIFF", 4))
+        return false;
+    unsigned limit = be32(header + 4);
+    if (limit < 4 || limit > size - 8)
+        return false;
+    limit += 8;
+    Wave w = {.big = true, .signed_byte = true};
+    unsigned frames = 0;
+    uint8_t b[22];
+    for (unsigned at = 12; at <= limit && limit - at >= 8;) {
+        if (fseek(file, at, SEEK_SET) || fread(b, 1, 8, file) != 8)
+            return false;
+        unsigned len = be32(b + 4);
+        at += 8;
+        if (len > limit - at)
+            return false;
+        if (!memcmp(b, "COMM", 4)) {
+            size_t n = compressed ? 22 : 18;
+            if (frames || len < n || fread(b, 1, n, file) != n)
+                return false;
+            w.channels = be16(b);
+            frames = be32(b + 2);
+            w.bits = be16(b + 6);
+            // Only integer rates in the player's native range are supported.
+            unsigned exponent = be16(b + 8);
+            if (exponent < 16383 + 12 || exponent > 16383 + 15 || !(b[10] & 128) || be32(b + 14))
+                return false;
+            unsigned shift = 16383 + 31 - exponent;
+            if (be32(b + 10) & ((1u << shift) - 1))
+                return false;
+            w.rate = be32(b + 10) >> shift;
+            if (compressed) {
+                if (!memcmp(b + 18, "sowt", 4))
+                    w.big = false;
+                else if (memcmp(b + 18, "NONE", 4) && memcmp(b + 18, "twos", 4))
+                    return false;
+            }
+        } else if (!memcmp(b, "SSND", 4)) {
+            if (w.start || len < 8 || fread(b, 1, 8, file) != 8 || be32(b) > len - 8)
+                return false;
+            w.start = at + 8 + be32(b);
+            w.bytes = len - 8 - be32(b);
+        }
+        if (frames && w.start) {
+            if (!pcm_valid(&w) || frames > w.bytes / w.stride || fseek(file, w.start, SEEK_SET))
+                return false;
+            w.bytes = frames * w.stride;
+            *out = w;
+            return true;
+        }
+        at += len + (len & 1);
+    }
+    return false;
+}
+
+bool pcm_extension(const char *ext)
+{
+    return ext &&
+           (!strcasecmp(ext, ".wav") || !strcasecmp(ext, ".wave") || !strcasecmp(ext, ".aiff") ||
+            !strcasecmp(ext, ".aif") || !strcasecmp(ext, ".aifc") || !strcasecmp(ext, ".au") ||
+            !strcasecmp(ext, ".snd"));
+}
+bool wave_open(FILE *file, Wave *out)
+{
+    uint8_t b[12];
+    if (fseek(file, 0, SEEK_END))
+        return false;
+    long n = ftell(file);
+    if (n < 12 || n > INT32_MAX || fseek(file, 0, SEEK_SET) || fread(b, 1, 12, file) != 12)
+        return false;
+    if (!memcmp(b, "FORM", 4))
+        return aiff_pcm(file, out, n, b);
+    if (!memcmp(b, ".snd", 4))
+        return sun_pcm(file, out, n);
+    return wave_open_range(file, out, 0, UINT32_MAX);
+}
 bool wave_open_range(FILE *file, Wave *out, unsigned base, unsigned bound)
 {
     uint8_t h[16];
@@ -74,9 +190,13 @@ bool wave_open_range(FILE *file, Wave *out, unsigned base, unsigned bound)
 
 // Convert normalized IEEE float samples without software floating point on ARM9.
 // Silence invalid samples and saturate over-range values.
-static int16_t sample(const uint8_t *p, unsigned step, bool floating)
+static int16_t sample(const uint8_t *p, unsigned step, const Wave *w)
 {
-    if (!floating)
+    if (step == 1 && w->signed_byte)
+        return (int8_t)p[0] * 256;
+    if (step > 1 && w->big)
+        return (int16_t)be16(p);
+    if (!w->floating)
         return step == 1 ? (p[0] - 128) * 256 : (int16_t)le16(p + step - 2);
     uint32_t word = le32(p);
     unsigned exponent = word >> 23 & 255;
@@ -106,9 +226,9 @@ unsigned wave_read(FILE *file, const Wave *w, uint32_t frame, int16_t *dst, unsi
             const uint8_t *p = raw + i * w->stride;
             // Extensible PCM stores the significant bits left aligned.
             unsigned step = w->bits / 8;
-            int16_t left = sample(p, step, w->floating);
+            int16_t left = sample(p, step, w);
             *dst++ = left;
-            *dst++ = w->channels == 1 ? left : sample(p + step, step, w->floating);
+            *dst++ = w->channels == 1 ? left : sample(p + step, step, w);
         }
         done += got;
         if (got < n)
