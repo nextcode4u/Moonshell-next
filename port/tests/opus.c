@@ -44,5 +44,26 @@ int main(int argc, char **argv)
         fclose(bad);
         fclose(f);
     }
+    FILE *a = fopen(argv[1], "rb");
+    unsigned rate, length, position = 0;
+    int changed = 0;
+    int16_t expected[2048], joined[2048];
+    assert(a && opus_track_open(a, &rate, &length));
+    assert(opus_track_seek(length - 513));
+    assert(opus_track_read(expected, 513) == 513);
+    opus_track_close();
+    FILE *b = fopen(argv[2], "rb");
+    assert(b && opus_track_open(b, &rate, &length));
+    assert(opus_track_read(expected + 1026, 511) == 511);
+    opus_track_close();
+    fclose(b);
+    assert(opus_track_open(a, &rate, &length) && opus_track_seek(length - 513));
+    assert(opus_stage(argv[2], 1));
+    assert(opus_continue(&a, &position, &length, &changed, joined, 1024) == 1024);
+    assert(position == 511 && changed == 2 && !memcmp(expected, joined, sizeof joined));
+    assert(opus_stage(argv[1], 0) && !opus_stage(NULL, -1));
+    opus_track_close();
+    fclose(a);
+    puts("PASS continuous Opus across mono and stereo with large tags");
     puts("PASS mono and stereo Opus, preskip, end padding, seeks and truncation");
 }

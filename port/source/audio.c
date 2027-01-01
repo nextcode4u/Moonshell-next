@@ -219,11 +219,6 @@ static unsigned read_source(int16_t *dst, unsigned count)
             audio_error = "WMA decode failed";
         return got;
     }
-    if (opus) {
-        unsigned n = opus_track_read(dst, count);
-        if (opus_track_error()) audio_error = "Opus read failed";
-        return n;
-    }
     if (tta)
         return tta_read(dst, count);
     if (vorbis) {
@@ -334,6 +329,10 @@ void audio_plan(const char *path, int id)
         wave_prepare(&chain, ext && !strcasecmp(ext, ".wav") ? path : NULL, rate, id);
         return;
     }
+    if (opus) {
+        opus_stage(path, id);
+        return;
+    }
     if (flac) {
         flac_stage(ext && !strcasecmp(ext, ".flac") ? path : NULL, id);
         return;
@@ -375,6 +374,12 @@ static unsigned buffered(int16_t *dst, unsigned count)
 {
     if (standalone_wave)
         return wave_continue(&chain, &file, &wave, &position, dst, count);
+    if (opus) {
+        unsigned n = opus_continue(&file, &position, &decoded_frames, &chain.changed, dst, count);
+        if (opus_track_error())
+            audio_error = "Opus read failed";
+        return n;
+    }
     if (flac)
         return flac_continue(&file, &position, &decoded_frames, &chain.changed, dst, count);
     unsigned n = ahead ? ahead_read(ahead, dst, count) : 0;

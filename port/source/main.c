@@ -1569,7 +1569,8 @@ static void plan_music(void)
     planned_cursor = cursor;
     planned_order = play_order();
     const char *ext = strrchr(items[cursor].name, '.');
-    if (!ext || (strcasecmp(ext, ".wav") && strcasecmp(ext, ".mp3") && strcasecmp(ext, ".flac")))
+    if (!ext || (strcasecmp(ext, ".wav") && strcasecmp(ext, ".mp3") && strcasecmp(ext, ".flac") &&
+                 strcasecmp(ext, ".opus") && strcasecmp(ext, ".ogg")))
         return;
     int next = planned_order == SHUFFLE
                    ? -1

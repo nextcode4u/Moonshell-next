@@ -22,7 +22,8 @@ typedef struct {
     unsigned serial, number, start, total, position, drop, index, ready, segment, at;
     bool failed;
 } Track;
-static Track *t;
+static Track *t, *queued;
+static int queued_id;
 
 static uint32_t le32(const uint8_t *p)
 {
@@ -49,7 +50,7 @@ static uint64_t granule(const uint8_t *p) { return le32(p + 6) | ((uint64_t)le32
 
 // Keep the first safe boundary in each time range. The index is bounded even
 // for a long recording and is discarded when the decoder closes.
-static void remember(Point point)
+static void remember(Track *t, Point point)
 {
     if (!t->total || !t->first.offset || !point.frame || point.frame >= t->total ||
         point.offset < 0)
@@ -59,7 +60,7 @@ static void remember(Point point)
         t->points[slot] = point;
 }
 
-static bool rewind_to(Point p)
+static bool rewind_to(Track *t, Point p)
 {
     if (fseek(t->file, p.offset, SEEK_SET) ||
         opus_decoder_ctl(t->decoder, OPUS_RESET_STATE) != OPUS_OK ||
@@ -72,7 +73,7 @@ static bool rewind_to(Point p)
     return true;
 }
 
-static bool page_in(bool continued)
+static bool page_in(Track *t, bool continued)
 {
     uint8_t *p = t->page;
     if (fread(p, 1, 27, t->file) != 27 || memcmp(p, "OggS", 4) || p[4] || !p[26] ||
@@ -91,16 +92,16 @@ static bool page_in(bool continued)
     if (fread(p + t->at, 1, bytes, t->file) != bytes || !checksum(p, t->at + bytes))
         return false;
     if (t->total && p[26 + p[26]] < 255 && granule(p) / 2 < t->total)
-        remember((Point){granule(p) / 2, t->number, ftell(t->file)});
+        remember(t, (Point){granule(p) / 2, t->number, ftell(t->file)});
     return true;
 }
 
 // Skip the body of large tags, retaining only their signature.
-static int packet(bool tags)
+static int packet(Track *t, bool tags)
 {
     unsigned n = 0;
     for (;;) {
-        if (t->segment == t->page[26] && !page_in(n != 0))
+        if (t->segment == t->page[26] && !page_in(t, n != 0))
             return -1;
         unsigned len = t->page[27 + t->segment++];
         if (n + len > (tags ? 4 * 1024 * 1024 : PACKET))
@@ -113,27 +114,42 @@ static int packet(bool tags)
             return n;
     }
 }
-static bool reset(void)
+static bool reset(Track *t)
 {
     t->number = t->segment = t->page[26] = 0;
     t->index = t->ready = t->position = 0;
     t->failed = false;
-    if (fseek(t->file, 0, SEEK_SET) || packet(false) < 19 || memcmp(t->packet, "OpusHead", 8) ||
+    if (fseek(t->file, 0, SEEK_SET) || packet(t, false) < 19 || memcmp(t->packet, "OpusHead", 8) ||
         t->packet[8] > 15 || (t->packet[9] != 1 && t->packet[9] != 2) || t->packet[18])
         return false;
     t->start = (t->packet[10] + 256u * t->packet[11] + 1) / 2;
     t->drop = t->start;
     t->gain = (int16_t)(t->packet[16] + 256 * t->packet[17]);
     return opus_decoder_ctl(t->decoder, OPUS_RESET_STATE) == OPUS_OK &&
-           opus_decoder_ctl(t->decoder, OPUS_SET_GAIN(t->gain)) == OPUS_OK && packet(true) >= 16 &&
-           !memcmp(t->packet, "OpusTags", 8);
+           opus_decoder_ctl(t->decoder, OPUS_SET_GAIN(t->gain)) == OPUS_OK &&
+           packet(t, true) >= 16 && !memcmp(t->packet, "OpusTags", 8);
+}
+
+static void destroy(Track *track)
+{
+    if (!track)
+        return;
+    opus_decoder_destroy(track->decoder);
+    free(track);
+}
+
+static void cancel_queue(void)
+{
+    if (queued)
+        fclose(queued->file);
+    destroy(queued);
+    queued = NULL;
 }
 
 void opus_track_close(void)
 {
-    if (t)
-        opus_decoder_destroy(t->decoder);
-    free(t);
+    cancel_queue();
+    destroy(t);
     t = NULL;
 }
 
@@ -146,15 +162,14 @@ bool opus_identify(FILE *file)
            !memcmp(header + 28, "OpusHead", 8);
 }
 
-bool opus_track_open(FILE *file, unsigned *rate, unsigned *frames)
+static Track *prepare(FILE *file)
 {
-    opus_track_close();
-    t = calloc(1, sizeof *t);
+    Track *t = calloc(1, sizeof *t);
     if (!t)
-        return false;
+        return NULL;
     t->file = file;
     t->decoder = opus_decoder_create(24000, 2, NULL);
-    if (!t->decoder || !reset())
+    if (!t->decoder || !reset(t))
         goto fail;
     long start = ftell(file);
     if (start > 0 && t->segment == t->page[26])
@@ -175,15 +190,41 @@ bool opus_track_open(FILE *file, unsigned *rate, unsigned *frames)
         if (!checksum(p, n - i) || end > 2ULL * UINT_MAX || end / 2 <= t->start)
             goto fail;
         t->total = end / 2 - t->start;
-        if (!(t->first.offset ? rewind_to(t->first) : reset()))
+        if (!(t->first.offset ? rewind_to(t, t->first) : reset(t)))
             goto fail;
-        *rate = 24000;
-        *frames = t->total;
-        return true;
+        return t;
     }
 fail:
+    destroy(t);
+    return NULL;
+}
+
+bool opus_track_open(FILE *file, unsigned *rate, unsigned *frames)
+{
     opus_track_close();
-    return false;
+    t = prepare(file);
+    if (!t)
+        return false;
+    *rate = 24000;
+    *frames = t->total;
+    return true;
+}
+
+bool opus_stage(const char *path, int id)
+{
+    cancel_queue();
+    if (!path || id < 0 || !t)
+        return false;
+    FILE *f = fopen(path, "rb");
+    if (!f)
+        return false;
+    queued = prepare(f);
+    if (!queued) {
+        fclose(f);
+        return false;
+    }
+    queued_id = id;
+    return true;
 }
 
 unsigned opus_track_read(int16_t *out, unsigned count)
@@ -193,7 +234,7 @@ unsigned opus_track_read(int16_t *out, unsigned count)
         count = t->total - t->position;
     while (done < count && !t->failed) {
         if (t->index == t->ready) {
-            int n = packet(false);
+            int n = packet(t, false);
             int got = n > 0 ? opus_decode(t->decoder, t->packet, n, t->pcm, FRAMES, 0) : -1;
             if (got <= 0) {
                 t->failed = true;
@@ -223,7 +264,7 @@ bool opus_track_seek(unsigned frame)
     unsigned target = frame + t->start;
     // Some nonstandard streams put audio on the tags page.
     if (!t->first.offset) {
-        if (!reset())
+        if (!reset(t))
             return false;
         t->drop = target;
         t->position = frame;
@@ -263,13 +304,31 @@ bool opus_track_seek(unsigned frame)
                 best = (Point){end / 2, seq, ftell(t->file)};
                 if (best.offset < 0)
                     return false;
-                remember(best);
+                remember(t, best);
             }
         }
     }
-    if (!rewind_to(best))
+    if (!rewind_to(t, best))
         return false;
     t->drop = target - best.frame;
     t->position = frame;
     return true;
+}
+
+unsigned opus_continue(FILE **file, unsigned *position, unsigned *length, int *changed,
+                       int16_t *dst, unsigned count)
+{
+    unsigned got = opus_track_read(dst, count);
+    *position = t->position;
+    if (got == count || !queued || t->failed || t->position != t->total)
+        return got;
+    destroy(t);
+    fclose(*file);
+    t = queued;
+    queued = NULL;
+    *file = t->file;
+    *changed = queued_id + 1;
+    *length = t->total;
+    *position = opus_track_read(dst + got * 2, count - got);
+    return got + *position;
 }
