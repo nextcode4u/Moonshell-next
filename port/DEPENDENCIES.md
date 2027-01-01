@@ -31,3 +31,5 @@ The BlocksDS 2.1.0 build reads attributes in the directory pass using the SDK's 
 WavPack decoding uses the [BSD-licensed upstream sources](https://github.com/dbry/WavPack/tree/5de856633c87c2c89fd8e3a3002329efdfee548d) in `codecs/wavpack`. The build includes the current lossless decoder and seek path, without encoding, legacy, DSD or worker modules.
 
 The bounded 16-bit ALAC reader in `source/alac.c` uses the [Apple codec](https://github.com/macosforge/alac/tree/c38887c5c5e64a4b31108733bd79ca9b2496d987/codec) as a format reference. The local minimp4 change reads a 24-byte ALAC configuration inside version-zero sound entries.
+
+H.264 Baseline uses [h264bsd](https://github.com/oneam/h264bsd/tree/42bcb5d753ad86d84903354bf3c68423c28adb7b/src) under Apache-2.0 and MIT notices. The vendored SPS parser restricts dimensions, profile and reference count before picture allocation. Trailing whitespace has been normalized.

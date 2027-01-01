@@ -242,15 +242,19 @@ void aac_metadata(TrackInfo *out)
 
 // The existing AAC demux owns the sample tables. A second file cursor reads
 // the JPEG payload without invalidating its cached page or audio position.
-bool aac_picture(unsigned ms, JpegSample *out)
+bool aac_picture(unsigned ms, MovieSample *out)
 {
     if (!aac.opened)
         return false;
     for (unsigned i = 0; i < aac.demux.track_count; i++) {
         MP4D_track_t *t = &aac.demux.track[i];
-        if (t->handler_type != MP4D_HANDLER_TYPE_VIDE || t->object_type_indication != 0x6c ||
-            !t->timescale || !t->duration_lo || t->duration_hi || t->sample_count < 2 ||
-            t->duration_lo % t->sample_count ||
+        bool avc = t->object_type_indication == MP4_OBJECT_TYPE_AVC &&
+                   t->CodecDescription.avc1.AVCProfileIndication == 66 &&
+                   t->CodecDescription.avc1.lengthSizeMinusOne == 3 &&
+                   !(t->SampleDescription.video.width & 1);
+        if (t->handler_type != MP4D_HANDLER_TYPE_VIDE ||
+            (!avc && t->object_type_indication != 0x6c) || !t->timescale || !t->duration_lo ||
+            t->duration_hi || t->sample_count < 2 || t->duration_lo % t->sample_count ||
             (uint64_t)(t->duration_lo / t->sample_count) * 15 < t->timescale ||
             !t->SampleDescription.video.width || !t->SampleDescription.video.height ||
             t->SampleDescription.video.width > 256 || t->SampleDescription.video.height > 192)
@@ -263,9 +267,37 @@ bool aac_picture(unsigned ms, JpegSample *out)
         uint64_t pos = MP4D_frame_offset(&aac.demux, i, lo, &size, &dts, &pts, &duration, &sync);
         if (size < 4 || size > 98304 || pos > (uint64_t)aac.size || size > (uint64_t)aac.size - pos)
             return false;
-        *out = (JpegSample){lo, t->SampleDescription.video.width, t->SampleDescription.video.height,
-                            pos, size};
+        *out = (MovieSample){lo,
+                             t->SampleDescription.video.width,
+                             t->SampleDescription.video.height,
+                             pos,
+                             size,
+                             i,
+                             avc ? MP4D_nearest_sync_frame(&aac.demux, i, lo) : lo,
+                             avc};
         return true;
     }
     return false;
+}
+
+const void *aac_parameter(unsigned track, bool pps, int *size)
+{
+    if (!aac.opened || track >= aac.demux.track_count)
+        return NULL;
+    return pps ? MP4D_read_pps(&aac.demux, track, 0, size)
+               : MP4D_read_sps(&aac.demux, track, 0, size);
+}
+bool aac_packet(unsigned track, unsigned frame, unsigned *pos, unsigned *bytes)
+{
+    if (!aac.opened || track >= aac.demux.track_count ||
+        frame >= aac.demux.track[track].sample_count)
+        return false;
+    unsigned d = 0, p = 0, t = 0;
+    int key = 0;
+    *bytes = 0;
+    uint64_t offset = MP4D_frame_offset(&aac.demux, track, frame, bytes, &d, &p, &t, &key);
+    if (!*bytes || offset > (uint64_t)aac.size || *bytes > (uint64_t)aac.size - offset)
+        return false;
+    *pos = offset;
+    return true;
 }

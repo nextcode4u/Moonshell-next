@@ -1,4 +1,5 @@
 #include "../source/aac.h"
+#include "../source/avc.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -38,8 +39,23 @@ int main(int argc, char **argv)
             fclose(ref);
             assert(aac_seek(0));
         }
-        JpegSample jpg;
-        if (strstr(argv[i], "motion")) {
+        MovieSample jpg;
+        if (strstr(argv[i], "baseline")) {
+            static uint16_t screen[49152];
+            unsigned shown = 0, skipped = 0;
+            FILE *v = fopen(argv[i], "rb");
+            assert(v);
+            for (int ms = 0; ms < 3000; ms += 100) {
+                assert(aac_picture(ms, &jpg) && jpg.avc && jpg.number == (unsigned)ms / 100);
+                assert(avc_draw(v, &jpg, screen, &shown, &skipped));
+            }
+            assert(shown == 30 && !skipped && screen[96 * 256 + 128]);
+            assert(aac_picture(300, &jpg) && avc_draw(v, &jpg, screen, &shown, &skipped));
+            assert(aac_picture(2700, &jpg) && avc_draw(v, &jpg, screen, &shown, &skipped));
+            avc_close();
+            fclose(v);
+            puts("PASS Baseline H264, 30 pictures and backward and forward keyframe seeks");
+        } else if (strstr(argv[i], "motion")) {
             assert(aac_picture(1000, &jpg) && jpg.number == 10 && jpg.width == 160 &&
                    jpg.height == 120);
             assert(aac_picture(0, &jpg) && !jpg.number);

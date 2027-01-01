@@ -7,6 +7,7 @@
 #include "avi.h"
 #include "mkv.h"
 #include "aac.h"
+#include "avc.h"
 static bool fast, avi, mp4, mkv;
 static unsigned next_jpeg;
 #include "dpg_clock.h"
@@ -83,6 +84,7 @@ void movie_close(void)
 {
     if (fast)
         fv_close();
+    avc_close();
     mp4 = false;
     mkv = false;
     mkv_close();
@@ -210,7 +212,8 @@ static bool advance(unsigned target, bool seeking)
             const mpeg2_sequence_t *s = info->sequence;
             if (!s || !s->width || !s->height || s->width > 256 || s->height > 192 ||
                 !s->picture_width || !s->picture_height || s->picture_width > s->width ||
-                s->picture_height > s->height || s->chroma_width * 2 != s->width || s->chroma_height * 2 != s->height)
+                s->picture_height > s->height || s->chroma_width * 2 != s->width ||
+                s->chroma_height * 2 != s->height)
                 return false;
             break;
         }
@@ -247,9 +250,11 @@ static bool advance(unsigned target, bool seeking)
 bool movie_update(unsigned milliseconds)
 {
     if (mp4) {
-        JpegSample j;
+        MovieSample j;
         if (!aac_picture(milliseconds, &j))
             return false;
+        if (j.avc)
+            return avc_draw(file, &j, screen, &timing.pictures, &timing.skipped);
         if (next_jpeg == j.number + 1)
             return true;
         if (j.number > next_jpeg)

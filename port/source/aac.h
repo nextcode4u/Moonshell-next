@@ -11,6 +11,9 @@ unsigned aac_length(void);
 bool aac_seek(unsigned seconds);
 void aac_metadata(TrackInfo *out);
 typedef struct {
-    unsigned number, width, height, offset, bytes;
-} JpegSample;
-bool aac_picture(unsigned ms, JpegSample *out);
+    unsigned number, width, height, offset, bytes, track, key;
+    bool avc;
+} MovieSample;
+bool aac_picture(unsigned ms, MovieSample *out);
+const void *aac_parameter(unsigned track, bool pps, int *size);
+bool aac_packet(unsigned track, unsigned frame, unsigned *pos, unsigned *bytes);

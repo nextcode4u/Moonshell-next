@@ -1618,7 +1618,7 @@ static void open_item_at(unsigned image_zoom)
             }
             audio_seek(cue_start[cursor]);
         }
-        JpegSample sample;
+        MovieSample sample;
         if (mp4 && !restoring && (!*playlist_name || mixed) &&
             strcasecmp(strrchr(item.name, '.'), ".m4a") && aac_picture(0, &sample) &&
             movie_open(item.name)) {

@@ -15,3 +15,7 @@ build/$(NAME)/$(OPUS)/%.o: CFLAGS += -I$(OPUS)/include -I$(OPUS)/silk -I$(OPUS)/
 WV := codecs/wavpack
 SOURCES_C += $(wildcard $(WV)/src/*.c)
 build/$(NAME)/$(WV)/%.o: CFLAGS += -I$(WV)/include -Os -fwrapv
+
+AVC := codecs/h264bsd
+SOURCES_C += $(wildcard $(AVC)/*.c)
+build/$(NAME)/$(AVC)/%.o: CFLAGS += -O3 -fwrapv
