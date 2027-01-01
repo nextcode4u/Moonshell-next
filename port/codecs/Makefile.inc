@@ -10,7 +10,7 @@ build/$(NAME)/$(FAAD)/%.o: CFLAGS += -I$(FAAD)/libfaad -DHAVE_STDINT_H=1 -DHAVE_
 
 OPUS := codecs/opus
 SOURCES_C += $(wildcard $(OPUS)/src/*.c $(OPUS)/silk/*.c $(OPUS)/celt/*.c)
-build/$(NAME)/$(OPUS)/%.o: CFLAGS += -I$(OPUS)/include -I$(OPUS)/silk -I$(OPUS)/celt -DOPUS_BUILD -DVAR_ARRAYS -DFIXED_POINT=1 -DDISABLE_FLOAT_API -DENABLE_HARDENING -fwrapv -Os
+build/$(NAME)/$(OPUS)/%.o: CFLAGS += -I$(OPUS)/include -I$(OPUS)/silk -I$(OPUS)/celt -DOPUS_BUILD -DOPUS_ARM_INLINE_EDSP -DOPUS_ARM_INLINE_ASM -DVAR_ARRAYS -DFIXED_POINT=1 -DDISABLE_FLOAT_API -DENABLE_HARDENING -fwrapv -Os
 
 WV := codecs/wavpack
 SOURCES_C += $(wildcard $(WV)/src/*.c)

@@ -16,6 +16,7 @@ typedef struct {
 typedef struct {
     Point first, points[POINTS];
     int gain;
+    unsigned channels;
     FILE *file;
     OpusDecoder *decoder;
     uint8_t page[MAX_PAGE], packet[PACKET];
@@ -123,6 +124,12 @@ static bool reset(Track *t)
     if (fseek(t->file, 0, SEEK_SET) || packet(t, false) < 19 || memcmp(t->packet, "OpusHead", 8) ||
         t->packet[8] > 15 || (t->packet[9] != 1 && t->packet[9] != 2) || t->packet[18])
         return false;
+    if (!t->decoder) {
+        t->channels = t->packet[9];
+        t->decoder = opus_decoder_create(24000, t->channels, NULL);
+    }
+    if (!t->decoder || t->channels != t->packet[9])
+        return false;
     t->start = (t->packet[10] + 256u * t->packet[11] + 1) / 2;
     t->drop = t->start;
     t->gain = (int16_t)(t->packet[16] + 256 * t->packet[17]);
@@ -169,8 +176,7 @@ static Track *prepare(FILE *file)
     if (!t)
         return NULL;
     t->file = file;
-    t->decoder = opus_decoder_create(24000, 2, NULL);
-    if (!t->decoder || !reset(t))
+    if (!reset(t))
         goto fail;
     long start = ftell(file);
     if (start > 0 && t->segment == t->page[26])
@@ -245,6 +251,11 @@ unsigned opus_track_read(int16_t *out, unsigned count)
                 t->failed = true;
                 break;
             }
+            if (t->channels == 1)
+                for (int j = got; j; j--) {
+                    int16_t x = t->pcm[j - 1];
+                    t->pcm[j * 2 - 1] = t->pcm[j * 2 - 2] = x;
+                }
             t->ready = got;
             t->index = t->drop < t->ready ? t->drop : t->ready;
             t->drop -= t->index;

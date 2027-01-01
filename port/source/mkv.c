@@ -312,7 +312,7 @@ static bool parse(FILE *f, unsigned end)
         if (m.frames <= m.skip + m.padding)
             return false;
         m.frames -= m.skip + m.padding;
-        m.decoder = opus_decoder_create(24000, 2, NULL);
+        m.decoder = opus_decoder_create(24000, m.channels, NULL);
         m.pcm = malloc(2880 * 4);
         if (!m.decoder || !m.pcm || opus_decoder_ctl(m.decoder, OPUS_SET_GAIN(m.gain)) != OPUS_OK)
             return false;
@@ -389,6 +389,11 @@ unsigned mkv_read(FILE *f, int16_t *dst, unsigned frames)
                 METER(opus_us, before);
                 if (n <= 0 || p.at > m.pos + m.skip)
                     break;
+                if (m.channels == 1)
+                    for (int j = n; j; j--) {
+                        int16_t x = m.pcm[j - 1];
+                        m.pcm[j * 2 - 1] = m.pcm[j * 2 - 2] = x;
+                    }
                 m.ready = n;
                 m.used = m.pos + m.skip - p.at;
                 if (m.used >= m.ready) {
