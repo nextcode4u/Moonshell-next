@@ -107,4 +107,10 @@ int main(int argc, char **argv)
     }
     assert(skin_image_overlay(screen));
     assert(fwrite(screen, 2, 49152, stdout) == 49152);
+    for (unsigned step = 0; step < 4; step++) {
+        skin_classic_wall(screen, true);
+        skin_press(step == 3 ? 99 : -1);
+        skin_scroll_at(screen, 12, DOUBLE_ROWS, step * 72, 0);
+        assert(fwrite(screen, 2, 49152, stdout) == 49152);
+    }
 }

@@ -402,22 +402,44 @@ bool skin_playing(uint16_t *dst, unsigned row, bool large)
 
 static int grip_height(int count, int rows, int start)
 {
+    if (!start) {
+        int h = 164 * 192 / (count * list_pitch(rows));
+        return h < 8 ? 8 : h > 164 ? 164 : h;
+    }
     int h = (178 - start - 14) * rows / count;
     return h < 10 ? 10 : h;
 }
 
 static int pressed = -1;
 void skin_press(int y) { pressed = y; }
-void skin_scroll_at(uint16_t *dst, int count, int rows, int cursor, int start)
+// The full-height list scrolls by pixels. A compact list pages by cursor.
+void skin_scroll_at(uint16_t *dst, int count, int rows, int position, int start)
 {
-    if (start < 0 || start > 32 || rows <= 0 || count <= 0 || (count <= rows && start) || cursor < 0 || cursor >= count)
+    if (start < 0 || start > 32 || rows <= 0 || count <= 0 || count > 32768 || position < 0 ||
+        (start && (count <= rows || position >= count)))
         return;
-    int h = count <= rows ? 164 - start : grip_height(count, rows, start);
-    int top = (start + 14) + ((178 - start - 14) - h) * cursor / (count > 1 ? count - 1 : 1);
-    for (int y = start; y < 192; y++)
-        for (int x = 242; x < 256; x++)
-            dst[y * 256 + x] = 0xaca4;
-    draw_layer_from(&active.part[SCROLL_WALL], dst, 242, 0, 14, 192, start, 192);
+    int h = grip_height(count, rows, start);
+    int top;
+    if (!start) {
+        int height = count * list_pitch(rows);
+        if (position > height)
+            position = height;
+        top = 14 + position * 164 / height;
+        if (top + h > 178)
+            top = 178 - h;
+        // The classic track blends over the underlying list, including its selection.
+        for (int y = 0; y < 192; y++)
+            for (int x = 242; x < 256; x++) {
+                unsigned c = dst[y * 256 + x];
+                dst[y * 256 + x] = 0x9ce7 + ((c & 0x7bde) >> 1) + ((c & 0x739c) >> 2);
+            }
+    } else {
+        top = start + 14 + (164 - start - h) * position / (count - 1);
+        for (int y = start; y < 192; y++)
+            for (int x = 242; x < 256; x++)
+                dst[y * 256 + x] = 0xaca4;
+        draw_layer_from(&active.part[SCROLL_WALL], dst, 242, 0, 14, 192, start, 192);
+    }
     for (int i = 0; i < 2; i++) {
         int y = i ? 178 : start;
         bool down = pressed >= y && pressed < y + 14;
@@ -532,7 +554,7 @@ static void fallback_icon(uint16_t *dst, int y, unsigned kind, bool large)
                     c = v == 6 ? 0xd52b : 0xb9ce;
             }
             if (c)
-                dst[(y+j)*256+4+i] = c;
+                dst[(y+j)*256+2+i] = c;
         }
     }
 }
@@ -545,9 +567,9 @@ bool skin_classic_row(uint16_t *dst, int y, unsigned kind, bool large, bool sele
     if (skin_rows(large)) {
         draw_layer(&active.layers[large][selected ? 7 : 6], dst, 0, y, 256, side + 2);
         if (kind < 6)
-            draw_layer(&active.layers[large][kind], dst, 4, y+1, side, side);
-        else if (!part((kind == 6 ? APP_SMALL : OTHER_SMALL) + large, dst, 4, y+1))
-            draw_layer(&active.layers[large][kind == 6 ? 5 : 3], dst, 4, y+1, side, side);
+            draw_layer(&active.layers[large][kind], dst, 2, y+1, side, side);
+        else if (!part((kind == 6 ? APP_SMALL : OTHER_SMALL) + large, dst, 2, y+1))
+            draw_layer(&active.layers[large][kind == 6 ? 5 : 3], dst, 2, y+1, side, side);
     } else {
         for (int j = 0; j < side+2; j++) {
             if ((unsigned)(y+j) >= 192) continue;

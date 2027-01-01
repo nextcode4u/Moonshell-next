@@ -15,7 +15,7 @@ def assets(path):
         key = data[name+1:name+1+data[name]]
         if key.startswith((b'FL_BG_Bottom', b'FL_Single_', b'FL_Double_', b'MP3Cnt_', b'mp_',
                            b'TV_Bookmark_', b'Launch_Item_', b'FLCLK_', b'LongTap_',
-                           b'iv_OverlayBG.b15', b'iv_prgbar_', b'Setup_BG_', b'MemoEdit_', b'Custom_', b'SysMenu_', b'SCN_', b'SCD_', b'SCE_', b'FL_BG_Top', b'cmps_', b'ErrorDialogBG')):
+                           b'SB_', b'iv_OverlayBG.b15', b'iv_prgbar_', b'Setup_BG_', b'MemoEdit_', b'Custom_', b'SysMenu_', b'SCN_', b'SCD_', b'SCE_', b'FL_BG_Top', b'cmps_', b'ErrorDialogBG')):
             table[key.decode()] = zlib.decompress(data[pos:pos+size])
     return table
 
@@ -51,7 +51,7 @@ for path in sys.argv[2:]:
             buf = list(screen[-256*height*rows:])
             for r in range(rows):
                 blend(buf, pack[f'FL_{style}_ItemBG_{state}.tgf'], 0, r*height)
-                blend(buf, pack[f'FL_{style}_Icon_Folder.tgf'], 4, r*height+1)
+                blend(buf, pack[f'FL_{style}_Icon_Folder.tgf'], 2, r*height+1)
             assert tuple(buf) == unpack_from(f'<{len(buf)}H', actual), (path, style, state)
             actual = actual[len(buf)*2:]
     wall = [32768 | ((v & 0x739c) >> 2) for v in screen]
@@ -159,7 +159,7 @@ for path in sys.argv[2:]:
         for y in range(-8,192,h):
             state = 'Select' if y == h-8 else 'Clear'
             blend(buf, pack[f'FL_{style}_ItemBG_{state}.tgf'], 0, y, max(0,-y), 192-y)
-            blend(buf, pack[f'FL_{style}_Icon_Folder.tgf'], 4, y+1, max(0,-y-1), 191-y)
+            blend(buf, pack[f'FL_{style}_Icon_Folder.tgf'], 2, y+1, max(0,-y-1), 191-y)
         assert tuple(buf) == unpack_from('<49152H',actual), (path,style,'clipped')
         actual = actual[98304:]
     buf = [p | 32768 for p in unpack_from('<49152H', pack['FL_BG_Top.b15'], 8)]
@@ -192,5 +192,24 @@ for path in sys.argv[2:]:
     overlay = [0 if (v & 32767) == 0x03e0 else v | 32768
                for v in unpack_from('<49152H', pack['iv_OverlayBG.b15'], 8)]
     assert tuple(overlay) == unpack_from('<49152H', actual), (path, 'image overlay')
-    assert len(actual) == 98304
+    actual = actual[98304:]
+    for step in range(4):
+        buf = [p | 32768 for p in screen]
+        for y in range(192):
+            for x in range(242, 256):
+                idx = y*256+x
+                buf[idx] = 32768 + sum((7 + (v >> 1) + (v >> 2)) << shift
+                                       for shift in (0,5,10) for v in [(buf[idx] >> shift) & 31])
+        blend(buf, pack['SB_UpBtn_Normal.tgf'], 242, 0)
+        blend(buf, pack['SB_DownBtn_Normal.tgf'], 242, 178)
+        top = 14 + step*72*164//408
+        height = 192*164//408
+        state = 'Press' if step == 3 else 'Normal'
+        blend(buf, pack[f'SB_GripTop_{state}.tgf'], 242, top)
+        for y in range(top+4, top+height-4):
+            blend(buf, pack[f'SB_GripBG_{state}.tgf'], 242, y)
+        blend(buf, pack[f'SB_GripBottom_{state}.tgf'], 242, top+height-4)
+        assert tuple(buf) == unpack_from('<49152H', actual), (path, 'scrollbar', step)
+        actual = actual[98304:]
+    assert not actual
 print('PASS folder, music, movie, bookmark, launcher, clock, long-press, error, confirmation, radio, full-height list, setup, settings, memo, image overlay and system menu pixels for', len(sys.argv)-2, 'skins')

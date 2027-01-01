@@ -36,8 +36,8 @@ int main(void)
     assert(thumb_prepare(0, "ok.nds"));
     assert(!thumb_prepare(0, "ok.nds"));
     thumb_row(s, 0, true, 0);
-    assert(s[260] == 0x801f && s[261] == 0xfc00 && s[262] == 0xffff);
-    assert(s[268] == 0x801f && s[260 + 8 * 256] == 0xfc00);
+    assert(s[258] == 0x801f && s[259] == 0xfc00 && s[260] == 0xffff);
+    assert(s[266] == 0x801f && s[258 + 8 * 256] == 0xfc00);
     for (int i = -34; i < 193; i++) {
         thumb_row(s, i, true, 0);
         thumb_row(s, i, false, 0);
@@ -47,11 +47,11 @@ int main(void)
     memset(s, 0, sizeof screen.pixels);
     thumb_row(s, 0, true, 0);
     thumb_row(s, 0, true, 12);
-    assert(!s[260] && !thumb_prepare(12, "bad.nds"));
+    assert(!s[258] && !thumb_prepare(12, "bad.nds"));
     thumb_reset();
     assert(thumb_prepare(12, "ok.nds"));
     thumb_row(s, 0, false, 12);
-    assert(s[260] == 0x801f && s[260 + 4 * 256] == 0xfc00 && !s[260 + 16]);
+    assert(s[258] == 0x801f && s[258 + 4 * 256] == 0xfc00 && !s[258 + 16]);
 
     unsigned char bmp[62] = {'B',      'M',      62,        [10] = 54,  [14] = 40, [18] = 2,
                              [22] = 1, [26] = 1, [28] = 24, [56] = 255, [57] = 255};
@@ -59,7 +59,7 @@ int main(void)
     assert(picture_preview("small.bmp", s, true, 13));
     assert(s[0] == 0x8000 && s[32 * 256] == 0x801f && s[32 * 256 + 255] == 0xfc00);
     thumb_row(s, 0, true, 13);
-    assert(s[260] == 0x8000 && s[260 + 8 * 256] == 0x801f && s[260 + 8 * 256 + 31] == 0xfc00);
+    assert(s[258] == 0x8000 && s[258 + 8 * 256] == 0x801f && s[258 + 8 * 256 + 31] == 0xfc00);
     assert(picture_preview("small.bmp", s, false, 14));
     assert(s[70 * 256 + 184] == 0x801f && s[70 * 256 + 247] == 0xfc00);
     bmp[19] = 7;

@@ -40,7 +40,7 @@ void thumb_row(uint16_t *dst, int y, bool large, int index)
         if ((unsigned)py >= 192)
             continue;
         for (int x = 0; x < 32; x += step)
-            dst[256 * py + 4 + x / step] = t->pixels[j * 32 + x];
+            dst[256 * py + 2 + x / step] = t->pixels[j * 32 + x];
     }
 }
 

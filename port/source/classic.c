@@ -122,7 +122,7 @@ void classic_row(uint16_t *dst, int y, unsigned kind, bool large, bool selected,
 {
     bool pale = skin_classic_row(dst, y, kind, large, selected, playing);
     unsigned ink = skin_text(pale, kind == 0, selected);
-    int x = large ? 36 : 22, mid = y + (large ? 11 : 3);
+    int x = large ? 36 : 20, mid = y + (large ? 11 : 3);
     int right = 240;
     if (sizes && kind) {
         char size[24];

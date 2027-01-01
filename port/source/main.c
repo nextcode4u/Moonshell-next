@@ -722,7 +722,7 @@ static void classic_list(bool songs)
         if (!songs && !prefs.hide_thumbnails)
             thumb_row(sub, i*pitch - *scroll, large, index);
     }
-    skin_scroll_at(sub, length, rows, selected, 0);
+    skin_scroll_at(sub, length, rows, *scroll, 0);
     selected_row = -2;
 }
 

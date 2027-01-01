@@ -65,7 +65,7 @@ void skin_classic_wall(uint16_t *dst, bool lower);
 bool skin_classic_row(uint16_t *dst, int y, unsigned kind, bool large, bool selected, bool playing);
 bool skin_classic_clock(uint16_t *dst, bool playing, const char *date, const char *time);
 bool skin_system_menu(uint16_t *dst, int selected);
-void skin_scroll_at(uint16_t *dst, int count, int rows, int cursor, int start);
+void skin_scroll_at(uint16_t *dst, int count, int rows, int position, int start);
 int scroll_target_at(int cursor, int count, int rows, int y, int start);
 
 void skin_wall_progress(uint16_t *screen, unsigned pixels);
