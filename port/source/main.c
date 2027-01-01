@@ -3402,6 +3402,9 @@ int main(int argc, char **argv)
                 if (action == PRESS_WAIT) {
                     if (before != file_hold && file_hold % 5 == 0) {
                         draw();
+                } else if ((held & (KEY_L | KEY_R)) == (KEY_L | KEY_R)) {
+                    pending_page = 0;
+                    k &= ~(KEY_L | KEY_R);
                         int pitch = list_pitch(rows);
                         skin_hold(sub, 218, cursor * pitch - scroll_y + pitch / 2, file_hold / 5 - 1);
                     }
