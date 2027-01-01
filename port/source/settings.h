@@ -10,6 +10,8 @@ typedef struct {
     bool double_rows, hide_empty, hide_archive, hide_readonly, hide_covers;
     bool hide_extensions, hide_nds, hide_sizes, hide_thumbnails, lock_folder;
     bool keep_zoom, fast_pan, fast_drag;
+    bool hide_photo_info, hide_photo_controls;
+    unsigned photo_corner, slide_seconds;
     char skin[1024];
 } Preferences;
 extern Preferences prefs;

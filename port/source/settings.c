@@ -59,6 +59,14 @@ static bool load(const char *path, bool apply)
             tmp.music = value;
         else if (!strcmp(line, "boot_check") && value <= 1)
             tmp.boot_check = value;
+        else if (!strcmp(line, "hide_photo_info") && value <= 1)
+            tmp.hide_photo_info = value;
+        else if (!strcmp(line, "hide_photo_controls") && value <= 1)
+            tmp.hide_photo_controls = value;
+        else if (!strcmp(line, "photo_corner") && value <= 4)
+            tmp.photo_corner = value;
+        else if (!strcmp(line, "slide_seconds") && (value == 0 || value == 10 || value == 30 || value == 60))
+            tmp.slide_seconds = value;
         else if (!strcmp(line, "keep_zoom") && value <= 1)
             tmp.keep_zoom = value;
         else if (!strcmp(line, "fast_pan") && value <= 1)
@@ -192,6 +200,7 @@ bool settings_save(void)
                      "hide_extensions=%d\nhide_nds=%d\nhide_sizes=%d\nhide_thumbnails=%d\n"
                      "lock_folder=%d\nstart_recent=%d\nclock_style=%u\nclock_background=%u\n"
                      "clock_twelve=%d\nclock_delay=%u\ncompact_browser=%d\n"
+                     "hide_photo_info=%d\nhide_photo_controls=%d\nphoto_corner=%u\nslide_seconds=%u\n"
                      "keep_zoom=%d\nfast_pan=%d\nfast_drag=%d\n"
                      "boot_check=%d\nmenu_click=%d\nrepeat_setup=%d\nskin=%s\n; end\n",
                      prefs.music, prefs.movie, prefs.order == IN_ORDER, prefs.order, prefs.history,
@@ -200,7 +209,8 @@ bool settings_save(void)
                      prefs.screen_timeout, prefs.hide_extensions, prefs.hide_nds, prefs.hide_sizes,
                      prefs.hide_thumbnails, prefs.lock_folder, prefs.start_recent, prefs.clock_style,
                      prefs.clock_background, prefs.clock_twelve, prefs.clock_delay, prefs.compact_browser,
-                     prefs.keep_zoom, prefs.fast_pan, prefs.fast_drag,
+                     prefs.hide_photo_info, prefs.hide_photo_controls, prefs.photo_corner,
+                     prefs.slide_seconds, prefs.keep_zoom, prefs.fast_pan, prefs.fast_drag,
                      prefs.boot_check, prefs.menu_click, prefs.repeat_setup, prefs.skin);
     if (n < 0 || (size_t)n >= sizeof(text) || strpbrk(prefs.skin, "\r\n"))
         return false;

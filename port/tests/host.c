@@ -347,6 +347,9 @@ int main(int argc, char **argv)
     puts("PASS skin loading and selection highlight");
     assert(settings_setup_needed(false, false));
     assert(!settings_setup_needed(true, false) && !settings_setup_needed(false, true));
+    prefs.hide_photo_info = prefs.hide_photo_controls = true;
+    prefs.photo_corner = 4;
+    prefs.slide_seconds = 30;
     prefs.keep_zoom = prefs.fast_pan = prefs.fast_drag = true;
     prefs.boot_check = prefs.menu_click = true;
     prefs.history = prefs.start_recent = true;
@@ -376,6 +379,8 @@ int main(int argc, char **argv)
     assert(!settings_setup_needed(false, false));
     prefs.repeat_setup = true;
     assert(settings_setup_needed(false, false) && !settings_setup_needed(true, false));
+    prefs.hide_photo_info = prefs.hide_photo_controls = false;
+    prefs.photo_corner = prefs.slide_seconds = 0;
     prefs.keep_zoom = prefs.fast_pan = prefs.fast_drag = false;
     prefs.repeat_setup = prefs.boot_check = prefs.menu_click = false;
     prefs.start_recent = false;
@@ -393,6 +398,8 @@ int main(int argc, char **argv)
     prefs.music = 1;
     settings_load();
     assert(prefs.music == 33 && prefs.language == 3 && prefs.screen_timeout == 10);
+    assert(prefs.hide_photo_info && prefs.hide_photo_controls);
+    assert(prefs.photo_corner == 4 && prefs.slide_seconds == 30);
     assert(prefs.keep_zoom && prefs.fast_pan && prefs.fast_drag);
     assert(prefs.boot_check && prefs.menu_click && !prefs.repeat_setup);
     assert(prefs.start_recent && !prefs.history);
