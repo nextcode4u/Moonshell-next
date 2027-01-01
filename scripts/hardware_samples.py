@@ -185,6 +185,14 @@ def samples(root, long_test=False):
     (root / "27 Mixed scripts.txt").write_text(
         "Café\n日本語\n繁體中文\n简体中文\n한국어\n", encoding="utf-8")
     (root / "28 Chroma.ipk").write_bytes(chroma_book())
+    ffmpeg("-i", wav, "-c:a", "libopus", "-b:a", "64k", root / "29 Channels.opus")
+    # Identical start phase and an integral number of periods per half.
+    # Use a low, constant level so any silence at the join is easy to hear.
+    for i, codec in enumerate(("pcm_s16le", "libmp3lame")):
+        for j, label in enumerate(("First", "Second")):
+            suffix = "wav" if i == 0 else "mp3"
+            ffmpeg("-f", "lavfi", "-i", "aevalsrc=0.04*sin(2*PI*440*t):s=44100:d=4",
+                   "-ac", "2", "-c:a", codec, root / f"{30+i*2+j} {label}.{suffix}")
     lines = [f"Line {n:03} / bookmark test" for n in range(1, 90)]
     (root / "05 Bookmark.txt").write_text("\n".join(lines), encoding="ascii")
     (root / "06 Unicode.txt").write_text("東京 / café\n" + "\n".join(lines),
