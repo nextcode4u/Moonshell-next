@@ -188,9 +188,9 @@ def samples(root, long_test=False):
     ffmpeg("-i", wav, "-c:a", "libopus", "-b:a", "64k", root / "29 Channels.opus")
     # Identical start phase and an integral number of periods per half.
     # Use a low, constant level so any silence at the join is easy to hear.
-    for i, codec in enumerate(("pcm_s16le", "libmp3lame")):
+    formats = (("pcm_s16le", "wav"), ("libmp3lame", "mp3"), ("flac", "flac"), ("libopus", "opus"))
+    for i, (codec, suffix) in enumerate(formats):
         for j, label in enumerate(("First", "Second")):
-            suffix = "wav" if i == 0 else "mp3"
             ffmpeg("-f", "lavfi", "-i", "aevalsrc=0.04*sin(2*PI*440*t):s=44100:d=4",
                    "-ac", "2", "-c:a", codec, root / f"{30+i*2+j} {label}.{suffix}")
     lines = [f"Line {n:03} / bookmark test" for n in range(1, 90)]
