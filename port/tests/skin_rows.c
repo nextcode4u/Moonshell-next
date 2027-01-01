@@ -101,4 +101,6 @@ int main(int argc, char **argv)
     }
     skin_memo_info(screen);
     assert(fwrite(screen, 2, 49152, stdout) == 49152);
+    assert(skin_image_overlay(screen));
+    assert(fwrite(screen, 2, 49152, stdout) == 49152);
 }

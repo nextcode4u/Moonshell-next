@@ -818,7 +818,8 @@ static bool unpack(FILE *f, long length, uint16_t *pair, Art *art)
                                           "TV_Bookmark_LoadBG.b15", "Launch_BGBottom.b15",
                                           "Launch_BGTop.b15", "TV_Bookmark_PreviewBG.b15",
                                           "MemoEdit_BGTop.b15", "MemoEdit_BGBottom.b15",
-                                          "Custom_TopMsg.b15", "Custom_BG.b15"};
+                                          "Custom_TopMsg.b15", "Custom_BG.b15",
+                                          "iv_OverlayBG.b15"};
             for (unsigned j = 0; j < sizeof walls / sizeof *walls; j++)
                 if (dir[name] == strlen(walls[j]) && !memcmp(key, walls[j], dir[name]))
                     setup = PAGE_WALL + j;
@@ -1155,6 +1156,17 @@ bool skin_page(uint16_t *dst, unsigned id)
     for (unsigned i=0;i<PIXELS;i++)
         dst[i] = 0x8000 | half(raw+8+2*i);
     free(raw);
+    return true;
+}
+
+bool skin_image_overlay(uint16_t *screen)
+{
+    if (!skin_page(screen, IMAGE_OVERLAY))
+        return false;
+    // Image View uses green as the transparent color on its own hardware layer.
+    for (unsigned i = 0; i < PIXELS; i++)
+        if (screen[i] == 0x83e0)
+            screen[i] = 0;
     return true;
 }
 

@@ -15,7 +15,7 @@ def assets(path):
         key = data[name+1:name+1+data[name]]
         if key.startswith((b'FL_BG_Bottom', b'FL_Single_', b'FL_Double_', b'MP3Cnt_', b'mp_',
                            b'TV_Bookmark_', b'Launch_Item_', b'FLCLK_', b'LongTap_',
-                           b'Setup_BG_', b'MemoEdit_', b'Custom_', b'SysMenu_', b'SCN_', b'SCD_', b'SCE_', b'FL_BG_Top', b'cmps_', b'ErrorDialogBG')):
+                           b'iv_OverlayBG.b15', b'Setup_BG_', b'MemoEdit_', b'Custom_', b'SysMenu_', b'SCN_', b'SCD_', b'SCE_', b'FL_BG_Top', b'cmps_', b'ErrorDialogBG')):
             table[key.decode()] = zlib.decompress(data[pos:pos+size])
     return table
 
@@ -184,5 +184,8 @@ for path in sys.argv[2:]:
     blend(buf, pack['MemoEdit_FileInfoBG.tgf'], 0, 160)
     assert tuple(buf) == unpack_from('<49152H',actual), (path, 'memo status panel')
     actual = actual[98304:]
-    assert not actual
-print('PASS folder, music, movie, bookmark, launcher, clock, long-press, error, confirmation, radio, full-height list, setup, settings, memo and system menu pixels for', len(sys.argv)-2, 'skins')
+    overlay = [0 if (v & 32767) == 0x03e0 else v | 32768
+               for v in unpack_from('<49152H', pack['iv_OverlayBG.b15'], 8)]
+    assert tuple(overlay) == unpack_from('<49152H', actual), (path, 'image overlay')
+    assert len(actual) == 98304
+print('PASS folder, music, movie, bookmark, launcher, clock, long-press, error, confirmation, radio, full-height list, setup, settings, memo, image overlay and system menu pixels for', len(sys.argv)-2, 'skins')
