@@ -1,6 +1,7 @@
 // Classic single-RIFF AVI. MJPEG or Xvid with optional PCM or constant-rate MP3.
 // Separate cursors let audio prefetch run without moving the video decoder.
 #include "avi.h"
+#include "video_service.h"
 #ifdef MOONSHELL_NEXT
 #include "xvid_video.h"
 #include <nds.h>
@@ -280,7 +281,7 @@ bool avi_draw(FILE *f, unsigned ms, uint16_t *dst, unsigned *pictures, unsigned 
             a.video.number = 1;
             Cursor scan = a.video;
             while (scan.number <= target) {
-                if (!(REG_KEYINPUT & KEY_B))
+                if (!(REG_KEYINPUT & KEY_B) || (!(scan.number % 32) && !movie_service()))
                     return false;
                 Cursor prior = scan;
                 if (!next_packet(f, &scan, false))
@@ -305,6 +306,8 @@ bool avi_draw(FILE *f, unsigned ms, uint16_t *dst, unsigned *pictures, unsigned 
             if (n && !xv_frame(f, a.video.next - n - (n & 1), n, dst))
                 return false;
             a.video.number++;
+            if (a.video.number <= target && !movie_service())
+                return false;
             if (n)
                 (*pictures)++;
         }

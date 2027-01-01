@@ -5,6 +5,7 @@
 #include <nds.h>
 #endif
 #include "avi.h"
+#include "video_service.h"
 #include "planar.h"
 #include "../codecs/vpx/vpx/vpx_decoder.h"
 #include "../codecs/vpx/vpx/vp8dx.h"
@@ -437,6 +438,15 @@ bool mkv_draw(FILE *f, unsigned ms, uint16_t *dst, unsigned *pictures, unsigned 
             while (m.last && !m.video.packets[m.last].key)
                 m.last--;
         }
+        if (i > m.last + 1) {
+            unsigned k = i;
+            while (k > m.last && !m.video.packets[k].key)
+                k--;
+            if (k > m.last) {
+                *skipped += k - m.last;
+                m.last = k;
+            }
+        }
         if (i - m.last > 120)
             return false;
         while (m.last <= i) {
@@ -458,8 +468,11 @@ bool mkv_draw(FILE *f, unsigned ms, uint16_t *dst, unsigned *pictures, unsigned 
             if (m.last++ == i)
                 planar420(img->planes[0], img->planes[1], img->planes[2], img->stride[0],
                           img->stride[1], dst, m.width, m.height);
-            else
+            else {
                 (*skipped)++;
+                if (!movie_service())
+                    return false;
+            }
             (*pictures)++;
         }
         return true;

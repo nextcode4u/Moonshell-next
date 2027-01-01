@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "movie.h"
+#include "video_service.h"
 #include "fv.h"
 #include <strings.h>
 #include "avi.h"
@@ -274,7 +275,7 @@ bool movie_update(unsigned milliseconds)
     return advance(target, false);
 }
 
-static bool seek_poll(void)
+bool movie_service(void)
 {
     // Feed silence instead of repeating a stale audio buffer while searching.
     return (REG_KEYINPUT & KEY_B) && audio_update();
@@ -283,8 +284,14 @@ static bool seek_poll(void)
 bool movie_seek(int seconds)
 {
     if (fast || avi || mp4 || mkv) {
+        bool resume = !paused;
+        if (resume)
+            audio_pause();
         audio_seek(seconds);
-        return !audio_error && movie_update(audio_milliseconds());
+        bool ok = !audio_error && movie_update(audio_milliseconds());
+        if (resume)
+            audio_pause();
+        return ok;
     }
     int target = (int)audio_seconds() + seconds;
     int length = audio_length();
@@ -298,7 +305,7 @@ bool movie_seek(int seconds)
     bool resume = !paused;
     if (resume)
         audio_pause();
-    seek_index.poll = seek_poll;
+    seek_index.poll = movie_service;
     DpgPoint point;
     if (!dpg_find(file, &seek_index, frame, &point) ||
         fseek(file, seek_index.start + point.offset, SEEK_SET))
@@ -317,7 +324,7 @@ bool movie_seek(int seconds)
     // A keyframe can precede the requested time. Decode the intervening pictures
     // without displaying them or waiting for the audio clock to catch up.
     while (index_frame <= frame) {
-        if (!seek_poll() || !advance(frame, true))
+        if (!movie_service() || !advance(frame, true))
             return false;
     }
     if (index_frame != frame + 1)

@@ -18,6 +18,7 @@ void avc_close(void)
     next = 0;
 }
 #include "planar.h"
+#include "video_service.h"
 static bool feed(unsigned len, const MovieSample *s, uint16_t *dst)
 {
     uint8_t *p = packet;
@@ -100,8 +101,11 @@ bool avc_draw(FILE *f, const MovieSample *s, uint16_t *dst, unsigned *pictures, 
         }
         if (!feed(n, s, next == s->number ? dst : NULL))
             return false;
-        if (next != s->number)
+        if (next != s->number) {
             (*skipped)++;
+            if (!movie_service())
+                return false;
+        }
         next++;
         (*pictures)++;
     }
