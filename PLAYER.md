@@ -191,7 +191,11 @@ MP3 and M4A can display the title, artist and an embedded JPEG or PNG. MP3 reads
 
 ### Optional 2.10 settings
 
-The player checks `/moonshell-next/moonshl2.ini` first, then `/moonshl2/moonshl2.ini`. It never writes either file. MP4 is visible by default. To show AAC-LC in 3GP files, add the following to your own INI file.
+The player checks `/moonshell-next/moonshl2.ini` first, then `/moonshl2/moonshl2.ini`. It never writes either file.
+
+The original **SetPassword** utility writes to the second file. If you maintain a separate Next INI, copy the complete `Password` line into its `[System]` section. A valid `StartupButtons` setting takes priority. The original prompt accepts one to eight buttons. A confirms the entry and a mismatch lets you retry. If Next reports an invalid setting, check the INI with the original utility. Both prompts are convenience features and leave the files on the card readable.
+
+MP4 is visible by default. To show AAC-LC in 3GP files, add the following to your own INI file.
 
 ```ini
 [M4APlugin]
@@ -224,6 +228,7 @@ Other optional switches belong in their own sections of the same INI file. Leave
 | TextPlugin | `AlwayUseTextEditor=1` | Open the copy editor when a text file opens. The spelling is intentional. ChildrenMode disables editing. |
 | System | `UseInternalIPK=1` | Use the built-in picture book viewer even with an IPK handler installed. |
 | System | `UseSlot2RAM=1` | On DS or DS Lite with a Slot-1 storage driver, try a compatible RAM expansion for the IPK cache. Off by default. |
+| System | `Password` | Reads the original SetPassword utility's numeric setting. Enter the buttons in order and press A to confirm. START and SELECT can be part of this sequence. |
 | System | `StartupButtons` | Optional Next-only prompt. Enter 4 to 12 uppercase letters from A, B, X, Y, L and R. Press those keys one at a time at startup. START exits. |
 
 **Car playback is opt-in.** Set `CarSupplyMode=1` in `[FileList]` to cycle stereo, left only and right only with SELECT while music plays. Closing the lid or disconnecting external power pauses music and turns off the backlights. Open the lid and restore power or press a key with the lid open to resume. **The console powers off after ten minutes of waiting.** The charger signal and shutdown still need physical tests. Use the normal mode for ordinary lid sleep.
@@ -259,6 +264,8 @@ JPEGs follow EXIF orientation. Leave a JPEG highlighted to see its embedded thum
 Open a compatible `.skn` to try its backgrounds, row graphics and icons. Skins can also supply colors for lists, reader text, bookmarks and the app launcher, the scrollbar, music and video buttons, setup backgrounds and the clock. Missing controls use the built-in layout. Choose Single or Double in the START menu for 18-pixel or 34-pixel rows. The list scrolls to keep the selected row visible. The compact browser retains the header switch with compatible skins. The fallback skin paths are `/moonshell-next/default.skn`, `/fishell2/skins/default.skn` and `/moonshl2/internal/default.skn`.
 
 For an optional startup animation, put your own zlib or palette LZSS16 MoonShell `splash.ani` in `/moonshell-next/`. Next also checks the two original internal folders. Hold a button to skip it. Direct file launches skip the splash.
+
+The internal IPK viewer supports 2.10 CustomJPEG YUV411 pages, including books without thumbnails. If an external viewer is configured, press X at the launch prompt to try the internal one.
 
 ## Text and bookmarks
 

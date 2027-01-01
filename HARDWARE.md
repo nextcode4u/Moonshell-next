@@ -33,6 +33,7 @@ Physical results are still pending. These checks use a separate folder and leave
 | 25 Page recovery | Expect the red and blue checkerboard on page 2/4 and a notice about page 1. R skips page 3 and opens the gray pattern on page 4. L returns to page 2. |
 | 26 Big5 | Choose SELECT → Encoding, select CP950 and confirm with A. Check for 漢字. Choose SELECT → Edit a copy and press START to write a UTF-8 copy. Check the copy after reopening it. |
 | 27 Mixed scripts | With the compact font, check the accented Latin, Japanese, two Chinese lines and Korean. Test both the reader and the editor. |
+| 28 Chroma | Use the internal viewer. Look for orange on the left, gray in the center and blue on the right. Press X for 200%, pan across the squares and press B to return. |
 
 After a playback test, press **B** to stop, open Options, then press **START** for Playback checks. Photograph that screen before starting another track. The longest service gap measures how long the player went between audio updates. A late gap is a warning, not proof of an audible dropout.
 
@@ -84,6 +85,8 @@ Record the card and launcher, then run the same track with SlowDiskAccess disabl
 
 
 ### Additional checks
+
+- On a spare test card, use SetPassword with a known sequence, including a direction. Confirm the active INI in the player guide. Try one wrong sequence followed by A, then the correct one followed by A. Confirm the browser opens without launching a file.
 
 - On file 06, choose SELECT → Edit a copy in classic mode, edit text, then press START. Check that the new UTF-8 copy opens and that the UTF-16 original remains intact.
 - Open file 20 and try seeking forward and backward. Listen for a steady tone.

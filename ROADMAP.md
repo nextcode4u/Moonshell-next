@@ -25,10 +25,10 @@ once the full behavior inventory is available. Keep hardware results separate.
 | Theme | Wallpaper progress during write and verification, indexed and direct wallpaper import, repeat and split snapshots with optional hinge spacing and pastel effects, file and standby clocks, long-press frames, pressed scrollbar, reader, bookmark previews, error dialogs, setup, accessory and media panels, checkboxes and launch confirmation, zlib and palette LZSS16 splash | Setup screens, real palette files, remaining dialogs and whole-screen reference comparison |
 | Playback | Music list shoulder controls, timed UTF-8 LRC text, MP3 Info and Xing, M3U and M3U8 lists, common audio, TTA1 8/16/24-bit input, WMAv1/2 including variable packets, grouped and interleaved payloads, play order | More independent ASF encoders and physical listening tests |
 | Movies | MP2, Vorbis and PCM/float WAV in DPG, DPG0–4 THM0 previews | Remaining encodings and real-time sync on hardware |
-| Images | Touch canvas, upper overview, corner controls, start position, timed slides, EXIF, 50/100/200% zoom, session zoom memory, adjustable pan and drag, large BMP, baseline and progressive JPEG previews, separate DC scans, Adobe CMYK, IPK zoom and damaged-page recovery | More independent IPK samples and exact decoder comparison |
+| Images | Touch canvas, upper overview, corner controls, start position, timed slides, EXIF, 50/100/200% zoom, session zoom memory, adjustable pan and drag, large BMP, baseline and progressive JPEG previews, separate DC scans, Adobe CMYK, IPK zoom, YUV411 decoding and damaged-page recovery | More independent IPK samples and exact decoder comparison |
 | Reader | Classic shortcuts and page progress, eight legacy tables, mixed-script editor copies, exact-width wrapping, 16,384-page limit, touch paging and four bookmark previews | More real documents, missing glyphs and editor coverage |
 | Languages | 184 labels across all 15 choices and mirrored Arabic settings | Untranslated strings, Arabic layout and native review |
-| Preferences | First-run setup, four classic settings categories, browser idle clock and shutdown, 12/24-hour time, clock backgrounds, key repeat, GME filtering and reverb, MIDI, simplified ChildrenMode, optional startup buttons and slow-card buffering | Original password format, ROMEO2, ARM7 logs and real power transitions |
+| Preferences | First-run setup, four classic settings categories, browser idle clock and shutdown, 12/24-hour time, clock backgrounds, key repeat, GME filtering and reverb, MIDI, simplified ChildrenMode, SetPassword and Next startup buttons and slow-card buffering | ROMEO2, ARM7 logs and real power transitions |
 | Utilities | Memo editor and BMP copies, recorder preview, WAV alarm, counter reports and read-only file scan | Real mic and speaker checks, physical disk checks and original Image Viewer 1.2 startup |
 | Launcher | Direct NDS, argv, EXT0, cooperative return, 3 MiB ARM9, 192 KiB ARM7 and 8 MiB NitroFS samples in melonDS | Physical cards, more memory layouts and nonstandard exits |
 | Devices | DS and DSi emulation, optional Slot-2 RAM cache | Physical RAM packs, DLDI and DSi SD, lid, memory and sustained playback |
@@ -101,11 +101,11 @@ Use these IDs in test reports. One successful sample does not establish complete
 
 | ID | Evidence needed |
 |---|---|
-| 01 | Compare complete screens, pressed states, text placement and palette animations with reference captures. |
+| 01 | Both browser row sizes compared in melonDS. Check other screens, pressed states and palette animations on hardware. |
 | 02 | Compare independent variable ASF files, DPG encoders, MIDI banks and game music by ear. |
-| 03 | Verify CustomJPEG YUV411 tile layout with an independent encoder or original decoder. Keep preview fallback until verified. |
+| 03 | YUV411 matched the 2.10 encoder preview on generated tiles. Compare more independently authored books on hardware. |
 | 04 | Check long documents, mixed-script filenames and editor copies with native readers of all 15 languages. |
-| 05 | Verify the original startup password file format and ChildrenMode restrictions against 2.10. |
+| 05 | SetPassword input tested in emulation. Compare ChildrenMode restrictions on hardware. |
 | 06 | Compare original Image Viewer 1.2 startup on a flashcart and direct emulation with matching storage. |
 | 07 | Measure storage stalls, channel balance, microphone, sleep and video drift on both consoles. |
 | 08 | Validate removable Slot-2 hardware, ROMEO2 routing and launcher-specific exit behavior. |

@@ -14,6 +14,16 @@ sh port/tests/run.sh
 
 The host tests need Linux, FFmpeg, Python 3 and C/C++ compilers with AddressSanitizer and UndefinedBehaviorSanitizer. Pass an absolute path to a skin as an optional argument. The tests create temporary files.
 
+## 2.10 reference checks
+
+- **Images.** The [ImageViewer source archive](https://github.com/marcosptf/nintendo-ds-moonshell/tree/8e83862f654b47581720b1f646d63f594f9dba0b/moonshell210stable/misctools/ImageViewer) supplied the reference encoder and preview. The local harness used Free Pascal with a scanline adapter and the bundled C transform with 32-bit integers. Five synthetic patterns at 20 quality settings matched all 409,600 RGB555 pixels. The host suite retains a color ramp check, signed DC tests and damaged input cases. DS and DSi emulation opened a two-page book generated from reference tiles.
+- **Startup.** The [SetPassword sources](https://github.com/marcosptf/nintendo-ds-moonshell/tree/8e83862f654b47581720b1f646d63f594f9dba0b/moonshell210stable/misctools/SetPassword) define the button order and decimal INI format. Stable and Next accepted the same four-button test followed by A in DS mode. Next also accepted a signed eight-button test in DSi mode. The Windows GUI itself was not run.
+- **Skins.** The comparison set includes six bundled browser skins and two extras, MonoBlack and Nekoskin. The two row sizes use a folder-only view. The separate layer suite checks 38 skin files including community examples. Compare the same folder, selection and row size in both players at native resolution. The optional Pillow script checks all 49,152 RGB pixels with no tolerance. For larger captures pass `--origin X Y` for the same screen in both. Live clocks, different help text and the version label will produce real differences.
+
+```sh
+python3 scripts/compare_screens.py original.png next.png
+```
+
 ## Classic music and reading
 
 - DS and DSi emulation both played a temporary card list containing nested WAV files, skipped a hidden folder and returned to the list. The DSi rerun restored the original selection after both shoulders were held. The DS folder test advanced from a short file to a second track.
@@ -285,8 +295,7 @@ Dragging moved the frame and tapping outside it jumped to the selected area.
 A nine-page synthetic IPK in melonDS opened at page two after an unreadable
 first page. R advanced to four and L returned to two. Both used embedded
 previews. The host test also checks a broken later header and stops after
-four failed candidates. This tests recovery only. The native YUV411 tile
-layout remains unverified.
+four failed candidates. The separate YUV411 tests cover native tile decoding.
 
 ## Standby and music controls
 
