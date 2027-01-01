@@ -84,4 +84,8 @@ python3 scripts/verify_kit.py "$tmp/Moonshell-next.zip"
 mkdir -p "$(dirname "$dest")"
 mkdir "$dest"
 cp -r "$tmp/maps" "$tmp/Moonshell-next.zip" "$kit" "$dest/"
+# Offer the stock filename separately. Extracting the standard kit must
+# never overwrite a user's original 2.10 launcher.
+cp "$kit/apps/Moonshell-next/moonshell-next.nds" "$dest/moonshl2.nds"
+cmp "$dest/moonshl2.nds" "$kit/apps/Moonshell-next/moonshell-next.nds"
 echo "Built $dest/Moonshell-next.zip from $revision"

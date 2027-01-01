@@ -3,6 +3,7 @@ import argparse
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path, PurePosixPath
+from struct import unpack_from
 from zipfile import ZipFile
 from codepages import table
 
@@ -29,6 +30,16 @@ def inventory(z):
         names.add(name)
         folded.add(name.casefold())
     return names
+
+
+def check_player(data):
+    """DS and DSi entry points must both be present in the one-file update."""
+    if len(data) < 0x200 or data[0x12] != 2:
+        raise ValueError("Expected a DS and DSi enhanced player")
+    for name, header in (("ARM9", 0x20), ("ARM7", 0x30), ("ARM9i", 0x1c0), ("ARM7i", 0x1d0)):
+        start, _, _, size = unpack_from("<4I", data, header)
+        if start < 0x200 or not size or start + size > len(data):
+            raise ValueError(f"Missing or truncated {name} section")
 
 
 def verify(path):
@@ -59,6 +70,7 @@ def verify(path):
         programs = {n for n in names if n.lower().endswith(".nds")}
         if programs != {"apps/Moonshell-next/" + n for n in PROGRAMS}:
             raise ValueError("Unexpected program list")
+        check_player(kit.read("apps/Moonshell-next/moonshell-next.nds"))
         for name in names - required - programs:
             if not name.startswith(("licenses/", "Moon tests/")) and name != "apps/Moonshell-next/Channel check.argv":
                 raise ValueError(f"Unexpected extra {name}")
