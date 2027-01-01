@@ -87,7 +87,8 @@ dc411 = b''.join(pack('<6h', *((i*8 + 32*j - 128)*32 for j in range(4)), 0, 0)
 plain = bytes(96)
 variants = [book411(dc411, plain), book411(dc411, plain[:-1]),
             book411(dc411, bytes([64])+plain), book411(dc411, plain+b'!'),
-            book411(dc411, bytes([1,127])+plain[1:])]
+            book411(dc411, bytes([1,127])+plain[1:]),
+            book411(dc411, bytes([63])+bytes([100])*63+plain[1:])]
 offset = 516 + 4*len(variants)
 table = bytearray()
 for v in variants:

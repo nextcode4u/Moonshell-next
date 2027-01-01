@@ -46,7 +46,7 @@ static void check_411(void)
 {
     static uint16_t screen[256 * 192];
     FILE *f = fopen("signed.ipk", "rb");
-    assert(f && gallery_count(f) == 5);
+    assert(f && gallery_count(f) == 6);
     IpkBody *body = NULL;
     int w, h;
     uint8_t *preview = gallery_open_page(f, 0, &w, &h, &body);
@@ -63,7 +63,7 @@ static void check_411(void)
             }
     }
     ipk_close(body);
-    for (int i = 1; i < 5; i++) {
+    for (int i = 1; i < 6; i++) {
         body = NULL;
         assert(!gallery_open_page(f, i, &w, &h, &body) && !body);
     }

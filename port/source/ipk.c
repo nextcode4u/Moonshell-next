@@ -192,6 +192,11 @@ static bool decode411(const IpkBody *p, unsigned bytes, uint16_t *dst)
                     axis(v + j, 8, 0);
                 for (int j = 0; j < 64; j += 8)
                     axis(v + j, 1, 6);
+                // A malformed run can amplify far beyond normal 8-bit samples.
+                // Bound the signed RGB conversion before multiplying by 10000.
+                for (int j = 0; j < 64; j++)
+                    if (v[j] < -32768 || v[j] > 32767)
+                        return false;
             }
         }
         int red = 0, green = 0, blue = 0;
