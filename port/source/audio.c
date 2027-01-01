@@ -58,30 +58,13 @@ static bool open_game(FILE *f, const char *ext)
 #include "wave.h"
 #include "../../source/arm9/source/plugin/Sound/libogg/ivorbisfile.h"
 #include <limits.h>
-#define DR_FLAC_IMPLEMENTATION
-#define DR_FLAC_NO_STDIO
-#define DR_FLAC_NO_SIMD
-#define DR_FLAC_NO_OGG
-#include "../dr_libs/dr_flac.h"
+#include "flac_pair.h"
 #undef assert
 #include "global.h"
 #include "synth.h"
 
 static FILE *file;
-static drflac *flac;
-static size_t flac_read(void *f, void *out, size_t count) { return fread(out, 1, count, f); }
-static drflac_bool32 flac_seek(void *f, int offset, drflac_seek_origin origin)
-{
-    return !fseek(f, offset,
-                  origin == DRFLAC_SEEK_SET   ? SEEK_SET
-                  : origin == DRFLAC_SEEK_CUR ? SEEK_CUR
-                                              : SEEK_END);
-}
-static drflac_bool32 flac_tell(void *f, drflac_int64 *cursor)
-{
-    *cursor = ftell(f);
-    return *cursor >= 0;
-}
+static bool flac;
 static OggVorbis_File ogg;
 static bool vorbis;
 static unsigned decoded_frames, channels;
@@ -243,9 +226,9 @@ static unsigned read_source(int16_t *dst, unsigned count)
     }
     if (tta)
         return tta_read(dst, count);
-    if (vorbis || flac) {
-        unsigned got = flac ? drflac_read_pcm_frames_s16(flac, count, dst) : 0;
-        while (!flac && got < count) {
+    if (vorbis) {
+        unsigned got = 0;
+        while (got < count) {
             int section = 0;
             int bytes = ov_read(&ogg, dst + got * channels, (count - got) * channels * 2, &section);
             if (bytes <= 0) {
@@ -351,6 +334,10 @@ void audio_plan(const char *path, int id)
         wave_prepare(&chain, ext && !strcasecmp(ext, ".wav") ? path : NULL, rate, id);
         return;
     }
+    if (flac) {
+        flac_stage(ext && !strcasecmp(ext, ".flac") ? path : NULL, id);
+        return;
+    }
     release_pending();
     if (!trim.length || !ext || strcasecmp(ext, ".mp3") || id < 0)
         return;
@@ -388,6 +375,8 @@ static unsigned buffered(int16_t *dst, unsigned count)
 {
     if (standalone_wave)
         return wave_continue(&chain, &file, &wave, &position, dst, count);
+    if (flac)
+        return flac_continue(&file, &position, &decoded_frames, &chain.changed, dst, count);
     unsigned n = ahead ? ahead_read(ahead, dst, count) : 0;
     if (ahead)
         sample_reserve(&timing, count, n, final_block || (trim.length && !trim_left));
@@ -487,8 +476,8 @@ void audio_close(void)
         tta_close();
     tta = false;
     if (flac) {
-        drflac_close(flac);
-        flac = NULL;
+        flac_end();
+        flac = false;
     }
     if (vorbis)
         ov_clear(&ogg);
@@ -600,18 +589,9 @@ bool audio_music_open(const char *path, bool start_paused)
         }
         tta = true;
     } else if (ext && !strcasecmp(ext, ".flac")) {
-        flac = drflac_open(flac_read, flac_seek, flac_tell, file, NULL);
-        if (!flac || !flac->totalPCMFrameCount || flac->totalPCMFrameCount > UINT_MAX ||
-            flac->sampleRate < 8000 || flac->sampleRate > 48000 || flac->channels < 1 ||
-            flac->channels > 2)
+        if (!flac_begin(file, plugins.accurate_flac, &rate, &decoded_frames))
             goto fail;
-        // A damaged embedded seek table can point at the wrong frame. In
-        // accuracy mode use the decoder's independent frame search instead.
-        if (plugins.accurate_flac)
-            flac->_noSeekTableSeek = 1;
-        rate = flac->sampleRate;
-        channels = flac->channels;
-        decoded_frames = flac->totalPCMFrameCount;
+        flac = true;
     } else if (ext && !strcasecmp(ext, ".ogg")) {
         if (fseek(file, 0, SEEK_END) || !open_ogg(0, ftell(file)))
             goto fail;
@@ -755,7 +735,7 @@ void audio_seek(int seconds)
               : wma           ? wma_seek(position)
               : opus          ? opus_track_seek(position)
               : tta           ? tta_seek(position)
-              : flac          ? drflac_seek_to_pcm_frame(flac, position)
+              : flac          ? flac_jump(position)
               : vorbis        ? !ov_pcm_seek(&ogg, position)
               : mpeg          ? seek_compressed(target)
                               : !fseek(file, wave.start + position * wave.stride, SEEK_SET);
