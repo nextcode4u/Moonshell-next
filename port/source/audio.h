@@ -17,3 +17,5 @@ bool game_step(int delta);
 bool game_extension(const char *ext);
 extern unsigned output_side;
 unsigned audio_peak(unsigned channel);
+void audio_plan(const char *path, int id);
+int audio_changed(void);

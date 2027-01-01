@@ -115,6 +115,8 @@ static bool open_ogg(long offset, long bytes)
     return true;
 }
 static Wave wave;
+static WaveChain chain;
+static bool standalone_wave;
 static struct mad_stream input;
 static struct mad_frame frame;
 static struct mad_synth synth;
@@ -267,12 +269,30 @@ unsigned audio_peak(unsigned channel)
     return value;
 }
 
+void audio_plan(const char *path, int id)
+{
+    if (standalone_wave)
+        wave_prepare(&chain, path, rate, id);
+}
+
+int audio_changed(void)
+{
+    int id = chain.changed - 1;
+    chain.changed = 0;
+    return id;
+}
+
 static unsigned buffered(int16_t *dst, unsigned count)
 {
+    if (standalone_wave)
+        return wave_continue(&chain, &file, &wave, &position, dst, count);
     unsigned n = ahead ? ahead_read(ahead, dst, count) : 0;
     if (ahead && n < count && ahead->head && !final_block)
         timing.refills++;
-    return n == count ? n : n + read_pcm(dst + 2 * n, count - n);
+    if (n < count)
+        n += read_pcm(dst + 2 * n, count - n);
+    position += n;
+    return n;
 }
 
 // Manual mode keeps file access and decoding out of interrupt handlers.
@@ -284,7 +304,7 @@ static mm_word fill(mm_word count, mm_addr buffer, mm_stream_formats format)
     if (!paused && !eof) {
         if (rate <= 32768) {
             got = buffered(buffer, count);
-            position += got;
+
         } else {
             // Maxmod accepts up to 32768 Hz. Average adjacent stereo pairs.
             static int16_t pairs[1024];
@@ -292,7 +312,7 @@ static mm_word fill(mm_word count, mm_addr buffer, mm_stream_formats format)
             while (got < count) {
                 unsigned n = count - got > 256 ? 256 : count - got;
                 unsigned samples = buffered(pairs, n * 2);
-                position += samples;
+
                 for (unsigned i = 0; i + 1 < samples; i += 2) {
                     *dst++ = (pairs[2 * i] + pairs[2 * i + 2]) / 2;
                     *dst++ = (pairs[2 * i + 1] + pairs[2 * i + 3]) / 2;
@@ -325,6 +345,8 @@ void audio_close(void)
 {
     if (running)
         mmStreamClose();
+    wave_cancel(&chain);
+    standalone_wave = false;
     free(ahead);
     ahead = NULL;
     effects = (MusicFX){0};
@@ -477,6 +499,7 @@ bool audio_open(const char *path)
     } else if (ext && !strcasecmp(ext, ".wav")) {
         if (!wave_open(file, &wave))
             goto fail;
+        standalone_wave = true;
         rate = wave.rate;
     } else {
         if (fseek(file, 0, SEEK_END))

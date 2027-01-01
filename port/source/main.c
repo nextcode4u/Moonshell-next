@@ -86,6 +86,7 @@ static int current_cue;
 static unsigned cue_tick;
 static TrackInfo current;
 static int selected_row = -2;
+static int planned_cursor = -1;
 static bool folder_session;
 static unsigned play_order(void)
 {
@@ -1134,6 +1135,8 @@ static void back(void)
     if (queue)
         close_queue();
     if (mode == MUSIC) {
+        planned_cursor = -1;
+        folder_session = false;
         if (plugins.car_supply || prefs.lid_music)
             enableSleep();
         captions_close();
@@ -1543,6 +1546,37 @@ static void queue_input(unsigned k)
     if (queue_cursor >= queue_count)
         queue_cursor = queue_count - 1;
     queue_dirty = true;
+}
+
+static unsigned planned_order;
+static void plan_music(void)
+{
+    if (!prefs.gapless || !count || (planned_cursor == cursor && planned_order == play_order()))
+        return;
+    planned_cursor = cursor;
+    planned_order = play_order();
+    const char *ext = strrchr(items[cursor].name, '.');
+    if (!ext || strcasecmp(ext, ".wav"))
+        return;
+    int next = planned_order == SHUFFLE
+                   ? -1
+                   : next_song(cursor, count, 1, planned_order, false, 0, is_song);
+    const char *suffix = next < 0 ? NULL : strrchr(items[next].name, '.');
+    audio_plan(suffix && !strcasecmp(suffix, ".wav") ? items[next].name : NULL, next);
+}
+
+static void joined_song(int next)
+{
+    if (next < 0 || next >= count)
+        return;
+    cursor = next;
+    planned_cursor = -1;
+    memset(&current, 0, sizeof current);
+    captions_close();
+    timed_text = !prefs.compact_browser && captions_open(items[cursor].name);
+    if (queue)
+        browse_music(queue_all);
+    draw();
 }
 
 static void skip(int step, bool manual)
@@ -3737,7 +3771,12 @@ int main(int argc, char **argv)
                 }
             }
             if (mode == MUSIC) {
-                if (!audio_update()) {
+                plan_music();
+                bool alive = audio_update();
+                int joined = audio_changed();
+                if (joined >= 0)
+                    joined_song(joined);
+                if (!alive) {
                     if (!audio_error && play_order() != ONCE)
                         skip(1, false);
                     else {

@@ -116,3 +116,40 @@ unsigned wave_read(FILE *file, const Wave *w, uint32_t frame, int16_t *dst, unsi
     }
     return done;
 }
+
+void wave_cancel(WaveChain *chain)
+{
+    if (chain->stream)
+        fclose(chain->stream);
+    *chain = (WaveChain){0};
+}
+
+bool wave_prepare(WaveChain *chain, const char *path, unsigned rate, int id)
+{
+    wave_cancel(chain);
+    if (id < 0 || !path)
+        return false;
+    chain->stream = fopen(path, "rb");
+    if (!chain->stream || !wave_open(chain->stream, &chain->next) || chain->next.rate != rate) {
+        wave_cancel(chain);
+        return false;
+    }
+    chain->id = id;
+    return true;
+}
+
+unsigned wave_continue(WaveChain *chain, FILE **file, Wave *wave, unsigned *position, int16_t *dst,
+                       unsigned count)
+{
+    unsigned got = wave_read(*file, wave, *position, dst, count);
+    *position += got;
+    if (got == count || !chain->stream || ferror(*file) || *position != wave->bytes / wave->stride)
+        return got;
+    fclose(*file);
+    *file = chain->stream;
+    chain->stream = NULL;
+    *wave = chain->next;
+    chain->changed = chain->id + 1;
+    *position = wave_read(*file, wave, 0, dst + got * 2, count - got);
+    return got + *position;
+}
