@@ -55,6 +55,8 @@ static const char *tr(Label key) { return translated(prefs.language, key); }
 #include "mix.h"
 #include "pocket.h"
 #include "voice.h"
+#include "spectrum.h"
+extern Spectrum spectrum;
 #include "chapters.h"
 #include "captions.h"
 #include <nds/system_counter.h>
@@ -1204,6 +1206,93 @@ static unsigned mix_row;
 static const char *profile_message;
 static unsigned unlock;
 static bool locked;
+static unsigned scope_style;
+static int follow = -1;
+static void close_scope(void)
+{
+    spectrum.active = false;
+    follow = -1;
+    queue_dirty = true;
+    selected_row = -2;
+    consoleSelect(&bottom);
+    consoleClear();
+}
+static void scope_panel(unsigned k, unsigned tick)
+{
+    if (k & KEY_B) {
+        close_scope();
+        draw();
+        return;
+    }
+    if (k & KEY_START) {
+        close_scope();
+        locked = true;
+        unlock = 0;
+        return;
+    }
+    if (k & KEY_X)
+        scope_style = (scope_style + 1) % 3;
+    if (k & KEY_A)
+        audio_pause();
+    if (k & KEY_Y)
+        follow = -1;
+    int cue = captions_at(audio_milliseconds());
+    if (timed_text && (k & (KEY_UP | KEY_DOWN))) {
+        if (follow < 0)
+            follow = cue < 0 ? 0 : cue;
+        if ((k & KEY_DOWN) && caption_line(follow + 1))
+            follow++;
+        if ((k & KEY_UP) && follow > 0)
+            follow--;
+    }
+    if (timed_text && (k & (KEY_LEFT | KEY_RIGHT)))
+        captions_adjust(k & KEY_LEFT ? -100 : 100);
+    if (!k && tick % 6)
+        return;
+    if (k || !tick) {
+        dmaFillHalfWords(0x9041, sub, 256 * 192 * 2);
+        header(&bottom, "Now playing");
+        consoleSetCursor(&bottom, 1, 3);
+        label(display_name(items[cursor].name), 28);
+        consoleSetCursor(&bottom, 1, 19);
+        printf("A Pause   X Style  B Back\n START Screen off   Hold START\n to unlock");
+    }
+    consoleSelect(&bottom);
+    if (timed_text) {
+        for (int j = -2; j <= 2; j++) {
+            int line = (follow < 0 ? cue : follow) + j;
+            const char *text = caption_line(line);
+            consoleSetCursor(&bottom, 1, 5 + j + 2);
+            printf("                              ");
+            consoleSetCursor(&bottom, 1, 5 + j + 2);
+            consoleSetColor(&bottom, !j ? CONSOLE_YELLOW : CONSOLE_WHITE);
+            if (text)
+                label(text, 28);
+        }
+        consoleSetColor(&bottom, CONSOLE_WHITE);
+        consoleSetCursor(&bottom, 1, 10);
+        printf("Y Follow  L/R pad %+d ms   ", captions_adjust(0));
+    } else {
+        consoleSetCursor(&bottom, 1, 6);
+        printf("%02u:%02u / %02u:%02u   %s   ", audio_seconds() / 60, audio_seconds() % 60,
+               audio_length() / 60, audio_length() % 60, paused ? "Paused" : "Play");
+    }
+    spectrum_update(&spectrum, paused);
+    for (unsigned i = 0; i < BANDS; i++) {
+        unsigned height = spectrum.heights[i];
+        for (unsigned y = 0; y < 60; y++) {
+            bool lit = scope_style == 1   ? y < height && y % 5 != 4
+                       : scope_style == 2 ? (y > 30 - height / 2 && y < 30 + height / 2)
+                                          : y < height;
+            uint16_t color = lit ? RGB15(5 + i, 29 - y / 5, 30 - i) | 0x8000 : 0x9c83;
+            if (scope_style != 2 && y + 1 == spectrum.peaks[i])
+                color = 0xffff;
+            for (unsigned j = 0; j < 12; j++)
+                sub[(149 - y) * 256 + 10 + 15 * i + j] = color;
+        }
+    }
+}
+
 static void mixer_panel(unsigned k, unsigned tick)
 {
     LiveMix *m = &live_mix;
@@ -1327,6 +1416,8 @@ static void back(void)
         log_playback(completed);
         completed = false;
     }
+    spectrum.active = false;
+    follow = -1;
     mixer_open = live_mix.meter = false;
     wake_list();
     wake_controls();
@@ -5138,7 +5229,7 @@ int main(int argc, char **argv)
             } else {
                 supply = (CarSupply){0};
             }
-            if (blank_music && (k || (keysUp() & KEY_LID))) {
+            if (!locked && blank_music && (k || (keysUp() & KEY_LID))) {
                 wake_list();
                 k = 0;
             }
@@ -5209,6 +5300,13 @@ int main(int argc, char **argv)
                 unlock = 0;
             }
             if (locked) {
+                if (!blank_music) {
+                    blank_music = true;
+                    setBrightness(3, -16);
+                    powerOff(PM_BACKLIGHT_TOP | PM_BACKLIGHT_BOTTOM);
+                }
+                if (k & (KEY_L | KEY_R))
+                    audio_volume(k & KEY_L ? -4 : 4);
                 if (keysHeld() & KEY_START) {
                     if (++unlock >= 60) {
                         locked = false;
@@ -5222,6 +5320,19 @@ int main(int argc, char **argv)
                 k = 0;
             }
             k = filter_idle(k);
+            if (mode == MUSIC && queue && !plugins.children && !mixer_open && !spectrum.active &&
+                (keysHeld() & KEY_R) && (k & KEY_SELECT)) {
+                if (!timed_text)
+                    timed_text = captions_open(items[cursor].name);
+                spectrum = (Spectrum){.active = true};
+                music_keys_state = (MusicKeys){0};
+                follow = -1;
+                sample_tick = 0;
+                k = 0;
+            }
+            unsigned scope_key = spectrum.active ? k : 0;
+            if (spectrum.active)
+                k = 0;
             if (mode == MUSIC && queue && !plugins.children && !mixer_open && (k & KEY_X) &&
                 (keysHeld() & KEY_L)) {
                 profile_message = NULL;
@@ -5443,6 +5554,13 @@ int main(int argc, char **argv)
                         back();
                     }
                     draw();
+                    continue;
+                }
+                if (spectrum.active) {
+                    if (blank_music || keysHeld() & KEY_LID)
+                        close_scope();
+                    else
+                        scope_panel(scope_key, sample_tick);
                     continue;
                 }
                 if (mixer_open) {

@@ -1,5 +1,7 @@
 #include "audio_meter.h"
 #include "voice.h"
+#include "spectrum.h"
+Spectrum spectrum;
 #include <nds.h>
 #include <maxmod9.h>
 #include <string.h>
@@ -470,6 +472,8 @@ static mm_word fill(mm_word count, mm_addr buffer, mm_stream_formats format)
         music_process(&effects, buffer, got, prefs.eq, prefs.meters, stream.sampling_rate);
     if (!movie && got)
         mix_pcm(&live_mix, buffer, got, stream.sampling_rate);
+    if (spectrum.active && got)
+        spectrum_push(&spectrum, buffer, got);
     if (output_side && !movie)
         car_channels(buffer, got, output_side);
     if (got < count)
