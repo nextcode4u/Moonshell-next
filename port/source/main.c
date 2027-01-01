@@ -341,7 +341,7 @@ static void open_playlist(const char *name)
     motion = (Flick){0};
     int result;
     unsigned checked = 0;
-    const char *ext = strrchr(name, '.');
+    const char *ext = strrchr(playlist_name, '.');
     static PlaylistState state;
     state = (PlaylistState){.cue = ext && !strcasecmp(ext, ".cue"),
                             .pls = ext && !strcasecmp(ext, ".pls")};
