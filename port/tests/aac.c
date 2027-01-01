@@ -20,6 +20,13 @@ int main(int argc, char **argv)
         assert(aac_open(f, &rate));
         assert(rate == 32000 || rate == 44100);
         assert(aac_length() == 3);
+        JpegSample jpg;
+        if (strstr(argv[i], "motion")) {
+            assert(aac_picture(1000, &jpg) && jpg.number == 10 && jpg.width == 160 &&
+                   jpg.height == 120);
+            assert(aac_picture(0, &jpg) && !jpg.number);
+        } else
+            assert(!aac_picture(0, &jpg));
         TrackInfo info;
         aac_metadata(&info);
         if (strstr(argv[i], "tag")) {

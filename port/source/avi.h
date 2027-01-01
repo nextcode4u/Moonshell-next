@@ -7,3 +7,5 @@ unsigned avi_length(void);
 unsigned avi_read(FILE *f, int16_t *dst, unsigned count);
 bool avi_seek(FILE *f, unsigned sample);
 bool avi_draw(FILE *f, unsigned ms, uint16_t *dst, unsigned *pictures, unsigned *dropped);
+bool mjpeg_draw(FILE *f, unsigned offset, unsigned n, unsigned width, unsigned height,
+                uint16_t *dst, unsigned *pictures);

@@ -39,7 +39,8 @@ unsigned plugin_tracks(const char *ext, unsigned count)
 
 bool plugin_extension(const char *ext)
 {
-    return ext && (!strcasecmp(ext, ".m4a") || (plugins.mp4 && !strcasecmp(ext, ".mp4")) ||
+    return ext && (!strcasecmp(ext, ".m4a") ||
+                   (plugins.mp4 && (!strcasecmp(ext, ".mp4") || !strcasecmp(ext, ".m4v"))) ||
                    (plugins.three_gp && !strcasecmp(ext, ".3gp")));
 }
 

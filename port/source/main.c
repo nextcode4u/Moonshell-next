@@ -1577,10 +1577,19 @@ static void open_item_at(unsigned image_zoom)
             }
             audio_seek(cue_start[cursor]);
         }
-        if (mp4)
-            cover = art_show(item.name, wall, &current, !prefs.hide_covers);
-        if (!prefs.compact_browser && !cover && !tracks && !midi_length())
-            timed_text = captions_open(item.name);
+        JpegSample sample;
+        if (mp4 && !restoring && !*playlist_name && strcasecmp(strrchr(item.name, '.'), ".m4a") &&
+            aac_picture(0, &sample) && movie_open(item.name)) {
+            item.kind = VIDEO;
+            subtitles = subtitle_open(item.name);
+            video_delay = subtitle_delay = video_message_frames = 0;
+            audio_volume((int)prefs.movie - (int)volume);
+        } else {
+            if (mp4)
+                cover = art_show(item.name, wall, &current, !prefs.hide_covers);
+            if (!prefs.compact_browser && !cover && !tracks && !midi_length())
+                timed_text = captions_open(item.name);
+        }
     }
     if (item.kind == IMAGE && !picture_open(item.name, image_zoom)) {
         notice = tr(UI_BAD_PHOTO);

@@ -53,7 +53,8 @@ static int fetch(int64_t offset, void *buffer, size_t n, void *token)
 bool aac_file(const char *ext)
 {
     return ext &&
-           (!strcasecmp(ext, ".m4a") || !strcasecmp(ext, ".mp4") || !strcasecmp(ext, ".3gp"));
+           (!strcasecmp(ext, ".m4a") || (!strcasecmp(ext, ".mp4") || !strcasecmp(ext, ".m4v")) ||
+            !strcasecmp(ext, ".3gp"));
 }
 
 void aac_close(void)
@@ -189,4 +190,34 @@ void aac_metadata(TrackInfo *out)
         out->offset = aac.demux.cover_offset;
         out->bytes = aac.demux.cover_bytes;
     }
+}
+
+// The existing AAC demux owns the sample tables. A second file cursor reads
+// the JPEG payload without invalidating its cached page or audio position.
+bool aac_picture(unsigned ms, JpegSample *out)
+{
+    if (!aac.opened)
+        return false;
+    for (unsigned i = 0; i < aac.demux.track_count; i++) {
+        MP4D_track_t *t = &aac.demux.track[i];
+        if (t->handler_type != MP4D_HANDLER_TYPE_VIDE || t->object_type_indication != 0x6c ||
+            !t->timescale || !t->duration_lo || t->duration_hi || t->sample_count < 2 ||
+            t->duration_lo % t->sample_count ||
+            (uint64_t)(t->duration_lo / t->sample_count) * 15 < t->timescale ||
+            !t->SampleDescription.video.width || !t->SampleDescription.video.height ||
+            t->SampleDescription.video.width > 256 || t->SampleDescription.video.height > 192)
+            continue;
+        // Our memory-constrained minimp4 omits per-sample timestamp arrays.
+        uint64_t frame = (uint64_t)ms * t->timescale / 1000 / (t->duration_lo / t->sample_count);
+        unsigned lo = frame < t->sample_count ? (unsigned)frame : t->sample_count - 1;
+        unsigned size = 0, dts = 0, pts = 0, duration = 0;
+        int sync = 0;
+        uint64_t pos = MP4D_frame_offset(&aac.demux, i, lo, &size, &dts, &pts, &duration, &sync);
+        if (size < 4 || size > 98304 || pos > (uint64_t)aac.size || size > (uint64_t)aac.size - pos)
+            return false;
+        *out = (JpegSample){lo, t->SampleDescription.video.width, t->SampleDescription.video.height,
+                            pos, size};
+        return true;
+    }
+    return false;
 }

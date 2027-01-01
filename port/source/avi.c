@@ -219,12 +219,19 @@ bool avi_draw(FILE *f, unsigned ms, uint16_t *dst, unsigned *pictures, unsigned 
             (*dropped)++;
     }
     unsigned n = a.video.left;
+    return mjpeg_draw(f, a.video.next - n - (n & 1), n, a.width, a.height, dst, pictures);
+}
+bool mjpeg_draw(FILE *f, unsigned offset, unsigned n, unsigned width, unsigned height,
+                uint16_t *dst, unsigned *pictures)
+{
+    if (!width || !height || width > 256 || height > 192)
+        return false;
     if (n < 4 || n > 98304)
         return false;
     uint8_t *src = malloc(n), *rgb = NULL;
     int w, h, ch;
-    if (src && read_at(f, a.video.next - n - (n & 1), src, n) && src[0] == 255 && src[1] == 216 &&
-        stbi_info_from_memory(src, n, &w, &h, &ch) && w == (int)a.width && h == (int)a.height)
+    if (src && read_at(f, offset, src, n) && src[0] == 255 && src[1] == 216 &&
+        stbi_info_from_memory(src, n, &w, &h, &ch) && w == (int)width && h == (int)height)
         rgb = stbi_load_from_memory(src, n, &w, &h, &ch, 3);
     free(src);
     if (!rgb)

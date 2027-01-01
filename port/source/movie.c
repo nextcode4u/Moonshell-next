@@ -5,7 +5,9 @@
 #include "fv.h"
 #include <strings.h>
 #include "avi.h"
-static bool fast, avi;
+#include "aac.h"
+static bool fast, avi, mp4;
+static unsigned next_jpeg;
 #include "dpg_clock.h"
 #include "performance.h"
 #include "dpg_index.h"
@@ -80,6 +82,7 @@ void movie_close(void)
 {
     if (fast)
         fv_close();
+    mp4 = false;
     avi_close();
     avi = false;
     fast = false;
@@ -104,6 +107,11 @@ bool movie_open(const char *path)
     if (!file)
         return false;
     const char *ext = strrchr(path, '.');
+    if (aac_file(ext)) {
+        mp4 = true;
+        next_jpeg = 0;
+        goto display;
+    }
     if (ext && !strcasecmp(ext, ".avi")) {
         if (!avi_open(file))
             goto fail;
@@ -229,6 +237,17 @@ static bool advance(unsigned target, bool seeking)
 
 bool movie_update(unsigned milliseconds)
 {
+    if (mp4) {
+        JpegSample j;
+        if (!aac_picture(milliseconds, &j))
+            return false;
+        if (next_jpeg == j.number + 1)
+            return true;
+        if (j.number > next_jpeg)
+            timing.skipped += j.number - next_jpeg;
+        next_jpeg = j.number + 1;
+        return mjpeg_draw(file, j.offset, j.bytes, j.width, j.height, screen, &timing.pictures);
+    }
     if (avi)
         return avi_draw(file, milliseconds, screen, &timing.pictures, &timing.skipped);
     if (fast)
@@ -247,7 +266,7 @@ static bool seek_poll(void)
 
 bool movie_seek(int seconds)
 {
-    if (fast || avi) {
+    if (fast || avi || mp4) {
         audio_seek(seconds);
         return !audio_error && movie_update(audio_milliseconds());
     }
