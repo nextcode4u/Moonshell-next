@@ -2392,7 +2392,7 @@ static void options(void)
     static Preferences draft;
     draft = prefs;
     const bool compact = prefs.compact_browser;
-    const int tabs = compact ? 3 : 4;
+    const int tabs = 4;
     int tab = 0, current = 0, first = 0;
     bool redraw = true, failed = false, dragging = false;
     uint16_t *background = NULL;
@@ -2441,7 +2441,7 @@ static void options(void)
         if (redraw) {
             header(&bottom, translated(draft.language, UI_OPTIONS));
             consoleSetCursor(&bottom, 21, 0);
-            printf("L/R  %u/3", tab + 1);
+            printf("L/R  %u/4", tab + 1);
             for (int i = 0; i < total; i++) {
                 const char *name = translated(draft.language, labels[i]);
                 char text[12];

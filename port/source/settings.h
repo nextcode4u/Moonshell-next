@@ -12,6 +12,8 @@ typedef struct {
     bool keep_zoom, fast_pan, fast_drag;
     bool hide_photo_info, hide_photo_controls;
     unsigned photo_corner, slide_seconds;
+    bool extra_buffer, resume_music, lid_music, gapless, meters;
+    unsigned eq;
     char skin[1024];
 } Preferences;
 extern Preferences prefs;

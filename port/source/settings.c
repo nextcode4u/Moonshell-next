@@ -55,7 +55,19 @@ static bool load(const char *path, bool apply)
         if (!*s || strspn(s, "0123456789") != strlen(s))
             continue;
         unsigned long value = strtoul(s, NULL, 10);
-        if (!strcmp(line, "music_volume") && value <= 127)
+        if (!strcmp(line, "extra_buffer") && value <= 1)
+            tmp.extra_buffer = value;
+        else if (!strcmp(line, "resume_music") && value <= 1)
+            tmp.resume_music = value;
+        else if (!strcmp(line, "lid_music") && value <= 1)
+            tmp.lid_music = value;
+        else if (!strcmp(line, "gapless") && value <= 1)
+            tmp.gapless = value;
+        else if (!strcmp(line, "meters") && value <= 1)
+            tmp.meters = value;
+        else if (!strcmp(line, "eq") && value <= 3)
+            tmp.eq = value;
+        else if (!strcmp(line, "music_volume") && value <= 127)
             tmp.music = value;
         else if (!strcmp(line, "boot_check") && value <= 1)
             tmp.boot_check = value;
@@ -190,7 +202,7 @@ bool settings_save(void)
 {
     if (mkdir(ROOT, 0777) && errno != EEXIST)
         return false;
-    static char text[1792];
+    static char text[2048];
     int n = snprintf(text, sizeof(text),
                      "; Moonshell-next "
                      "1\nmusic_volume=%u\nmovie_volume=%u\nautoplay=%d\nplay_order=%u\nhistory=%"
@@ -202,6 +214,7 @@ bool settings_save(void)
                      "clock_twelve=%d\nclock_delay=%u\ncompact_browser=%d\n"
                      "hide_photo_info=%d\nhide_photo_controls=%d\nphoto_corner=%u\nslide_seconds=%u\n"
                      "keep_zoom=%d\nfast_pan=%d\nfast_drag=%d\n"
+                     "extra_buffer=%d\nresume_music=%d\nlid_music=%d\ngapless=%d\nmeters=%d\neq=%u\n"
                      "boot_check=%d\nmenu_click=%d\nrepeat_setup=%d\nskin=%s\n; end\n",
                      prefs.music, prefs.movie, prefs.order == IN_ORDER, prefs.order, prefs.history,
                      prefs.show_hidden, prefs.hide_system, prefs.double_rows, prefs.hide_empty,
@@ -211,6 +224,7 @@ bool settings_save(void)
                      prefs.clock_background, prefs.clock_twelve, prefs.clock_delay, prefs.compact_browser,
                      prefs.hide_photo_info, prefs.hide_photo_controls, prefs.photo_corner,
                      prefs.slide_seconds, prefs.keep_zoom, prefs.fast_pan, prefs.fast_drag,
+                     prefs.extra_buffer, prefs.resume_music, prefs.lid_music, prefs.gapless, prefs.meters, prefs.eq,
                      prefs.boot_check, prefs.menu_click, prefs.repeat_setup, prefs.skin);
     if (n < 0 || (size_t)n >= sizeof(text) || strpbrk(prefs.skin, "\r\n"))
         return false;

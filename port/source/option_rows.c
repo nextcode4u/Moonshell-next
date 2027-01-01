@@ -10,22 +10,24 @@ OptionPage option_page(bool compact, int tab)
 {
     static const Label global[] = {UI_LANGUAGE, UI_CLASSIC,    UI_START_RECENT,
                                    UI_NAVIGATE, UI_BOOT_CHECK, UI_CLICK};
-    static const Label list[] = {UI_EXTENSIONS, UI_NDS_FILES, UI_FILE_SIZE,
-                                 UI_THUMBNAILS, UI_HIDDEN,    UI_SYSTEM,
-                                 UI_EMPTY,      UI_READONLY,  UI_ARCHIVE,
-                                 UI_KEEP_ZOOM, UI_FAST_PAN, UI_FAST_DRAG};
+    static const Label list[] = {UI_EXTENSIONS, UI_NDS_FILES, UI_FILE_SIZE, UI_THUMBNAILS,
+                                 UI_HIDDEN,     UI_SYSTEM,    UI_EMPTY,     UI_READONLY,
+                                 UI_ARCHIVE,    UI_KEEP_ZOOM, UI_FAST_PAN,  UI_FAST_DRAG};
     static const Label clock[] = {UI_CLOCK_DELAY, UI_CLOCK_FORMAT, UI_CLOCK_STYLE, UI_CLOCK_BG};
-    static const Label music[] = {UI_ORDER, UI_ART, UI_TIMEOUT};
+    static const Label music[] = {UI_ORDER,       UI_ART,     UI_TIMEOUT, UI_SMOOTH,   UI_CONTINUE,
+                                  UI_HEAR_CLOSED, UI_GAPLESS, UI_METERS,  UI_EQUALIZER};
     static const OptionPage full[] = {PAGE(global), PAGE(list), PAGE(clock), PAGE(music)};
     static const Label general[] = {UI_LANGUAGE, UI_ORDER,    UI_ART,     UI_HIDDEN, UI_SYSTEM,
                                     UI_EMPTY,    UI_READONLY, UI_ARCHIVE, UI_TIMEOUT};
     static const Label files[] = {UI_EXTENSIONS, UI_NDS_FILES, UI_FILE_SIZE,
                                   UI_THUMBNAILS, UI_NAVIGATE,  UI_START_RECENT,
-                                  UI_KEEP_ZOOM, UI_FAST_PAN, UI_FAST_DRAG};
+                                  UI_KEEP_ZOOM,  UI_FAST_PAN,  UI_FAST_DRAG};
     static const Label display[] = {UI_CLOCK_DELAY, UI_CLOCK_FORMAT, UI_CLOCK_STYLE, UI_CLOCK_BG,
                                     UI_CLASSIC,     UI_BOOT_CHECK,   UI_CLICK};
-    static const OptionPage small[] = {PAGE(general), PAGE(files), PAGE(display)};
-    if (tab < 0 || tab >= (compact ? 3 : 4))
+    static const Label audio[] = {UI_SMOOTH,  UI_CONTINUE, UI_HEAR_CLOSED,
+                                  UI_GAPLESS, UI_METERS,   UI_EQUALIZER};
+    static const OptionPage small[] = {PAGE(general), PAGE(files), PAGE(display), PAGE(audio)};
+    if (tab < 0 || tab >= 4)
         return (OptionPage){0};
     return compact ? small[tab] : full[tab];
 }
@@ -34,6 +36,16 @@ OptionPage option_page(bool compact, int tab)
 static bool *flag(Preferences *p, Label id)
 {
     switch (id) {
+    case UI_SMOOTH:
+        return &p->extra_buffer;
+    case UI_CONTINUE:
+        return &p->resume_music;
+    case UI_HEAR_CLOSED:
+        return &p->lid_music;
+    case UI_GAPLESS:
+        return &p->gapless;
+    case UI_METERS:
+        return &p->meters;
     case UI_KEEP_ZOOM:
         return &p->keep_zoom;
     case UI_FAST_PAN:
@@ -88,6 +100,9 @@ void option_change(Preferences *p, Label id, bool reverse)
         return;
     }
     switch (id) {
+    case UI_EQUALIZER:
+        p->eq = cycle(p->eq, 4, reverse);
+        break;
     case UI_CLOCK_DELAY: {
         const unsigned delays[] = {0, 5, 10, 30, 60};
         unsigned i = 0;
@@ -125,13 +140,16 @@ const char *option_value(Preferences *p, Label id, char text[12], int *check)
     bool *value = flag(p, id);
     *check = -1;
     if (value) {
-        *check = id == UI_HIDDEN || id == UI_START_RECENT || id == UI_CLICK || id == UI_BOOT_CHECK
-                     || id == UI_KEEP_ZOOM || id == UI_FAST_PAN || id == UI_FAST_DRAG
+        *check = (id >= UI_SMOOTH && id <= UI_METERS) || id == UI_HIDDEN || id == UI_START_RECENT ||
+                         id == UI_CLICK || id == UI_BOOT_CHECK || id == UI_KEEP_ZOOM ||
+                         id == UI_FAST_PAN || id == UI_FAST_DRAG
                      ? *value
                      : !*value;
         return translated(l, *check ? UI_ON : UI_OFF);
     }
     switch (id) {
+    case UI_EQUALIZER:
+        return (const char *[]){"Flat", "Bass", "Treble", "Voice"}[p->eq % 4];
     case UI_CLOCK_DELAY:
     case UI_TIMEOUT: {
         unsigned seconds = id == UI_CLOCK_DELAY ? p->clock_delay : p->screen_timeout;

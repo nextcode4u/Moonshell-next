@@ -7,7 +7,7 @@ int main(void)
 {
     unsigned seen[LABEL_COUNT] = {0};
     for (int layout = 0; layout < 2; layout++) {
-        int ntabs = layout ? 3 : 4;
+        int ntabs = 4;
         assert(!option_page(layout, ntabs).count && !option_page(layout, -1).count);
         int rows = 0;
         for (int tab = 0; tab < ntabs; tab++) {
@@ -36,7 +36,7 @@ int main(void)
                 }
             }
         }
-        assert(rows == 25);
+        assert(rows == 31);
     }
     for (int i = 0; i < LABEL_COUNT; i++)
         assert(!seen[i] || seen[i] == 3);
@@ -56,6 +56,6 @@ int main(void)
     }
     assert(option_tab_hit(150, 38) == 0 && option_tab_hit(40, 67) == 1);
     assert(option_tab_hit(145, 67) == 2 && option_tab_hit(190, 67) == 3);
-    puts("PASS both options layouts expose the same 25 preferences, reversible changes and touch "
+    puts("PASS both options layouts expose the same 31 preferences, reversible changes and touch "
          "bounds");
 }
