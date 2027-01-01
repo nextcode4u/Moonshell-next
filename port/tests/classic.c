@@ -51,7 +51,8 @@ int main(int argc, char **argv)
             skin_classic_wall(bottom, true);
             classic_help(top, i, false, "sd:/folder", "long document.txt", NULL);
             classic_time(top, 2026, 12, 28, 23, 59, 59, true, false);
-            classic_music(top, i, "file.wav", "", "artist", 60, 120, 32000, 127, true, false);
+            classic_music(top, i, "file.wav", "", "artist", 60, 120, 32000, 127, true, false, false);
+            classic_captions(top, NULL, "sample", "next", -100);
             classic_menu(bottom, i % 6 - 1, i, false);
             classic_quick(bottom, i, i % 4);
             classic_memo(top, i, 1, false, "MoonMemo_sample.bmp", translated(i, UI_SAVED_OK));

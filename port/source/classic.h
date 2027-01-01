@@ -16,9 +16,11 @@ void classic_help(uint16_t *screen, unsigned language, bool child, const char *p
                   const char *name, const char *notice);
 void classic_time(uint16_t *screen, int year, int month, int day, int hour, int minute, int second,
                   bool twelve, bool music);
+void classic_captions(uint16_t *dst, const char *previous, const char *current,
+                      const char *next, int offset);
 void classic_music(uint16_t *dst, unsigned language, const char *filename, const char *title,
                    const char *artist, unsigned seconds, unsigned total, unsigned rate,
-                   unsigned volume, bool paused, bool all);
+                   unsigned volume, bool paused, bool all, bool timed);
 
 int classic_quick_hit(int x, int y);
 void classic_quick(uint16_t *screen, unsigned language, int selection);

@@ -254,9 +254,28 @@ void classic_time(uint16_t *dst, int year, int month, int day, int hour, int min
     }
 }
 
+void classic_captions(uint16_t *dst, const char *previous, const char *current,
+                      const char *next, int offset)
+{
+    for (int i = 256 * 69; i < 256 * 192; i++)
+        dst[i] = 0x8000 | ((dst[i] & 0x739c) >> 2);
+    if (previous)
+        line(dst, 8, 74, 248, 0xce73, &previous, false);
+    if (current) {
+        for (int row = 0; row < 3 && *current; row++)
+            line(dst, 8, 95 + row * 14, 248, 0xffff, &current, false);
+    }
+    if (next)
+        line(dst, 8, 146, 248, 0xce73, &next, false);
+    char text[48];
+    snprintf(text, sizeof text, "R + X/Y    %+d ms", offset);
+    const char *p = text;
+    line(dst, 8, 172, 248, 0xffc0, &p, false);
+}
+
 void classic_music(uint16_t *dst, unsigned language, const char *filename, const char *title,
                    const char *artist, unsigned seconds, unsigned total, unsigned rate,
-                   unsigned volume, bool paused, bool all)
+                   unsigned volume, bool paused, bool all, bool timed)
 {
     skin_classic_wall(dst, false);
     for (int i = 0; i < 256 * 68; i++)
@@ -280,6 +299,8 @@ void classic_music(uint16_t *dst, unsigned language, const char *filename, const
     for (unsigned x = 0; x < 240; x++)
         for (int y = 61; y < 64; y++)
             dst[y * 256 + x + 8] = x < fill ? 0xffff : 0xa108;
+    if (timed)
+        return;
     hint(dst, 82, "A: ", translated(language, paused ? UI_PLAY : UI_PAUSE));
     hint(dst, 97, "B: ", translated(language, UI_STOP));
     hint(dst, 127, "X: ", translated(language, all ? UI_SONGS : UI_FILE_FOLDER));

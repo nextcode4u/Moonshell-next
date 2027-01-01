@@ -42,6 +42,7 @@ static bool memo_name(const char *name);
 static const char *tr(Label key) { return translated(prefs.language, key); }
 #include "sleep_timer.h"
 #include "music_keys.h"
+#include "captions.h"
 #include <nds/system_counter.h>
 #include "reader.h"
 #include "editor.h"
@@ -78,7 +79,9 @@ static bool queue_dirty, queue_all;
 static void restore_bottom(void);
 static PrintConsole top, bottom;
 static u16 *sub, *wall;
-static bool cover, rescan;
+static bool cover, rescan, timed_text;
+static int current_cue;
+static unsigned cue_tick;
 static TrackInfo current;
 static int selected_row = -2;
 
@@ -766,12 +769,17 @@ static void draw(void)
         consoleSelect(&top);
         consoleClear();
         classic_music(wall, prefs.language, display_name(items[cursor].name), current.title,
-                      current.artist, audio_seconds(), audio_length(), rate, volume, paused, queue_all);
+                      current.artist, audio_seconds(), audio_length(), rate, volume, paused, queue_all, timed_text);
         time_t now = time(NULL);
         struct tm *local = localtime(&now);
-        if (local)
+        if (local && !timed_text)
             classic_time(wall, local->tm_year+1900, local->tm_mon+1, local->tm_mday,
                          local->tm_hour, local->tm_min, local->tm_sec, prefs.clock_twelve, true);
+        if (timed_text) {
+            current_cue = captions_at(audio_milliseconds());
+            classic_captions(wall, caption_line(current_cue - 1), caption_line(current_cue),
+                             caption_line(current_cue + 1), captions_adjust(0));
+        }
         if (queue_dirty)
             classic_list(true);
         queue_dirty = false;
@@ -1090,6 +1098,8 @@ static void back(void)
     if (mode == MUSIC) {
         if (plugins.car_supply)
             enableSleep();
+        captions_close();
+        timed_text = false;
         prefs.music = volume;
         skin_draw(wall, false, -1);
         cover = false;
@@ -1387,6 +1397,8 @@ static void open_item_at(unsigned image_zoom)
         }
         if (mp4)
             cover = art_show(item.name, wall, &current, !prefs.hide_covers);
+        if (!prefs.compact_browser && !cover && !tracks && !midi_length())
+            timed_text = captions_open(item.name);
     }
     if (item.kind == IMAGE && !picture_open(item.name, image_zoom)) {
         notice = tr(UI_BAD_PHOTO);
@@ -1533,7 +1545,9 @@ static void music_list_input(unsigned k)
         else
             return;
     } else if (side == KEY_R && k) {
-        if (k & (KEY_LEFT | KEY_RIGHT | KEY_UP | KEY_DOWN)) {
+        if (timed_text && (k & (KEY_X | KEY_Y)))
+            captions_adjust(k & KEY_X ? 100 : -100);
+        else if (k & (KEY_LEFT | KEY_RIGHT | KEY_UP | KEY_DOWN)) {
             unsigned percent = k & (KEY_UP | KEY_DOWN) ? 5 : 1;
             int seconds = ((uint64_t)audio_length() * percent + 99) / 100;
             audio_seek(k & (KEY_LEFT | KEY_UP) ? -seconds : seconds);
@@ -3412,7 +3426,9 @@ int main(int argc, char **argv)
                     draw();
                     continue;
                 }
-                if (second != audio_seconds()) {
+                if (second != audio_seconds() ||
+                    (timed_text && queue && !(++cue_tick % 3) &&
+                     current_cue != captions_at(audio_milliseconds()))) {
                     second = audio_seconds();
                     if (!queue && !midi_length() &&
                         light_refresh(&timing, plugins.slow_disk, plugins.full_draw)) {
