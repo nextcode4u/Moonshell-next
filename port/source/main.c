@@ -55,6 +55,7 @@ static const char *tr(Label key) { return translated(prefs.language, key); }
 #include "mix.h"
 #include "pocket.h"
 #include "voice.h"
+#include "chapters.h"
 #include "captions.h"
 #include <nds/system_counter.h>
 #include "reader.h"
@@ -69,6 +70,7 @@ static Names names_pool;
 static char folder_caption[121];
 static bool mixed, active_mix, completed;
 static Pocket session;
+static unsigned chapter_stop;
 static bool jump_to(unsigned second);
 static bool absolute_item(const char *name, char path[MEDIA_PATH]);
 static unsigned cue_start[99], cue_count;
@@ -1677,6 +1679,7 @@ static void open_item_at(unsigned image_zoom)
     }
     heap_sample();
     loop_start = loop_end = -1;
+    chapter_stop = 0;
     mode = item.kind;
     if (active_mix && (mode == MUSIC || mode == VIDEO))
         folder_session = true;
@@ -1778,7 +1781,7 @@ static void queue_input(unsigned k)
 static unsigned planned_order;
 static void plan_music(void)
 {
-    if (gain_mode || cue_count || loop_start >= 0 || !prefs.gapless || !count ||
+    if (chapter_stop || gain_mode || cue_count || loop_start >= 0 || !prefs.gapless || !count ||
         (planned_cursor == cursor && planned_order == play_order()))
         return;
     planned_cursor = cursor;
@@ -4660,6 +4663,86 @@ static unsigned mark_note(void)
     return id;
 }
 
+static void chapter_menu(const char *path)
+{
+    Chapters *chapters = malloc(sizeof *chapters);
+    if (!chapters)
+        return;
+    unsigned length = audio_length();
+    if (!chapters_load(chapters, path, length)) {
+        chapters->count = 1;
+        chapters->list[0] = (Chapter){0, "Entire track"};
+        if (cue_count && cursor >= 0 && (unsigned)cursor < cue_count) {
+            chapters->count = 0;
+            for (unsigned i = 0; i < cue_count; i++)
+                if (!strcmp(items[i].name, items[cursor].name) && cue_start[i] < length) {
+                    Chapter *ch = &chapters->list[chapters->count++];
+                    ch->second = cue_start[i];
+                    snprintf(ch->title, sizeof ch->title, "Chapter %u", i + 1);
+                }
+            if (!chapters->count) {
+                chapters->count = 1;
+                chapters->list[0] = (Chapter){0, "Entire track"};
+            }
+        }
+    }
+    unsigned row = chapter_at(chapters, audio_seconds());
+    bool redraw = true;
+    for (;;) {
+        if (redraw) {
+            header(&bottom, "Chapters");
+            for (unsigned i = row / 6 * 6; i < chapters->count && i < row / 6 * 6 + 6; i++) {
+                consoleSetCursor(&bottom, 1, 4 + i % 6 * 2);
+                consoleSetColor(&bottom, i == row ? CONSOLE_YELLOW : CONSOLE_WHITE);
+                unsigned t = chapters->list[i].second;
+                printf("%c%u:%02u ", row == i ? '>' : ' ', t / 60, t % 60);
+                label(chapters->list[i].title, 20);
+            }
+            consoleSetColor(&bottom, CONSOLE_WHITE);
+            consoleSetCursor(&bottom, 1, 17);
+            if (chapter_stop)
+                printf("Stop at %u:%02u", chapter_stop / 60, chapter_stop % 60);
+            printf("\n A Jump  B Back\n X Stop after chapter\n Y Cancel stop");
+            redraw = false;
+        }
+        swiWaitForVBlank();
+        audio_update();
+        scanKeys();
+        unsigned k = keysDown() | (keysDownRepeat() & (KEY_UP | KEY_DOWN));
+        if (!k)
+            continue;
+        redraw = true;
+        if (k & KEY_B)
+            break;
+        if (k & KEY_UP)
+            row = row ? row - 1 : chapters->count - 1;
+        if (k & KEY_DOWN)
+            row = (row + 1) % chapters->count;
+        if (k & KEY_Y)
+            chapter_stop = 0;
+        if (k & KEY_X) {
+            unsigned end = row + 1 < chapters->count ? chapters->list[row + 1].second : length;
+            if (end > audio_seconds()) {
+                chapter_stop = end;
+                loop_start = loop_end = -1;
+                planned_cursor = -1;
+                if (mode == MUSIC)
+                    audio_plan(NULL, -1);
+            }
+        }
+        if (k & KEY_A) {
+            unsigned sec = chapters->list[row].second;
+            if (sec >= chapter_stop)
+                chapter_stop = 0;
+            loop_start = loop_end = -1;
+            planned_cursor = -1;
+            jump_to(sec);
+            break;
+        }
+    }
+    free(chapters);
+}
+
 static void playback_marks(void)
 {
     char full[MEDIA_PATH];
@@ -4693,7 +4776,7 @@ static void playback_marks(void)
                 printf(" %s%s", m.label[i], m.voice[i] ? " *" : "");
             }
             printf("\n\n A Jump   X Save   B Back\n Y Set A / B / clear\n L Name    Hold R to "
-                   "record\n SELECT Play note\n");
+                   "record\n SELECT Play note\n START Chapters\n Left -10s    Right +30s\n");
             if (loop_start >= 0)
                 printf(" A %ds ", loop_start);
             if (loop_end >= 0)
@@ -4713,6 +4796,21 @@ static void playback_marks(void)
         message = NULL;
         unsigned now = audio_seconds();
         note_close();
+        if (key & KEY_START) {
+            chapter_menu(path);
+            continue;
+        }
+        if (key & (KEY_LEFT | KEY_RIGHT)) {
+            unsigned to = key & KEY_LEFT ? (now > 10 ? now - 10 : 0) : now + 30;
+            if (to >= audio_length())
+                to = audio_length() - 1;
+            if (!jump_to(to)) {
+                back();
+                notice = tr(UI_BAD_SEEK);
+                return;
+            }
+            continue;
+        }
         if (key & (KEY_L | KEY_R | KEY_SELECT)) {
             if (!m.time[row]) {
                 message = "Save a position first";
@@ -4759,6 +4857,7 @@ static void playback_marks(void)
             if (loop_end >= 0)
                 loop_start = loop_end = -1;
             else if (loop_start < 0) {
+                chapter_stop = 0;
                 loop_start = now;
                 if (mode == MUSIC)
                     audio_plan(NULL, -1);
@@ -5231,6 +5330,14 @@ int main(int argc, char **argv)
                 draw();
                 continue;
             }
+            if ((mode == MUSIC || mode == VIDEO) && chapter_stop && !paused &&
+                audio_milliseconds() / 1000 >= chapter_stop) {
+                chapter_stop = 0;
+                back();
+                notice = tr(UI_TIMER_END);
+                draw();
+                continue;
+            }
             if ((mode == VIDEO || mode == MUSIC) && loop_end >= 0 && !paused &&
                 audio_seconds() >= (unsigned)loop_end) {
                 if (!jump_to(loop_start)) {
@@ -5308,7 +5415,7 @@ int main(int argc, char **argv)
                                  !movie_update(clock > 0 ? (unsigned)clock : 0))) {
                     completed = !playing && !audio_error;
                     notice = playing ? tr(UI_BAD_VIDEO) : audio_error;
-                    if (!playing && !audio_error && mixed && play_order() != ONCE)
+                    if (!chapter_stop && !playing && !audio_error && mixed && play_order() != ONCE)
                         skip(1, false);
                     else
                         back();
@@ -5329,7 +5436,7 @@ int main(int argc, char **argv)
                     alive = false;
                 if (!alive) {
                     completed = !audio_error;
-                    if (!audio_error && play_order() != ONCE)
+                    if (!chapter_stop && !audio_error && play_order() != ONCE)
                         skip(1, false);
                     else {
                         notice = audio_error;

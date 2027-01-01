@@ -151,6 +151,8 @@ cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/mix.c sourc
 (cd "$dir" && ./mix)
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/pcm.c source/wave.c -o "$dir/pcm"
 "$dir/pcm"
+cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/chapters.c source/chapters.c -o "$dir/chapters"
+(cd "$dir" && ./chapters)
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie -DNOTES=\"notes\" tests/voice.c source/voice.c -o "$dir/voicetest"
 (cd "$dir" && ./voicetest)
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DROOT="."' tests/marks.c source/marks.c -o "$dir/marktest"
