@@ -13,6 +13,25 @@ int main(int argc, char **argv)
     unsigned shown = 0, dropped = 0;
     assert(argc == 2);
     FILE *f = fopen(argv[1], "rb");
+    if (strstr(argv[1], "xvid.avi")) {
+        assert(f && avi_open(f) && avi_mp3() && avi_rate() == 32000);
+        FILE *ref = fopen("reference.mp3", "rb");
+        assert(ref);
+        unsigned char a[901], b[901];
+        unsigned total = 0, n;
+        while ((n = avi_bytes(f, a, sizeof a))) {
+            assert(fread(b, 1, n, ref) == n && !memcmp(a, b, n));
+            total += n;
+        }
+        assert(total > 32000 && fgetc(ref) == EOF);
+        assert(avi_seek(f, 32000) && !fseek(ref, 8000, SEEK_SET));
+        assert(avi_bytes(f, a, 901) == 901 && fread(b, 1, 901, ref) == 901 && !memcmp(a, b, 901));
+        avi_close();
+        fclose(ref);
+        fclose(f);
+        puts("PASS Xvid AVI packet boundaries, MP3 bytes and constant-rate seeking");
+        return 0;
+    }
     if (strstr(argv[1], ".webm")) {
         assert(f && mkv_open(f));
         assert(mkv_rate() == 24000 && mkv_length() == 240000);

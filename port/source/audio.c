@@ -159,10 +159,11 @@ static bool decode(void)
             if (keep)
                 memmove(compressed, input.next_frame, keep);
             unsigned n = MP3_WINDOW - keep;
-            if (movie && n > remaining)
+            if (movie && !avi && n > remaining)
                 n = remaining;
-            unsigned bytes = keep + fread(compressed + keep, 1, n, file);
-            if (movie)
+            unsigned bytes = keep + (avi ? avi_bytes(file, compressed + keep, n)
+                                         : fread(compressed + keep, 1, n, file));
+            if (movie && !avi)
                 remaining -= bytes - keep;
             if (ferror(file)) {
                 audio_error = "Audio read failed";
@@ -393,9 +394,10 @@ int audio_changed(void)
 static unsigned buffered(int16_t *dst, unsigned count)
 {
     if (fast_video) {
-        unsigned n = mkv   ? mkv_read(file, dst, count)
-                     : avi ? avi_read(file, dst, count)
-                           : fv_audio(file, dst, count);
+        unsigned n = avi && avi_mp3() ? read_source(dst, count)
+                     : mkv            ? mkv_read(file, dst, count)
+                     : avi            ? avi_read(file, dst, count)
+                                      : fv_audio(file, dst, count);
         position += n;
         return n;
     }
@@ -598,6 +600,11 @@ bool audio_music_open(const char *path, bool start_paused)
         movie = avi = fast_video = true;
         rate = avi_rate();
         decoded_frames = avi_length();
+        if (avi_mp3()) {
+            reset_decoder();
+            if (!decode() || frame.header.layer != MAD_LAYER_III)
+                goto fail;
+        }
     } else if (ext && !strcasecmp(ext, ".fv")) {
         if (!fv_length())
             goto fail;
@@ -802,6 +809,26 @@ static bool seek_compressed(unsigned target)
     return true;
 }
 
+static bool seek_avi(unsigned sample)
+{
+    if (!avi_mp3())
+        return avi_seek(file, sample);
+    unsigned pre = sample > rate / 2 ? rate / 2 : sample;
+    if (!avi_seek(file, sample - pre))
+        return false;
+    reset_decoder();
+    if (!decode())
+        return false;
+    while (pre >= synth.pcm.length) {
+        if (!synth.pcm.length)
+            return false;
+        pre -= synth.pcm.length;
+        if (!decode())
+            return false;
+    }
+    pcm_index = pre;
+    return true;
+}
 void audio_seek(int seconds)
 {
     int target = (int)audio_seconds() + seconds;
@@ -822,7 +849,7 @@ void audio_seek(int seconds)
     seek_floor = position;
     bool ok = wv                ? wv_seek(position)
               : mkv             ? mkv_seek(position)
-              : avi             ? avi_seek(file, position)
+              : avi             ? seek_avi(position)
               : fast_video      ? fv_seek(file, target, &position)
               : container_audio ? aac_seek(target)
               : tracker         ? tracker_seek(target)
