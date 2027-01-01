@@ -15,19 +15,19 @@ The 30-minute DPG clock and seek checks pass locally. Continuous playback on a c
 
 ## 2.10 acceptance checklist
 
-The target is 98% of agreed behaviors. All 42 original INI keys pass parser tests. Overall 2.10 parity remains unverified.
+The target is 99% of agreed behaviors. All 42 original INI keys pass parser tests. Overall 2.10 parity remains unverified.
 These groups have different scopes. Count individual reference comparisons
 once the full behavior inventory is available. Keep hardware results separate.
 
 | Area | Checked locally | Still open |
 |---|---|---|
-| Browser | Full-height scrolling list, START and SELECT menus, playback in the browser, optional startup history, filter recovery, upper-screen browsing, flick scrolling, natural ordering, screenshots, 1,000 files on fragmented images | Slow physical card latency and larger real libraries |
+| Browser | Hold A or stylus for file options, idle row previews in both sizes, full-height scrolling list, START and SELECT menus, playback in the browser, optional startup history, filter recovery, upper-screen browsing, flick scrolling, natural ordering, screenshots, 1,000 files on fragmented images | Slow physical card latency and larger real libraries |
 | Theme | Indexed and direct wallpaper import, repeat and split snapshots with optional hinge spacing and pastel effects, file and standby clocks, long-press frames, pressed scrollbar, reader, bookmark previews, error dialogs, setup, accessory and media panels, checkboxes and launch confirmation, zlib and palette LZSS16 splash | Setup screens, real palette files, remaining dialogs and whole-screen reference comparison |
 | Playback | MP3 Info and Xing, M3U and M3U8 lists, common audio, TTA1 8/16/24-bit input, WMAv1/2 including variable packets, grouped and interleaved payloads, play order | More independent ASF encoders and physical listening tests |
 | Movies | MP2, Vorbis and PCM/float WAV in DPG, DPG0–4 THM0 previews | Remaining encodings and real-time sync on hardware |
-| Images | EXIF, 50/100/200% zoom, session zoom memory, adjustable pan and drag, large BMP, baseline and progressive JPEG previews, separate DC scans, Adobe CMYK, IPK zoom and damaged-page recovery | More independent IPK samples and exact decoder comparison |
+| Images | Touch canvas, upper overview, corner controls, start position, timed slides, EXIF, 50/100/200% zoom, session zoom memory, adjustable pan and drag, large BMP, baseline and progressive JPEG previews, separate DC scans, Adobe CMYK, IPK zoom and damaged-page recovery | More independent IPK samples and exact decoder comparison |
 | Reader | Eight legacy tables, mixed-script editor copies, exact-width wrapping, 16,384-page limit, touch paging and four bookmark previews | More real documents, missing glyphs and editor coverage |
-| Languages | 180 labels across all 15 choices and mirrored Arabic settings | Untranslated strings, Arabic layout and native review |
+| Languages | 184 labels across all 15 choices and mirrored Arabic settings | Untranslated strings, Arabic layout and native review |
 | Preferences | First-run setup, four classic settings categories, browser idle clock and shutdown, 12/24-hour time, clock backgrounds, key repeat, GME filtering and reverb, MIDI, simplified ChildrenMode, optional startup buttons and slow-card buffering | Original password format, ROMEO2, ARM7 logs and real power transitions |
 | Utilities | Memo editor and BMP copies, recorder preview, WAV alarm, counter reports and read-only file scan | Real mic and speaker checks, physical disk checks and original Image Viewer 1.2 startup |
 | Launcher | Direct NDS, argv, EXT0, cooperative return, 3 MiB ARM9, 192 KiB ARM7 and 8 MiB NitroFS samples in melonDS | Physical cards, more memory layouts and nonstandard exits |

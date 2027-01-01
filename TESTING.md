@@ -14,6 +14,12 @@ sh port/tests/run.sh
 
 The host tests need Linux, FFmpeg, Python 3 and C/C++ compilers with AddressSanitizer and UndefinedBehaviorSanitizer. Pass an absolute path to a skin as an optional argument. The tests create temporary files.
 
+## Classic browser and pictures
+
+- In melonDS, both DS and DSi modes displayed row previews. DS mode also showed the zoom chooser on holding A, opened a picture with a short press and returned to the list with B.
+- The DS run covered shoulder-assisted dragging, switching pictures, opening options from the corner, canceling, setting a wallpaper and a 10-second slideshow that stopped on the last image. The French DSi run saved hidden controls and file information settings.
+- The skin comparison includes the keyed image overlay across 36 local skins. These checks cover individual layers. Full screens and touch calibration still need console comparisons.
+
 ## Local test kit
 
 Run `bash scripts/build_test.sh` in a complete Git checkout with BlocksDS 2.1.0, GCC, Python 3, zip and unzip. The script exports HEAD, runs the host suite, rebuilds all four targets and compares the compiled ARM7 with the SDK core. It keeps link maps and the diagnostic outside the installable ZIP. Uncommitted changes are excluded.
@@ -58,7 +64,7 @@ Tested 29 skin files from 28 entries in the [Kernel Themes collection](https://t
 
 - An authored NDS probe launched from both a DLDI image and DSi SD in melonDS. A separate TXT handler received two arguments, read the file with a space in its name and found the short alias in the generated EXT0 record. A second player launched by full path opened the storage probe and returned to the player on START in both modes.
 - Tested accessory paging with six entries, including touch selection. The Japanese menu launched the alarm in Japanese. The reader saved page five in the second slot, moved away and restored it. The host skin tests include the original FishShell default, six Stable skins and synthetic partial packs. The original zlib startup file decoded in the host suite.
-- The host label checks cover 180 entries in 15 profiles. The controls use eight-pixel tiles. Screenshot checks included both Chinese variants, Japanese, Korean, Russian and Arabic. These checks do not establish native translation quality.
+- The host label checks cover 184 entries in 15 profiles. The controls use eight-pixel tiles. Screenshot checks included both Chinese variants, Japanese, Korean, Russian and Arabic. These checks do not establish native translation quality.
 - Four WMAv1/2 fixtures cover mono at 22,050 Hz and 32 kbps and stereo at 44,100 Hz and 128 kbps. Tests check output length, channel duplication, tone frequency, seeking and truncated input. DS emulation ran mono WMAv1 and stereo WMAv2 without late service intervals in the short samples. These tests do not verify audible quality.
 - TTA tests now cover 24 combinations of bit depth, sample rate and channel count. They compare the 16-bit output with FFmpeg including ten seeks per input.
 

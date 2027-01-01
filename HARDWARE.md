@@ -100,7 +100,7 @@ Record the card and launcher, then run the same track with SlowDiskAccess disabl
 ### New compatibility checks
 
 1. In the storage probe press L. Check that the 32-bit and 16-bit reads both finish using the included pattern. If the first read fails, compare the pattern with the original archive before diagnosing the card.
-2. Hold file 06 until the indicator fills, then release. Check encoding selection and B to cancel. Repeat on file 16 for zoom and file 12 for paused video. Drag instead of holding and confirm no menu appears.
+2. Test both a stylus hold and holding A in the classic list. Hold file 06 until the indicator fills, then release. Check encoding selection and B to cancel. Repeat on file 16 for zoom and file 12 for paused video. Drag instead of holding and confirm no menu appears.
 3. With a complete skin, check the browser clock, selected file, thumbnail and scrollbar in both row sizes. Test `VRAMCacheEnabled` at 0 and 1.
 4. With `SlowDiskAccess=1`, play file 22, seek, pause and resume. Stop and save a report. Compare with the default on the same card.
 5. Only on a test card, enable car playback explicitly. Use file 22 to check SELECT channel switching. Verify the pause state survives lid changes and reconnection. Expect shutdown if left in the waiting state for ten minutes. Remove the option afterwards.
@@ -118,7 +118,8 @@ Record the card and launcher, then run the same track with SlowDiskAccess disabl
 - Play a WAV with no cover. Check the current track marker, pause with A, then press Y and verify the list clears. B stops playback.
 - In Options, turn off Classic browser under Global and save. Check the compact layout, then restore the classic view.
 - Enable Remember zoom, press X on a picture and change pictures with R. Check for 200% with a centered view. Compare normal and fast panning and dragging.
-- Zoom a large picture with X. Touch just inside a corner of the yellow frame. Check that the picture stays still until you drag. Tap outside the frame, drag past the overview edge, then use the D-pad. Check that the outline follows the upper screen. Return to Fit and check that the overview disappears.
+- In the classic viewer, press X and drag. Hold L while dragging and release it. Check that the picture stays on the same page. Tap the lower right corner, select a start corner and a 10-second interval, then apply. Check the next picture and the end of the folder. Disable slides and controls. Reopen options with SELECT and restore controls.
+- In the compact viewer, zoom a large picture with X. Touch just inside a corner of the yellow frame. Check that the picture stays still until you drag. Tap outside the frame, drag past the overview edge, then use the D-pad. Check that the outline follows the upper screen. Return to Fit and check that the overview disappears.
 - Open file 02 and press START, then A. Return to the list and check both screens. Restart the player, check the wallpaper again, then use START → Restore wallpaper → A. Verify your original image is intact. Repeat with Y twice for Span + 72 px. Tap Bottom and check that only the lower panel lightens.
 
 ### Memo and settings
