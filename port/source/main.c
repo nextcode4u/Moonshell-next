@@ -4442,6 +4442,21 @@ static void inspect_media(void)
     } while (!(keysDown() & (KEY_A | KEY_B)));
 }
 
+static void home_tabs(unsigned page)
+{
+    static const char *nav[] = {"Resume", "Queue", "Top", "Albums"};
+    consoleSelect(&bottom);
+    consoleClear();
+    for (unsigned i = 0; i < 4; i++) {
+        control_box(i * 64 + 2, 3, 60, 18, i == page ? 0xa9a7 : 0x98e4);
+        if (i == page)
+            control_box(i * 64 + 8, 20, 48, 2, 0xfec5);
+        consoleSetCursor(&bottom, i * 8 + (8 - strlen(nav[i])) / 2, 1);
+        consoleSetColor(&bottom, i == page ? CONSOLE_LIGHT_CYAN : CONSOLE_WHITE);
+        printf("%s", nav[i]);
+    }
+    consoleSetColor(&bottom, CONSOLE_WHITE);
+}
 static void listen_home(unsigned page)
 {
     if (!allowed_library()) {
@@ -4454,6 +4469,8 @@ static void listen_home(unsigned page)
     const char *msg = NULL;
     unsigned ids[PLAYS];
     unsigned n = 0;
+    char *undo = NULL;
+    unsigned undo_row = 0, old_index = 0, old_position = 0, old_bytes = 0, old_stamp = 0;
     for (;;) {
         if (redraw) {
             n = 0;
@@ -4481,7 +4498,7 @@ static void listen_home(unsigned page)
             skin_draw(sub, true, -1);
             classic_dim(sub);
             header(&top, names[page]);
-            header(&bottom, names[page]);
+            home_tabs(page);
             consoleSelect(&top);
             if (n) {
                 Played *r = page == 1 ? NULL : &session.recent[ids[row]];
@@ -4497,11 +4514,17 @@ static void listen_home(unsigned page)
                 label(tags.album, 29);
                 unsigned sec = r ? r->second : row == session.index ? session.second : 0;
                 consoleSetCursor(&top, 1, 11);
+                if (r && r->length && sec) {
+                    unsigned progress = (uint64_t)sec * 224 / r->length;
+                    for (unsigned y = 102; y < 106; y++)
+                        for (unsigned x = 0; x < 224; x++)
+                            wall[256 * y + 16 + x] = x < progress ? 0xfec5 : 0xa0c4;
+                }
                 if (sec)
                     printf("%u:%02u  ", sec / 60, sec % 60);
                 if (r) {
                     if (r->plays)
-                        printf("%lu plays", (unsigned long)r->plays);
+                        printf("%lu %s", (unsigned long)r->plays, r->plays==1?"play":"plays");
                     else if (r->length)
                         printf("of %lu:%02lu", (unsigned long)r->length / 60,
                                (unsigned long)r->length % 60);
@@ -4516,8 +4539,13 @@ static void listen_home(unsigned page)
                 printf(" Play a track to begin.");
             consoleSelect(&bottom);
             for (unsigned i = row / 6 * 6; i < n && i < row / 6 * 6 + 6; i++) {
-                consoleSetCursor(&bottom, 1, 4 + i % 6 * 2);
-                consoleSetColor(&bottom, i == row ? CONSOLE_YELLOW : CONSOLE_WHITE);
+                unsigned y = 4 + i % 6 * 2;
+                if (i == row) {
+                    control_box(5, y * 8 - 3, 246, 14, 0x94e2);
+                    control_box(5, y * 8 - 3, 3, 14, 0xfec5);
+                }
+                consoleSetCursor(&bottom, 1, y);
+                consoleSetColor(&bottom, i == row ? CONSOLE_LIGHT_CYAN : CONSOLE_WHITE);
                 putchar(i == row ? '>' : ' ');
                 label(display_name(page == 1 ? session.queue.path[i] : session.recent[ids[i]].path),
                       28);
@@ -4526,10 +4554,14 @@ static void listen_home(unsigned page)
             consoleSetCursor(&bottom, 1, 17);
             if (msg)
                 label(msg, 29);
+            else if (undo && page == 1)
+                printf("Y Undo removal");
+            else if (n)
+                printf("%u of %u", row + 1, n);
             consoleSetCursor(&bottom, 1, 19);
             printf("L/R Page  A Play  B Close\n X %s\n Y %s    START Albums\n SELECT Startup",
                    page == 1 ? "Remove   Left/right Move" : "Forget",
-                   page == 1 ? "Restart" : "Queue");
+                   page == 1 ? (undo ? "Undo" : "Restart") : "Queue");
             redraw = false;
         }
         swiWaitForVBlank();
@@ -4539,6 +4571,45 @@ static void listen_home(unsigned page)
             continue;
         redraw = true;
         msg = NULL;
+        if (k & KEY_TOUCH) {
+            touchPosition pt;
+            touchRead(&pt);
+            if (pt.py < 25) {
+                unsigned tab = pt.px / 64;
+                if (tab == 3)
+                    k = KEY_START;
+                else {
+                    page = tab;
+                    row = page == 1 ? session.index : 0;
+                    continue;
+                }
+            } else if (pt.py >= 28 && pt.py < 124) {
+                unsigned tapped = (row / 6) * 6 + (pt.py - 28) / 16;
+                if (tapped >= n)
+                    continue;
+                if (row != tapped) {
+                    row = tapped;
+                    continue;
+                }
+                k = KEY_A;
+            } else
+                continue;
+        }
+        if (k & KEY_Y && page == 1 && undo) {
+            if (pocket_append(&session, "/", undo, false)) {
+                pocket_move(&session, session.queue.count - 1, undo_row);
+                session.index = old_index;
+                session.second = old_position;
+                session.bytes = old_bytes;
+                session.stamp = old_stamp;
+                row = undo_row;
+                free(undo);
+                undo = NULL;
+                msg = "Restored";
+            } else
+                msg = tr(UI_FULL);
+            continue;
+        }
         if (k & KEY_SELECT) {
             prefs.player_home = !prefs.player_home;
             if (!settings_save()) {
@@ -4568,12 +4639,25 @@ static void listen_home(unsigned page)
         else if (page == 1 && (k & (KEY_LEFT | KEY_RIGHT))) {
             int to = (int)row + ((k & KEY_LEFT) ? -1 : 1);
             if (to >= 0 && (unsigned)to < n) {
+                free(undo);
+                undo = NULL;
                 pocket_move(&session, row, to);
                 row = to;
                 active_mix = false;
             }
         } else if (k & KEY_X) {
             if (page == 1) {
+                free(undo);
+                undo = strdup(session.queue.path[row]);
+                if (!undo) {
+                    msg = tr(UI_FULL);
+                    continue;
+                }
+                undo_row = row;
+                old_index = session.index;
+                old_position = session.second;
+                old_bytes = session.bytes;
+                old_stamp = session.stamp;
                 pocket_remove(&session, row);
                 active_mix = false;
             } else
@@ -4581,6 +4665,8 @@ static void listen_home(unsigned page)
         } else if (page != 1 && (k & KEY_Y)) {
             if (pocket_append(&session, "/", session.recent[ids[row]].path, false)) {
                 active_mix = false;
+                free(undo);
+                undo = NULL;
                 msg = "Added";
             } else
                 msg = tr(UI_FULL);
@@ -4612,6 +4698,7 @@ static void listen_home(unsigned page)
             break;
         }
     }
+    free(undo);
     if (!pocket_store(&session))
         notice = tr(UI_SAVE_ERR);
     if (mode == FOLDER) {
