@@ -344,17 +344,17 @@ void picture_close(void)
     videoSetMode(MODE_0_2D);
 }
 
-static bool thumbnail(FILE *f, unsigned bytes, uint16_t *dst, bool mp4)
+static bool thumbnail_data(FILE *f, unsigned bytes, uint16_t *dst, bool mp4, unsigned char *data)
 {
     if (!bytes || bytes > 512 * 1024)
         return false;
-    unsigned char *src = malloc(bytes);
+    unsigned char *src = data ? data : malloc(bytes);
     if (!src)
         return false;
     int w, h, c;
     unsigned char *rgb = NULL;
-    if (fread(src, 1, bytes, f) == bytes && stbi_info_from_memory(src, bytes, &w, &h, &c) &&
-        w > 0 && h > 0) {
+    if ((data || fread(src, 1, bytes, f) == bytes) &&
+        stbi_info_from_memory(src, bytes, &w, &h, &c) && w > 0 && h > 0) {
         if (src[0] == 0xff && bytes >= 2 && src[1] == 0xd8 && (w > 384 || h > 384)) {
             rgb = jpeg_reduced(NULL, src, bytes, &w, &h);
             if (rgb)
@@ -398,11 +398,16 @@ bool art_show(const char *path, uint16_t *dst, TrackInfo *info, bool show_cover)
             if (!mp4)
                 id3_scan(f, info, show_cover);
             bool ok = info->bytes && !fseek(f, info->offset, SEEK_SET) &&
-                      thumbnail(f, info->bytes, dst, mp4);
+                      thumbnail_data(f, info->bytes, dst, mp4, NULL);
             fclose(f);
             if (ok)
                 return true;
         }
+    }
+    if (!mp4 && ext && strcasecmp(ext, ".mp3")) {
+        unsigned char *pic = tags_read(path, info, show_cover);
+        if (pic && thumbnail_data(NULL, info->bytes, dst, true, pic))
+            return true;
     }
     if (!show_cover)
         return false;
@@ -418,7 +423,7 @@ bool art_show(const char *path, uint16_t *dst, TrackInfo *info, bool show_cover)
         if (!fseek(f, 0, SEEK_END)) {
             long size = ftell(f);
             rewind(f);
-            ok = size > 0 && thumbnail(f, size, dst, false);
+            ok = size > 0 && thumbnail_data(f, size, dst, false, NULL);
         }
         fclose(f);
         if (ok)

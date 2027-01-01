@@ -116,7 +116,9 @@ void id3_scan(FILE *f, TrackInfo *info, bool read_cover)
         bool art = read_cover && !(v22 ? memcmp(head, "PIC", 3) : memcmp(head, "APIC", 4));
         bool title = !(v22 ? memcmp(head, "TT2", 3) : memcmp(head, "TIT2", 4));
         bool artist = !(v22 ? memcmp(head, "TP1", 3) : memcmp(head, "TPE1", 4));
-        if ((art || title || artist) && (v22 || !head[9])) {
+        bool album = !(v22 ? memcmp(head, "TAL", 3) : memcmp(head, "TALB", 4));
+        bool genre = !(v22 ? memcmp(head, "TCO", 3) : memcmp(head, "TCON", 4));
+        if ((art || title || artist || album || genre) && (v22 || !head[9])) {
             unsigned char prefix[512];
             unsigned n = len > sizeof(prefix) ? sizeof(prefix) : len;
             long pos = ftell(f);
@@ -125,7 +127,11 @@ void id3_scan(FILE *f, TrackInfo *info, bool read_cover)
             if (art)
                 picture_frame(info, prefix, n, len, pos, v22);
             else
-                text_frame(title ? info->title : info->artist, prefix, n);
+                text_frame(title    ? info->title
+                           : artist ? info->artist
+                           : album  ? info->album
+                                    : info->genre,
+                           prefix, n);
             if (fseek(f, pos + len, SEEK_SET))
                 return;
         } else if (fseek(f, len, SEEK_CUR))

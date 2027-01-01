@@ -3447,6 +3447,10 @@ static void search_music(void)
     videoSetModeSub(MODE_0_2D);
     int chosen = -1;
     bool card = false, saved = false;
+    unsigned field = 0;
+    const char *labels[] = {"Path", "Artist", "Album", "Genre", "Title"};
+    char last[128] = {0};
+    int previous = -1;
     if (keyboardDemoInit()) {
         keyboardShow();
         char query[25] = {0};
@@ -3472,12 +3476,29 @@ static void search_music(void)
             int total = card ? library.count : count;
             if (at < total) {
                 int end = at + 96 < total ? at + 96 : total;
+                if (field)
+                    end = at + 1;
                 int was = n, before = at;
                 for (; at < end; at++) {
                     const Entry *entry = source + at;
-                    if (entry->kind == MUSIC && !playlist_file(entry->name) &&
-                        music_matches(entry->name, query))
+                    if (entry->kind != MUSIC || playlist_file(entry->name) || n >= limit)
+                        continue;
+                    const char *value = entry->name;
+                    if (field) {
+                        static TrackInfo tags;
+                        tags_read(value, &tags, false);
+                        value = field == 1   ? tags.artist
+                                : field == 2 ? tags.album
+                                : field == 3 ? tags.genre
+                                             : tags.title;
+                    }
+                    if (*value && music_matches(value, query)) {
+                        if (!n && field) {
+                            strcpy(last, value);
+                            previous = at;
+                        }
                         hits[n++] = at;
+                    }
                 }
                 if ((was < 7 && n != was) || at / 128 != before / 128 ||
                     (state != SCAN_BUSY && at == total))
@@ -3497,11 +3518,22 @@ static void search_music(void)
                 consoleSetCursor(&top, 1, 17);
                 if (status)
                     label(status, 29);
-                else if (n)
+                else if (n && field) {
+                    if (previous != hits[row]) {
+                        static TrackInfo selected;
+                        tags_read(source[hits[row]].name, &selected, false);
+                        strcpy(last, field == 1   ? selected.artist
+                                     : field == 2 ? selected.album
+                                     : field == 3 ? selected.genre
+                                                  : selected.title);
+                        previous = hits[row];
+                    }
+                    label(last, 29);
+                } else if (n)
                     label(source[hits[row]].name, 29);
                 consoleSetCursor(&top, 1, 19);
-                printf("A Play  B Back  X Clear\n Y Add (%u)   START Mix\n R %s", mix.count,
-                       card ? "Current list" : "Whole card");
+                printf("A Play  B Back  X Clear\n Y Add (%u)   START Mix\n R %s  L %s", mix.count,
+                       card ? "List" : "Card", labels[field]);
                 dirty = false;
             }
             swiWaitForVBlank();
@@ -3514,6 +3546,12 @@ static void search_music(void)
             status = NULL;
             if (k & KEY_B)
                 break;
+            if (k & KEY_L) {
+                field = (field + 1) % 5;
+                at = n = row = 0;
+                dirty = true;
+                continue;
+            }
             if (k & KEY_R) {
                 if (!card) {
                     if (prefs.lock_folder) {
