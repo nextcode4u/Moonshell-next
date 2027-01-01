@@ -117,7 +117,7 @@ bool movie_open(const char *path)
         next_jpeg = 0;
         goto display;
     }
-    if (ext && !strcasecmp(ext, ".mkv")) {
+    if (ext && (!strcasecmp(ext,".mkv")||!strcasecmp(ext,".webm"))) {
         if (!mkv_open(file))
             goto fail;
         mkv = true;

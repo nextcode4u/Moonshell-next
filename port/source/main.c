@@ -179,7 +179,7 @@ static enum Kind kind(const char *path)
     if (!strcasecmp(e, ".skn"))
         return SKIN;
     if (!strcasecmp(e, ".dpg") || !strcasecmp(e, ".fv") || !strcasecmp(e, ".avi") ||
-        !strcasecmp(e, ".mkv"))
+        (!strcasecmp(e,".mkv")||!strcasecmp(e,".webm")))
         return VIDEO;
     if (plugin_extension(e) || tracker_file(e) || !strcasecmp(e, ".mid") ||
         !strcasecmp(e, ".midi") || game_extension(e) || !strcasecmp(e, ".wma") ||

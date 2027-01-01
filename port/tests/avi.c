@@ -13,6 +13,26 @@ int main(int argc, char **argv)
     unsigned shown = 0, dropped = 0;
     assert(argc == 2);
     FILE *f = fopen(argv[1], "rb");
+    if (strstr(argv[1], ".webm")) {
+        assert(f && mkv_open(f));
+        assert(mkv_rate() == 24000 && mkv_length() == 240000);
+        int16_t pcm[512];
+        unsigned pos = 0;
+        for (unsigned ms = 0; ms < 10000; ms += 100) {
+            assert(mkv_draw(f, ms + 10, screen, &shown, &dropped));
+            for (int i = 0; i < 10; i++) {
+                assert(mkv_read(f, pcm, 240) == 240);
+                pos += 240;
+            }
+        }
+        assert(pos == 240000 && !mkv_read(f, pcm, 1) && shown == 100 && !dropped);
+        assert(mkv_seek(72000) && mkv_read(f, pcm, 256) == 256 &&
+               mkv_draw(f, 3000, screen, &shown, &dropped));
+        mkv_close();
+        fclose(f);
+        puts("PASS WebM VP8 and Opus, 100 pictures, end padding and seek");
+        return 0;
+    }
     if (strstr(argv[1], ".mkv")) {
         assert(f);
         if (strstr(argv[1], "bad")) {

@@ -33,3 +33,5 @@ WavPack decoding uses the [BSD-licensed upstream sources](https://github.com/dbr
 The bounded 16-bit ALAC reader in `source/alac.c` uses the [Apple codec](https://github.com/macosforge/alac/tree/c38887c5c5e64a4b31108733bd79ca9b2496d987/codec) as a format reference. The local minimp4 change reads a 24-byte ALAC configuration inside version-zero sound entries.
 
 H.264 Baseline uses [h264bsd](https://github.com/oneam/h264bsd/tree/42bcb5d753ad86d84903354bf3c68423c28adb7b/src) under Apache-2.0 and MIT notices. The vendored SPS parser restricts dimensions, profile and reference count before picture allocation. Trailing whitespace has been normalized.
+
+VP8 uses the generic C decoder subset of [libvpx](https://github.com/webmproject/libvpx/tree/c178e2fa2dce5e72d48414952b0b7595f6f4492e). The configuration disables VP9, encoding, runtime CPU detection, threads, examples, tools, docs, unit tests, WebM I/O and libyuv. See the BSD license and patent grant in `codecs/vpx`.

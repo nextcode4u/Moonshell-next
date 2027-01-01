@@ -586,7 +586,7 @@ bool audio_music_open(const char *path, bool start_paused)
         return false;
     }
     const char *ext = strrchr(path, '.');
-    if (ext && !strcasecmp(ext, ".mkv")) {
+    if (ext && (!strcasecmp(ext,".mkv")||!strcasecmp(ext,".webm"))) {
         if (!mkv_length())
             goto fail;
         movie = mkv = fast_video = true;

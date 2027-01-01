@@ -17,27 +17,7 @@ void avc_close(void)
     decoder = NULL;
     next = 0;
 }
-static unsigned component(int n) { return n <= 0 ? 0 : n >= 65536 ? 31 : (unsigned)n >> 11; }
-static void show(const uint8_t *y, unsigned pitch, unsigned rows, uint16_t *out, unsigned width,
-                 unsigned height)
-{
-    const uint8_t *cb = y + pitch * rows, *cr = cb + pitch * rows / 4;
-    out += ((192 - height) / 2) * 256 + (256 - width) / 2;
-    for (unsigned r = 0; r < height; r++) {
-        for (unsigned x = 0; x < width; x += 2) {
-            unsigned index = (r / 2) * (pitch / 2) + x / 2;
-            int u = cb[index] - 128, v = cr[index] - 128;
-            int red = 409 * v + 128, green = 128 - 100 * u - 208 * v, blue = 516 * u + 128;
-            for (unsigned j = x; j < x + 2; j++) {
-                int luma = 298 * (y[j] - 16);
-                out[j] = 0x8000 | component(luma + red) | (component(luma + green) << 5) |
-                         (component(luma + blue) << 10);
-            }
-        }
-        y += pitch;
-        out += 256;
-    }
-}
+#include "planar.h"
 static bool feed(unsigned len, const MovieSample *s, uint16_t *dst)
 {
     uint8_t *p = packet;
@@ -56,7 +36,8 @@ static bool feed(unsigned len, const MovieSample *s, uint16_t *dst)
             if (!s || errors || pitch < s->width || rows < s->height || ++ready > 1)
                 return false;
             if (dst)
-                show(y, pitch, rows, dst, s->width, s->height);
+                planar420(y, y + pitch * rows, y + pitch * rows * 5 / 4, pitch, pitch / 2, dst,
+                          s->width, s->height);
         }
     }
     return !len && ready == (s != NULL);

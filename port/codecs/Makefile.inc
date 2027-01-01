@@ -19,3 +19,7 @@ build/$(NAME)/$(WV)/%.o: CFLAGS += -I$(WV)/include -Os -fwrapv
 AVC := codecs/h264bsd
 SOURCES_C += $(wildcard $(AVC)/*.c)
 build/$(NAME)/$(AVC)/%.o: CFLAGS += -O3 -fwrapv
+
+VPX := codecs/vpx
+SOURCES_C += $(shell find $(VPX) -name '*.c' | sort)
+build/$(NAME)/$(VPX)/%.o: CFLAGS += -I$(VPX) -std=gnu11 -DCLOCK_MONOTONIC=0 -fwrapv -O3

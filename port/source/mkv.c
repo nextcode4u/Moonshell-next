@@ -5,6 +5,10 @@
 #include <nds.h>
 #endif
 #include "avi.h"
+#include "planar.h"
+#include "../codecs/vpx/vpx/vpx_decoder.h"
+#include "../codecs/vpx/vpx/vp8dx.h"
+#include "../codecs/opus/include/opus.h"
 #include <stdlib.h>
 #include <string.h>
 typedef struct {
@@ -12,6 +16,7 @@ typedef struct {
 } Element;
 typedef struct {
     unsigned offset, size, at;
+    bool key;
 } Packet;
 typedef struct {
     unsigned number, count;
@@ -19,6 +24,13 @@ typedef struct {
 } Track;
 static struct {
     Track video, audio;
+    bool vp8, opus, initialized;
+    vpx_codec_ctx_t context;
+    OpusDecoder *decoder;
+    unsigned skip, padding, decoded, ready, used;
+    int gain;
+    int16_t *pcm;
+    uint8_t *data;
     unsigned width, height, rate, channels, frames, pos, last;
 } m;
 static bool vint(FILE *f, unsigned end, bool id, uint64_t *out)
@@ -97,6 +109,7 @@ static bool track(FILE *f, Element t)
 {
     unsigned at = t.start, id = 0, type = 0, w = 0, h = 0, hz = 0, ch = 1, bits = 0;
     char codec[20] = {0};
+    uint8_t head[19] = {0};
     while (at < t.end) {
         Element e;
         if (!element(f, &at, t.end, &e))
@@ -113,6 +126,9 @@ static bool track(FILE *f, Element t)
                 memchr(codec, 0, len))
                 return false;
             codec[len] = 0;
+        } else if (e.id == 0x63a2 && e.end - e.start == 19) {
+            if (fread(head, 1, 19, f) != 19)
+                return false;
         } else if (e.id == 0x6d80)
             return false;
         else if (e.id == 0xe0 || e.id == 0xe1) {
@@ -134,8 +150,22 @@ static bool track(FILE *f, Element t)
     }
     if (!id || id > 126 || id == m.video.number || id == m.audio.number)
         return false;
-    if (type == 1 && !strcmp(codec, "V_MJPEG") && !m.video.number && w && h && w <= 256 &&
+    if (type == 2 && !strcmp(codec, "A_OPUS") && !m.audio.number && ch && ch <= 2 &&
+        !memcmp(head, "OpusHead", 8) && head[8] == 1 && head[9] == ch && !head[18]) {
+        m.skip = (head[10] + head[11] * 256) / 2;
+        m.gain = (int16_t)(head[16] + head[17] * 256);
+        m.opus = true;
+        m.audio.number = id;
+        m.channels = ch;
+        m.rate = 24000;
+        return true;
+    }
+    bool vp8 = !strcmp(codec, "V_VP8");
+    if (type == 1 && (vp8 || !strcmp(codec, "V_MJPEG")) && !m.video.number && w && h && w <= 256 &&
         h <= 192) {
+        if (vp8 && ((w | h) & 1))
+            return false;
+        m.vp8 = vp8;
         m.video.number = id;
         m.width = w;
         m.height = h;
@@ -169,8 +199,29 @@ static bool cluster(FILE *f, Element c)
     bool timed = false;
     while (at < c.end) {
         Element e;
-        if (!element(f, &at, c.end, &e) || e.id == 0xa0)
+        if (!element(f, &at, c.end, &e))
             return false;
+        if (e.id == 0xa0) {
+            unsigned sub = e.start;
+            Element block = {0};
+            while (sub < e.end) {
+                Element a;
+                if (!element(f, &sub, e.end, &a))
+                    return false;
+                if (a.id == 0xa1)
+                    block = a;
+                if (a.id == 0x75a2) {
+                    unsigned pad;
+                    if (!number(f, a, &pad) || pad > 120000000)
+                        return false;
+                    m.padding = (uint64_t)pad * 24000 / 1000000000;
+                }
+            }
+            if (!block.id || fseek(f, block.start, SEEK_SET))
+                return false;
+            e = block;
+            e.id = 0xa3;
+        }
         if (e.id == 0xe7) {
             if (!number(f, e, &base))
                 return false;
@@ -186,13 +237,29 @@ static bool cluster(FILE *f, Element c)
         int64_t ms = (int64_t)base + (int16_t)(b[1] * 256 + b[2]);
         if (ms < 0 || ms > 21600000)
             return false;
-        Packet p = {e.start + 4, e.end - e.start - 4, (unsigned)ms};
+        Packet p = {e.start + 4, e.end - e.start - 4, (unsigned)ms, (b[3] & 128) != 0};
         if (id && id == m.video.number) {
-            if (p.size > 98304 || (!m.video.count && ms > 1) ||
+            if (p.size > 98304 || (!m.video.count && ms > 80) ||
                 (m.video.count && ms < m.video.packets[m.video.count - 1].at + 66) ||
                 !append(&m.video, p))
                 return false;
         } else if (id && id == m.audio.number) {
+            if (m.opus) {
+                if (p.size > 4096)
+                    return false;
+                uint8_t toc[2];
+                if (fread(toc, 1, p.size > 1 ? 2 : 1, f) != (p.size > 1 ? 2 : 1))
+                    return false;
+                int frames = opus_packet_get_nb_samples(toc, p.size, 24000);
+                if (frames <= 0 || frames > 2880 || ms * 24 > m.frames + 480 ||
+                    ms * 24 + 480 < m.frames)
+                    return false;
+                p.at = m.frames;
+                m.frames += frames;
+                if (!append(&m.audio, p))
+                    return false;
+                continue;
+            }
             int64_t skew = (int64_t)m.frames * 1000 / m.rate - ms;
             if (skew < -2 || skew > 2 || p.size % (2 * m.channels))
                 return false;
@@ -232,10 +299,32 @@ static bool parse(FILE *f, unsigned end)
         } else if (e.id == 0x1f43b675 && !cluster(f, e))
             return false;
     }
-    return m.video.count && m.audio.count && m.frames;
+    if (!m.video.count || !m.audio.count || !m.frames)
+        return false;
+    if (m.vp8 || m.opus) {
+        m.data = malloc(98304);
+        if (!m.data)
+            return false;
+    }
+    if (m.opus) {
+        if (m.frames <= m.skip + m.padding)
+            return false;
+        m.frames -= m.skip + m.padding;
+        m.decoder = opus_decoder_create(24000, 2, NULL);
+        m.pcm = malloc(2880 * 4);
+        if (!m.decoder || !m.pcm || opus_decoder_ctl(m.decoder, OPUS_SET_GAIN(m.gain)) != OPUS_OK)
+            return false;
+    }
+    return true;
 }
 void mkv_close(void)
 {
+    if (m.decoder)
+        opus_decoder_destroy(m.decoder);
+    if (m.initialized)
+        vpx_codec_destroy(&m.context);
+    free(m.pcm);
+    free(m.data);
     free(m.video.packets);
     free(m.audio.packets);
     memset(&m, 0, sizeof m);
@@ -270,6 +359,12 @@ bool mkv_seek(unsigned frame)
 {
     if (frame >= m.frames)
         return false;
+    if (m.opus) {
+        if (opus_decoder_ctl(m.decoder, OPUS_RESET_STATE) != OPUS_OK)
+            return false;
+        m.ready = m.used = 0;
+        m.decoded = locate(&m.audio, frame + m.skip > 1920 ? frame + m.skip - 1920 : 0);
+    }
     m.pos = frame;
     m.last = 0;
     return true;
@@ -278,6 +373,35 @@ unsigned mkv_read(FILE *f, int16_t *dst, unsigned frames)
 {
     unsigned got = 0;
     while (got < frames && m.pos < m.frames) {
+        if (m.opus) {
+            if (m.used == m.ready) {
+                if (m.decoded >= m.audio.count)
+                    break;
+                Packet p = m.audio.packets[m.decoded++];
+                if (fseek(f, p.offset, SEEK_SET) || fread(m.data, 1, p.size, f) != p.size)
+                    break;
+                int n = opus_decode(m.decoder, m.data, p.size, m.pcm, 2880, 0);
+                if (n <= 0 || p.at > m.pos + m.skip)
+                    break;
+                m.ready = n;
+                m.used = m.pos + m.skip - p.at;
+                if (m.used >= m.ready) {
+                    m.used = m.ready;
+                    continue;
+                }
+            }
+            unsigned n = m.ready - m.used;
+            if (n > frames - got)
+                n = frames - got;
+            if (n > m.frames - m.pos)
+                n = m.frames - m.pos;
+            memcpy(dst, m.pcm + 2 * m.used, 4 * n);
+            dst += 2 * n;
+            m.used += n;
+            m.pos += n;
+            got += n;
+            continue;
+        }
         Packet p = m.audio.packets[locate(&m.audio, m.pos)];
         unsigned stride = 2 * m.channels, skip = m.pos - p.at, n = p.size / stride - skip;
         if (n > frames - got)
@@ -300,6 +424,46 @@ bool mkv_draw(FILE *f, unsigned ms, uint16_t *dst, unsigned *pictures, unsigned 
     unsigned i = locate(&m.video, ms);
     if (i + 1 == m.last)
         return true;
+    if (m.vp8) {
+        if (!m.last || m.last > i) {
+            if (m.initialized)
+                vpx_codec_destroy(&m.context);
+            m.initialized = false;
+            vpx_codec_dec_cfg_t cfg = {1, m.width, m.height};
+            if (vpx_codec_dec_init(&m.context, vpx_codec_vp8_dx(), &cfg, 0))
+                return false;
+            m.initialized = true;
+            m.last = i;
+            while (m.last && !m.video.packets[m.last].key)
+                m.last--;
+        }
+        if (i - m.last > 120)
+            return false;
+        while (m.last <= i) {
+            Packet p = m.video.packets[m.last];
+            if (p.size < 3 || fseek(f, p.offset, SEEK_SET) || fread(m.data, 1, p.size, f) != p.size)
+                return false;
+            if (!(m.data[0] & 1)) {
+                vpx_codec_stream_info_t info = {.sz = sizeof info};
+                if (vpx_codec_peek_stream_info(vpx_codec_vp8_dx(), m.data, p.size, &info) ||
+                    info.w != m.width || info.h != m.height)
+                    return false;
+            }
+            if (vpx_codec_decode(&m.context, m.data, p.size, NULL, 0))
+                return false;
+            vpx_codec_iter_t it = NULL;
+            vpx_image_t *img = vpx_codec_get_frame(&m.context, &it);
+            if (!img || img->d_w != m.width || img->d_h != m.height)
+                return false;
+            if (m.last++ == i)
+                planar420(img->planes[0], img->planes[1], img->planes[2], img->stride[0],
+                          img->stride[1], dst, m.width, m.height);
+            else
+                (*skipped)++;
+            (*pictures)++;
+        }
+        return true;
+    }
     if (i > m.last)
         *skipped += i - m.last;
     m.last = i + 1;

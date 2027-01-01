@@ -9,7 +9,7 @@ from codepages import table
 
 PROGRAMS = {"moonshell-next.nds", "moonshell-alarm.nds", "moonshell-probe.nds",
             "moonshell-recorder.nds"}
-NOTICES = {"h264bsd.md", "Apache-2.0.txt", "WavPack.txt", "GPL-3.txt", "GPL-2.txt", "LGPL-2.1.txt", "ARM7.txt", "Maxmod.txt",
+NOTICES = {"libvpx.txt", "libvpx-patents.txt", "h264bsd.md", "Apache-2.0.txt", "WavPack.txt", "GPL-3.txt", "GPL-2.txt", "LGPL-2.1.txt", "ARM7.txt", "Maxmod.txt",
            "bootstub.txt", "nds-bootloader.txt", "Tremor.txt", "TinySoundFont.txt",
            "TinyMidiLoader.txt", "stb.txt", "libxmp.txt", "FAAD2.txt", "FAAD2-notice.txt",
            "WMA.md", "Opus.txt", "dr_flac.txt", "True-Audio.txt", "LICENSE.FatFs", "minimp4.txt",

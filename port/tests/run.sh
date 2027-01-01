@@ -157,7 +157,7 @@ cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/labels.c so
 "$dir/labels"
 cc -std=c11 -Wall -Wextra -fsanitize=undefined -no-pie tests/performance.c -o "$dir/timing"
 "$dir/timing"
-cc -std=c11 -O1 -fsanitize=address,undefined -no-pie tests/avi.c source/avi.c source/mkv.c -o "$dir/avi"
+bash tests/movie.sh "$dir"
 for option in silent mono stereo;do
     case "$option" in
        silent) audio="-an";;
