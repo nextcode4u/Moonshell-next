@@ -61,6 +61,25 @@ def picture_book(previews=True, recovery=False):
             + b''.join(pages))
 
 
+def chroma_book():
+    """A 320x256 CustomJPEG 411 page without embedded previews."""
+    pack = struct.pack
+    body = bytearray(pack('<IIIHH', 320, 256, 5, 4, 2))
+    body += pack('<64H', 1, *([16] * 63))
+    for row in range(4):
+        for col in range(5):
+            # Shared chroma varies horizontally. Each 16x16 unit contains
+            # four 8x8 luma levels, with signed DC coefficients.
+            dc = pack('<6h', -2048, -768, 768, 2048, (col-2)*800, (2-col)*800)
+            runs = bytes([1, 6 * (row + 1), 0, 0, 0, 0, 0])
+            raw = dc * 16 + runs * 16
+            compressed = zlib.compress(raw)
+            body += pack('<HH', len(compressed), len(raw)) + compressed
+    name = 'Chroma'.encode('utf-16le') + bytes(4)
+    return (b'PackedImages01'.ljust(512, b'\0') + pack('<III', 1, 520, len(name))
+            + name + bytes(80) + body)
+
+
 def samples(root, long_test=False):
     root.mkdir()
     wav = root / "01 Left and right.wav"
@@ -165,6 +184,7 @@ def samples(root, long_test=False):
     (root / "26 Big5.txt").write_bytes("Big5 / 漢字\r\n繁體中文".encode("cp950"))
     (root / "27 Mixed scripts.txt").write_text(
         "Café\n日本語\n繁體中文\n简体中文\n한국어\n", encoding="utf-8")
+    (root / "28 Chroma.ipk").write_bytes(chroma_book())
     lines = [f"Line {n:03} / bookmark test" for n in range(1, 90)]
     (root / "05 Bookmark.txt").write_text("\n".join(lines), encoding="ascii")
     (root / "06 Unicode.txt").write_text("東京 / café\n" + "\n".join(lines),
