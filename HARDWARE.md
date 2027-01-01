@@ -171,3 +171,10 @@ Use the included samples without external player associations. Record DS and DSi
 - **40–42** check AIFF, CUE and PLS. The second CUE entry starts at 12 seconds. The PLS should list AIFF before WAV.
 - Press SELECT + Y then R. Check that scanning stays silent. Add two tracks with Y, use START to edit and save, then reopen the new M3U8.
 - While playing file 22, enter the list and press L + X. Note the reserve and late counts alongside audible gaps. Check mono, balance, X reset and holding START to unlock.
+
+### Experimental codec and layout checks
+
+- **43 and 44** should play the same eight seconds of channel checks. Seek back and check the left and right channels again.
+- **45–47** are ten-second test patterns with alternating audio. Check the moving bars, sound, pause, forward and reverse seeking, and return to the folder. File 47 uses an XVID-tagged MPEG-4 Part 2 stream. Test native Xvid files separately.
+- Try the same file in DS and DSi modes. Save the playback report after stopping each clip. Record any audible gaps even if the late count is zero.
+- In the music list, press L + X. Set Map ABXY to BAYX and press Y. Reopen MoonShell and verify B performs the original A action. Return to L + X, press X then Y to restore defaults.

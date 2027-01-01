@@ -162,11 +162,13 @@ Hold **SELECT** and press **Y** in a folder or loaded playlist. Type part of a f
 
 Press **R** to scan the active card without starting playback. Press it again to return to the loaded list. **B** cancels. Folder lock prevents a whole-card scan. **L** cycles through path, artist, album, genre and title. Tag search checks MP3, FLAC, Vorbis and Opus one file at a time. Use path search for untagged files and large libraries.
 
+In Artist, Album and Genre, the number next to each group counts tracks. Press A to see the files. Type to narrow them by path. Press B to return. Missing tags go under **(Untagged)**. After scanning, album tracks sort by disc, track number and filename. Press Y on a group to add it in one step. If the group exceeds the remaining mix capacity, nothing is added.
+
 **Y** adds the highlighted result to a session mix. Press **START** to edit. Up/Down selects a track, Left/Right moves it and X removes it. Press START, type a new name or accept the numbered suggestion, then press START again to save an M3U8 in the current folder. Existing files are protected. The mix holds 256 entries including repeats.
 
 ### Playback tools
 
-In the music list, hold **L** and press **X** for live sound controls. Adjust low, mid, high, balance, mono or the playback A/B swap. ReplayGain reads track or album gain on FLAC, Vorbis and Opus. Positive gain requires a matching peak. Enabling it disables gapless staging so the next track can load its own tags. Changes last until reset or restart. X resets and B closes the panel. Choose **Pocket lock** with A and hold START for a second to unlock. Reserve shows buffered samples when MP3 read-ahead is active. Refills count fallback decoding and Late counts overdue updates. Neither counter measures audible dropouts directly.
+In the music list, hold **L** and press **X** for live sound controls. Adjust low, mid, high, balance, mono or **Map ABXY**. The four letters show what the physical A, B, X and Y buttons do during music playback. For example, BAYX swaps both pairs. Choose a layout with Left/Right. Y saves the layout in settings. X resets the panel and mapping, then Y saves the reset. Shoulder combinations and the panel itself always use the original buttons. On-screen help shows the default layout. ReplayGain reads track or album gain on FLAC, Vorbis and Opus. Positive gain requires a matching peak. Enabling it disables gapless staging so the next track can load its own tags. Sound adjustments last until reset or restart. X resets and B closes the panel. Choose **Pocket lock** with A and hold START for a second to unlock. Reserve shows buffered samples when MP3 read-ahead is active. Refills count fallback decoding and Late counts overdue updates. Neither counter measures audible dropouts directly.
 
 Press **Y** during video or **L + Y** in the music list to open four bookmarks for the current file. Choose a slot, press X to save or A to jump. B closes the panel. The last saved video and subtitle offsets apply to all slots for that file. Marks live under `/moonshell-next/marks`. Replacing or renaming the file can invalidate them. For a whole-second loop, press Y inside the panel at the start, repeat at the end, then repeat once more to clear. FV seeks to the preceding keyframe.
 
@@ -236,7 +238,18 @@ With a compatible skin, the music buttons run from previous, pause or resume, ne
 
 **Once** stops at the end of the track. **Folder** continues to the last song. **Repeat 1** repeats the current track. **Loop all** wraps around the folder. **Shuffle** chooses another song when possible. Save your choice in Options.
 
-**Native video** includes FVDS (.fv) with 47,605 Hz stereo ADPCM and a limited MJPEG path. Try 160×120 at 10 fps. MJPEG accepts up to 256×192 at 15 fps and 96 KiB per frame. AVI needs a single RIFF with video first and optional 16-bit PCM second. Small MKV clips need MJPEG and little-endian 16-bit PCM in separate unlaced SimpleBlocks with millisecond timestamps. Opening builds an in-memory index of up to 16,384 packets per track. Hold B to cancel. Xvid, H.264 and WebM video remain unsupported. Performance depends on the file and hardware.
+**Native video** includes FVDS and DPG. The following additional profiles are experimental. Start at 10 fps. Keep clips small and use frequent keyframes for seeking. A filename extension alone cannot tell you which codecs are inside.
+
+| File | Picture | Sound |
+| --- | --- | --- |
+| MP4 or M4V | H.264 Baseline with up to two reference frames, or MJPEG | AAC-LC |
+| AVI | Xvid I/P pictures at 256 pixels wide, height a multiple of 16, or MJPEG | Constant-rate MP3, signed 16-bit PCM or silent |
+| WebM | VP8, one visible picture per block | Opus |
+| MKV | VP8 or MJPEG | Opus or little-endian 16-bit PCM |
+
+Use constant frame rate, at most 256×192 and 15 fps. Try 160×112 for H.264 and VP8. Use DSi mode for VP8. DS-mode tests missed audio deadlines even at 160×112. AVI needs one RIFF with video first. MP3 seeking uses the declared byte rate and can be approximate. MKV and WebM use two unlaced tracks, millisecond timestamps and an in-memory index limited to 16,384 packets per track. Hold B to cancel indexing. VP9, AV1, H.264 Main/High and B-frame Xvid are unsupported.
+
+**Lossless audio** includes integer WavPack (.wv, up to 24 bits) and 16-bit ALAC in M4A with standard compression parameters and up to 4,096 samples per packet. Use mono or stereo at 8–48 kHz. Hybrid WavPack and raw ALAC streams are unsupported.
 
 **Additional PCM** includes signed 8/16/24/32-bit AIFF, uncompressed AIFC (NONE, twos, sowt) and AU/SND. Compressed AIFC and µ-law AU are unsupported.
 

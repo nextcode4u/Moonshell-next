@@ -230,6 +230,15 @@ def samples(root, long_test=False):
     (root / "42 Channels.pls").write_text(
         "[playlist]\nFile1=40 Channels.aiff\nFile2=01 Left and right.wav\nNumberOfEntries=2\nVersion=2\n",
         encoding="ascii")
+    for name, encoder in [("43 Lossless.m4a", "alac"), ("44 Lossless.wv", "wavpack")]:
+        ffmpeg("-i", wav, "-t", "8", "-c:a", encoder, "-metadata", "artist=Meter test", root / name)
+    for name, width, height, video, sound in [
+        ("45 Baseline.mp4", 160, 112, ["-c:v", "libx264", "-profile:v", "baseline", "-bf", "0", "-refs", "1"], "aac"),
+        ("46 VP8.webm", 160, 112, ["-c:v", "libvpx", "-auto-alt-ref", "0", "-b:v", "112k"], "libopus"),
+        ("47 Xvid.avi", 256, 144, ["-c:v", "mpeg4", "-vtag", "XVID", "-bf", "0", "-q:v", "7"], "libmp3lame"),
+    ]:
+        ffmpeg("-f", "lavfi", "-i", f"testsrc2=s={width}x{height}:r=10:d=10", "-i", wav,
+               "-t", "10", *video, "-threads", "1", "-g", "10", "-c:a", sound, "-b:a", "64k", root / name)
     lines = [f"Line {n:03} / bookmark test" for n in range(1, 90)]
     (root / "05 Bookmark.txt").write_text("\n".join(lines), encoding="ascii")
     (root / "06 Unicode.txt").write_text("東京 / café\n" + "\n".join(lines),
