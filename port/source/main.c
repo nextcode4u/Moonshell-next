@@ -1179,8 +1179,85 @@ static void stereo_meters(void)
     }
 }
 
+static bool mixer_open;
+static unsigned mix_row;
+static bool reverse_buttons;
+static unsigned unlock;
+static bool locked;
+static void mixer_panel(unsigned k, unsigned tick)
+{
+    LiveMix *m = &live_mix;
+    const char *names[] = {"Low", "Mid", "High", "Balance", "Mono", "Swap A/B", "Pocket lock"};
+    if (k & KEY_UP)
+        mix_row = (mix_row + 6) % 7;
+    if (k & KEY_DOWN)
+        mix_row = (mix_row + 1) % 7;
+    if (k & KEY_X) {
+        *m = (LiveMix){.meter = true};
+        reverse_buttons = false;
+    }
+    if (k & (KEY_LEFT | KEY_RIGHT | KEY_A)) {
+        if (mix_row < 4) {
+            int *p = mix_row == 3 ? &m->balance : &m->band[mix_row];
+            *p += k & KEY_LEFT ? -1 : 1;
+            if (*p > 8)
+                *p = 8;
+            if (*p < -8)
+                *p = -8;
+        } else if (mix_row == 4)
+            m->mono = !m->mono;
+        else if (mix_row == 5)
+            reverse_buttons = !reverse_buttons;
+        else if (k & KEY_A) {
+            locked = true;
+            unlock = 0;
+        }
+    }
+    if (locked || (k & KEY_B)) {
+        mixer_open = m->meter = false;
+        queue_dirty = true;
+        selected_row = -2;
+        draw();
+        return;
+    }
+    if (!k && tick % 10)
+        return;
+    if (!tick) {
+        dmaFillHalfWords(0x8000, sub, 256 * 192 * 2);
+        header(&bottom, "Sound / live statistics");
+    }
+    consoleSelect(&bottom);
+    consoleSetCursor(&bottom, 0, 2);
+    int reserve = audio_reserve();
+    if (reserve < 0)
+        printf(" Read-ahead off");
+    else
+        printf(" Reserve %4d / 4096", reserve);
+    printf("\n Refills %u   Late %u\n", timing.refills, timing.late);
+    for (unsigned i = 0; i < 7; i++) {
+        printf(" %c %-12s ", i == mix_row ? '>' : ' ', names[i]);
+        if (i < 4)
+            printf("%+d", i == 3 ? m->balance : m->band[i]);
+        else
+            printf("%-3s", i == 6 ? "A" : (i == 4 ? m->mono : reverse_buttons) ? "On" : "Off");
+        putchar('\n');
+    }
+    for (int i = 0; i < 3; i++) {
+        printf(" %-5s ", names[i]);
+        unsigned n = m->peak[i] / 1400;
+        if (n > 23)
+            n = 23;
+        for (unsigned j = 0; j < 23; j++)
+            putchar(j < n ? '=' : ' ');
+        putchar('\n');
+        m->peak[i] = m->peak[i] * 3 / 4;
+    }
+    printf("\n Left/right Adjust\n X Reset   B Back\n Hold START 1s to unlock");
+}
+
 static void back(void)
 {
+    mixer_open = live_mix.meter = false;
     wake_list();
     wake_controls();
     if (queue)
@@ -4262,7 +4339,39 @@ int main(int argc, char **argv)
                     draw();
                 }
             }
+            if (mode != MUSIC) {
+                locked = false;
+                unlock = 0;
+            }
+            if (locked) {
+                if (keysHeld() & KEY_START) {
+                    if (++unlock >= 60) {
+                        locked = false;
+                        unlock = 0;
+                        wake_list();
+                        wake_controls();
+                        draw();
+                    }
+                } else
+                    unlock = 0;
+                k = 0;
+            }
             k = filter_idle(k);
+            if (mode == MUSIC && queue && !plugins.children && !mixer_open && (k & KEY_X) &&
+                (keysHeld() & KEY_L)) {
+                mixer_open = live_mix.meter = true;
+                music_keys_state = (MusicKeys){0};
+                k = 0;
+                sample_tick = 0;
+            }
+            unsigned panel_key = mixer_open ? k : 0;
+            if (mixer_open)
+                k = 0;
+            else if (mode == MUSIC && reverse_buttons) {
+                unsigned buttons = k & (KEY_A | KEY_B);
+                k = (k & ~(KEY_A | KEY_B)) | ((buttons & KEY_A) ? KEY_B : 0) |
+                    ((buttons & KEY_B) ? KEY_A : 0);
+            }
             if (mode == FOLDER && !plugins.children && (k & (KEY_X | KEY_Y)) &&
                 (keysHeld() & KEY_SELECT)) {
                 file_hold = select_hold = pending_page = 0;
@@ -4443,6 +4552,16 @@ int main(int argc, char **argv)
                     draw();
                     continue;
                 }
+                if (mixer_open) {
+                    if (blank_music || keysHeld() & KEY_LID) {
+                        mixer_open = live_mix.meter = false;
+                        queue_dirty = true;
+                    } else
+                        mixer_panel(panel_key, sample_tick);
+                    continue;
+                }
+                if (locked)
+                    continue;
                 if (second != audio_seconds() ||
                     (timed_text && queue && !(++cue_tick % 3) &&
                      current_cue != captions_at(audio_milliseconds()))) {

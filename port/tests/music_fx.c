@@ -41,5 +41,21 @@ int main(void)
         for (unsigned i = 0; i < 1024; i++)
             assert(!buf[2 * i + 1]);
     }
+    LiveMix mix = {0};
+    int16_t stereo[] = {-32768, 32767, 512, -1024};
+    mix_pcm(&mix, stereo, 2, 8000);
+    assert(stereo[0] == -32768 && stereo[1] == 32767);
+    mix.mono = true;
+    mix_pcm(&mix, stereo, 2, 8000);
+    assert(stereo[2] == -256 && stereo[3] == -256);
+    mix.mono = false;
+    mix.balance = 8;
+    mix_pcm(&mix, stereo, 2, 8000);
+    assert(!stereo[2] && stereo[3] == -256);
+    mix = (LiveMix){.band = {8, 8, 8}, .meter = true};
+    stereo[0] = -32768;
+    stereo[1] = 32767;
+    mix_pcm(&mix, stereo, 1, 8000);
+    assert(stereo[0] == -32768 && stereo[1] == 32767 && mix.peak[0]);
     puts("PASS read-ahead wraparound, sample order, flat bypass, peaks and EQ channel isolation");
 }

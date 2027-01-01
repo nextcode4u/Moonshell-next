@@ -22,3 +22,7 @@ void audio_plan(const char *path, int id);
 int audio_changed(void);
 bool audio_music_open(const char *path, bool start_paused);
 unsigned audio_stock_seconds(unsigned offset);
+
+#include "music_fx.h"
+extern LiveMix live_mix;
+int audio_reserve(void);

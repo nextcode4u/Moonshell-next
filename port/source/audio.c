@@ -10,6 +10,7 @@ static bool fast_video, avi;
 #include "settings.h"
 #include "music_fx.h"
 static MusicFX effects;
+LiveMix live_mix;
 static Ahead *ahead;
 
 #include "mp3_index.h"
@@ -445,6 +446,8 @@ static mm_word fill(mm_word count, mm_addr buffer, mm_stream_formats format)
     }
     if (!movie && got)
         music_process(&effects, buffer, got, prefs.eq, prefs.meters, stream.sampling_rate);
+    if (!movie && got)
+        mix_pcm(&live_mix, buffer, got, stream.sampling_rate);
     if (output_side && !movie)
         car_channels(buffer, got, output_side);
     if (got < count)
@@ -807,6 +810,7 @@ void audio_seek(int seconds)
     }
 }
 
+int audio_reserve(void) { return ahead ? (int)ahead->used : -1; }
 void audio_pause(void) { paused = !paused; }
 void audio_volume(int delta)
 {

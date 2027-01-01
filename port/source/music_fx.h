@@ -73,3 +73,41 @@ static inline unsigned ahead_read(Ahead *r, int16_t *dst, unsigned n)
     r->used -= got;
     return got;
 }
+typedef struct {
+    int band[3], balance;
+    bool mono, meter;
+    unsigned peak[3];
+    int bass[2], body[2];
+} LiveMix;
+
+// Session-only processing following the classic preset. The default path is bit exact.
+static inline void mix_pcm(LiveMix *m, int16_t *p, unsigned frames, unsigned rate)
+{
+    bool eq = m->band[0] || m->band[1] || m->band[2];
+    if (!eq && !m->balance && !m->mono && !m->meter)
+        return;
+    int low = 32768u * 1100 / (rate + 1100), high = 32768u * 16000 / (rate + 16000);
+    for (unsigned i = 0; i < frames; i++, p += 2) {
+        int mono = (p[0] + p[1]) / 2;
+        for (unsigned c = 0; c < 2; c++) {
+            int sample = m->mono ? mono : p[c];
+            if (eq || m->meter) {
+                m->bass[c] += ((sample - m->bass[c]) * low) >> 15;
+                m->body[c] += ((sample - m->body[c]) * high) >> 15;
+                int part[] = {m->bass[c], m->body[c] - m->bass[c], sample - m->body[c]};
+                int change = 0;
+                for (int b = 0; b < 3; b++) {
+                    unsigned level = part[b] < 0 ? -part[b] : part[b];
+                    if (m->meter && level > m->peak[b])
+                        m->peak[b] = level;
+                    change += part[b] * m->band[b];
+                }
+                sample += change / 8;
+            }
+            int attenuation = c ? -m->balance : m->balance;
+            if (attenuation > 0)
+                sample = sample * (8 - attenuation) / 8;
+            p[c] = sample > 32767 ? 32767 : sample < -32768 ? -32768 : sample;
+        }
+    }
+}
