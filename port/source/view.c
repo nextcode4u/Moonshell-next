@@ -8,6 +8,7 @@
 #include "expansion.h"
 #include "gallery.h"
 #include "photo.h"
+#include "thumb.h"
 #include "art.h"
 #include "plugins.h"
 #include "aac.h"
@@ -161,61 +162,6 @@ void picture_draw(unsigned zoom, int dx, int dy)
     }
 }
 
-static unsigned char *embedded(FILE *f, Photo info, int *w, int *h)
-{
-    if (!info.bytes || fseek(f, info.offset, SEEK_SET))
-        return NULL;
-    unsigned char *data = malloc(info.bytes), *rgb = NULL;
-    int c;
-    if (data && fread(data, 1, info.bytes, f) == info.bytes &&
-        stbi_info_from_memory(data, info.bytes, w, h, &c) && *w > 0 && *h > 0 && *w <= 512 &&
-        *h <= 512 && *w * *h <= 128 * 1024)
-        rgb = stbi_load_from_memory(data, info.bytes, w, h, &c, 3);
-    free(data);
-    return rgb;
-}
-
-bool picture_preview(const char *path, uint16_t *screen)
-{
-    const char *ext = strrchr(path, '.');
-    if (ext && !strcasecmp(ext, ".dpg")) {
-        FILE *f = fopen(path, "rb");
-        if (!f)
-            return false;
-        uint16_t *small = malloc(64 * 48 * 2);
-        bool ok = small && gallery_movie(f, small);
-        if (ok)
-            for (int y = 0; y < 48; y++)
-                memcpy(screen + (y + 60) * 256 + 184, small + y * 64, 128);
-        free(small);
-        fclose(f);
-        return ok;
-    }
-    bool book = ext && !strcasecmp(ext, ".ipk");
-    if (!ext || (!book && strcasecmp(ext, ".jpg") && strcasecmp(ext, ".jpeg")))
-        return false;
-    FILE *f = fopen(path, "rb");
-    if (!f)
-        return false;
-    Photo info = book ? (Photo){.orientation = 1} : photo_info(f);
-    int w, h;
-    unsigned char *rgb = book ? gallery_cover(f, &w, &h) : embedded(f, info, &w, &h);
-    fclose(f);
-    if (!rgb)
-        return false;
-    int ow = info.orientation >= 5 ? h : w, oh = info.orientation >= 5 ? w : h;
-    int tw = ow > oh ? 64 : 64 * ow / oh, th = oh > ow ? 64 : 64 * oh / ow;
-    for (int y = 0; y < th; y++)
-        for (int x = 0; x < tw; x++) {
-            unsigned char *p =
-                rgb + 3 * photo_index(info.orientation, w, h, x * ow / tw, y * oh / th);
-            screen[(54 + y + (64 - th) / 2) * 256 + 184 + x + (64 - tw) / 2] =
-                RGB15(p[0] >> 3, p[1] >> 3, p[2] >> 3) | BIT(15);
-        }
-    stbi_image_free(rgb);
-    return true;
-}
-
 bool picture_open(const char *path, unsigned zoom)
 {
     int channels;
@@ -241,7 +187,7 @@ bool picture_open(const char *path, unsigned zoom)
     expand_body();
     photo_preview = !pixels || (picture_count && !body);
     if (!pixels)
-        pixels = embedded(f, info, &width, &height);
+        pixels = photo_embedded(f, info, &width, &height);
     if (!pixels && ext && (!strcasecmp(ext, ".jpg") || !strcasecmp(ext, ".jpeg")))
         pixels = jpeg_preview(f, &width, &height);
     if (!pixels && ext && !strcasecmp(ext, ".bmp"))

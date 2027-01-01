@@ -24,6 +24,7 @@
 #include "plugins.h"
 #include "art.h"
 #include "view.h"
+#include "thumb.h"
 #include "photo.h"
 #include "movie.h"
 #include "skin.h"
@@ -210,6 +211,7 @@ static void scan_folder(const char *select, bool explicit_target, bool reveal)
     motion = (Flick){0};
     folder_caption[0] = 0;
     playlist_name[0] = 0;
+    thumb_reset();
     names_clear(&names_pool);
     if (capacity > 256) {
         free(items);
@@ -304,6 +306,7 @@ static void open_playlist(const char *name)
     }
     uint64_t start = systemCounterGetTicks();
     strcpy(playlist_name, name);
+    thumb_reset();
     names_clear(&names_pool);
     scroll_y = queue_y = 0;
     count = cursor = 0;
@@ -660,7 +663,7 @@ static void browser_display(bool upper)
 
 static void file_clock(void)
 {
-    if (mode != FOLDER || (preview_visible && prefs.compact_browser) || error_visible)
+    if (mode != FOLDER || preview_visible || error_visible)
         return;
     static struct tm saved;
     static uint64_t last;
@@ -700,6 +703,8 @@ static void classic_list(bool songs)
             prefs.hide_extensions && entry->kind != FOLDER, caption, sizeof caption);
         classic_row(sub, i*pitch - *scroll, entry->kind, large, i == selected,
                     songs && index == cursor, text, entry->bytes, !prefs.hide_sizes);
+        if (!songs && !prefs.hide_thumbnails)
+            thumb_row(sub, i*pitch - *scroll, large, index);
     }
     skin_scroll_at(sub, length, rows, selected, 0);
     selected_row = -2;
@@ -3327,13 +3332,34 @@ int main(int argc, char **argv)
                     k = media_key();
             }
             if (mode == FOLDER && count && !error_visible && !prefs.hide_thumbnails &&
-                (items[cursor].kind == IMAGE || items[cursor].kind == VIDEO) && !keysHeld() && !k &&
-                preview_idle < 30 && ++preview_idle == 30) {
-                if (prefs.compact_browser)
-                    skin_clear_clock(wall);
-                preview_visible = picture_preview(items[cursor].name, wall);
-                if (!preview_visible)
-                    file_clock();
+                !motion.speed && !keysHeld() && !k) {
+                // Avoid competing with input. Only the selected item may use the
+                // small full-image fallback. Other rows need a banner or preview.
+                if (preview_idle < 30 && ++preview_idle == 30 &&
+                    (items[cursor].kind == IMAGE || items[cursor].kind == VIDEO)) {
+                    if (prefs.compact_browser)
+                        skin_clear_clock(wall);
+                    preview_visible =
+                        picture_preview(items[cursor].name, wall, !prefs.compact_browser, cursor);
+                    if (!preview_visible)
+                        file_clock();
+                    else if (!prefs.compact_browser) {
+                        consoleSelect(&top);
+                        consoleClear();
+                        thumb_row(sub, cursor * list_pitch(rows) - scroll_y, large, cursor);
+                    }
+                } else if (!prefs.compact_browser && preview_idle >= 30 && !(sample_tick % 6)) {
+                    int pitch = list_pitch(rows);
+                    for (int i = scroll_y / pitch; i < count && i * pitch - scroll_y < 192; i++) {
+                        Entry *entry = &items[i];
+                        if (entry->kind != IMAGE && entry->kind != VIDEO && entry->kind != APP)
+                            continue;
+                        if (thumb_prepare(i, entry->name)) {
+                            thumb_row(sub, i * pitch - scroll_y, large, i);
+                            break;
+                        }
+                    }
+                }
             }
             if (mode == IMAGE && next_slide) {
                 if (keysHeld() || k)
