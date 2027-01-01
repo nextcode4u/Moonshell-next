@@ -27,4 +27,4 @@ build/$(NAME)/$(VPX)/%.o: CFLAGS += -I$(VPX) -std=gnu11 -DCLOCK_MONOTONIC=0 -fwr
 XV := codecs/xvid
 SOURCES_C += $(filter-out $(XV)/motion/estimation_gmc.c,$(wildcard $(XV)/*.c $(XV)/*/*.c))
 SOURCES_S += $(XV)/dct/simple_idct_armv5te.s $(XV)/image/colour.s $(XV)/image/colour_tables.s $(XV)/utils/mem_transfer_arm.s
-build/$(NAME)/$(XV)/%.o: CFLAGS += -std=gnu11 -Wno-error=implicit-function-declaration -fcommon -fwrapv -O3
+build/$(NAME)/$(XV)/%.o: CFLAGS += -std=gnu11 -fcommon -fwrapv -O3

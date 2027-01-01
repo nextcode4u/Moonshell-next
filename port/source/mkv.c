@@ -1,4 +1,4 @@
-// Small seekable Matroska segments, MJPEG + 16-bit PCM, no lacing.
+// Indexed Matroska and WebM. Single video and audio tracks without lacing.
 // Element IDs and SimpleBlock layout from https://www.matroska.org/technical/elements.html
 #include "mkv.h"
 #ifdef MOONSHELL_NEXT

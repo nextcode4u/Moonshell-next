@@ -33,6 +33,7 @@
 #include "colorspace.h"
 #include "interpolate8x8.h"
 #include "../utils/mem_align.h"
+#include "../motion/sad.h"
 
 #include "font.h"		/* XXX: remove later */
 
