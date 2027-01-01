@@ -4,6 +4,21 @@
 
 int main(void)
 {
+    bool found[256] = {0};
+    for (unsigned i = 0; i < 24; i++) {
+        unsigned code = 0, used = 0;
+        for (unsigned b = 0; b < 4; b++) {
+            unsigned out = music_buttons((1 << b) | 64, i, 1, 2, 4, 8);
+            assert(out & 64);
+            out &= 15;
+            assert(out && !(out & (out - 1)));
+            used |= out;
+            code = code * 4 + __builtin_ctz(out);
+        }
+        assert(used == 15 && !found[code]);
+        found[code] = true;
+    }
+    assert(music_buttons(5, 99, 1, 2, 4, 8) == 5);
     for (int side = -1; side <= 1; side += 2) {
         int step = 0;
         MusicKeys keys = {0};

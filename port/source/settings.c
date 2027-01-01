@@ -108,6 +108,8 @@ static bool load(const char *path, bool apply)
             tmp.movie = value;
         else if (!strcmp(line, "autoplay") && value <= 1)
             tmp.order = value;
+        else if (!strcmp(line, "music_buttons") && value < 24)
+            tmp.music_buttons = value;
         else if (!strcmp(line, "play_order") && value < ORDER_COUNT)
             tmp.order = value;
         else if (!strcmp(line, "start_recent") && value <= 1)
@@ -216,7 +218,7 @@ bool settings_save(void)
         "hide_photo_info=%d\nhide_photo_controls=%d\nphoto_corner=%u\nslide_seconds=%u\n"
         "keep_zoom=%d\nfast_pan=%d\nfast_drag=%d\n"
         "extra_buffer=%d\nresume_music=%d\nlid_music=%d\ngapless=%d\nmeters=%u\neq=%u\n"
-        "boot_check=%d\nmenu_click=%d\nrepeat_setup=%d\nskin=%s\n; end\n",
+        "boot_check=%d\nmenu_click=%d\nrepeat_setup=%d\nmusic_buttons=%u\nskin=%s\n; end\n",
         prefs.music, prefs.movie, prefs.order == IN_ORDER, prefs.order, prefs.history,
         prefs.show_hidden, prefs.hide_system, prefs.double_rows, prefs.hide_empty,
         prefs.hide_readonly, prefs.hide_archive, prefs.hide_covers, prefs.language,
@@ -226,7 +228,7 @@ bool settings_save(void)
         prefs.hide_photo_info, prefs.hide_photo_controls, prefs.photo_corner, prefs.slide_seconds,
         prefs.keep_zoom, prefs.fast_pan, prefs.fast_drag, prefs.extra_buffer, prefs.resume_music,
         prefs.lid_music, prefs.gapless, prefs.meters, prefs.eq, prefs.boot_check, prefs.menu_click,
-        prefs.repeat_setup, prefs.skin);
+        prefs.repeat_setup, prefs.music_buttons, prefs.skin);
     if (n < 0 || (size_t)n >= sizeof(text) || strpbrk(prefs.skin, "\r\n"))
         return false;
     FILE *f = fopen(CFG, "rb");

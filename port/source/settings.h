@@ -2,7 +2,7 @@
 #include <stdbool.h>
 typedef struct {
     unsigned music, movie, language, screen_timeout;
-    unsigned order;
+    unsigned order, music_buttons;
     unsigned clock_style, clock_background, clock_delay;
     bool clock_twelve, compact_browser;
     bool boot_check, menu_click, repeat_setup;

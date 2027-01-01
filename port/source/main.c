@@ -1191,21 +1191,31 @@ static unsigned gain_mode;
 static void apply_gain(void) { live_mix.gain = gain_mode ? current.gain[gain_mode - 1] : 0; }
 static bool mixer_open;
 static unsigned mix_row;
-static bool reverse_buttons;
+static const char *profile_message;
 static unsigned unlock;
 static bool locked;
 static void mixer_panel(unsigned k, unsigned tick)
 {
     LiveMix *m = &live_mix;
+    if (k)
+        profile_message = NULL;
+    if (k & KEY_Y) {
+        bool running = !paused;
+        if (running)
+            audio_pause();
+        profile_message = settings_save() ? "Saved" : "Save error";
+        if (running)
+            audio_pause();
+    }
     const char *names[] = {"Low",  "Mid",      "High",       "Balance",
-                           "Mono", "Swap A/B", "ReplayGain", "Pocket lock"};
+                           "Mono", "Map ABXY", "ReplayGain", "Pocket lock"};
     if (k & KEY_UP)
         mix_row = (mix_row + 7) % 8;
     if (k & KEY_DOWN)
         mix_row = (mix_row + 1) % 8;
     if (k & KEY_X) {
         *m = (LiveMix){.meter = true};
-        reverse_buttons = false;
+        prefs.music_buttons = 0;
         gain_mode = 0;
         planned_cursor = -1;
     }
@@ -1220,7 +1230,7 @@ static void mixer_panel(unsigned k, unsigned tick)
         } else if (mix_row == 4)
             m->mono = !m->mono;
         else if (mix_row == 5)
-            reverse_buttons = !reverse_buttons;
+            prefs.music_buttons = (prefs.music_buttons + ((k & KEY_LEFT) ? 23 : 1)) % 24;
         else if (mix_row == 6) {
             gain_mode = (gain_mode + (k & KEY_LEFT ? 2 : 1)) % 3;
             if (gain_mode)
@@ -1257,6 +1267,8 @@ static void mixer_panel(unsigned k, unsigned tick)
         printf(" %c %-12s ", i == mix_row ? '>' : ' ', names[i]);
         if (i < 4)
             printf("%+d", i == 3 ? m->balance : m->band[i]);
+        else if (i == 5)
+            printf("%s", music_layout(prefs.music_buttons));
         else if (i == 6)
             printf("%-7s %s",
                    gain_mode == 1   ? "Track"
@@ -1264,7 +1276,7 @@ static void mixer_panel(unsigned k, unsigned tick)
                                     : "Off",
                    gain_mode && !m->gain ? "no tag" : "      ");
         else
-            printf("%-3s", i == 7 ? "A" : (i == 4 ? m->mono : reverse_buttons) ? "On" : "Off");
+            printf("%-3s", i == 7 ? "A" : m->mono ? "On" : "Off");
         putchar('\n');
     }
     for (int i = 0; i < 3; i++) {
@@ -1277,7 +1289,8 @@ static void mixer_panel(unsigned k, unsigned tick)
         putchar('\n');
         m->peak[i] = m->peak[i] * 3 / 4;
     }
-    printf("\n Left/right Adjust\n X Reset   B Back\n Hold START 1s to unlock");
+    printf("\n Left/right Adjust\n X Reset  B Back  Y Save keys\n Hold START 1s to unlock\n %-18s",
+           profile_message ? profile_message : "");
 }
 
 static void back(void)
@@ -4494,6 +4507,7 @@ int main(int argc, char **argv)
             k = filter_idle(k);
             if (mode == MUSIC && queue && !plugins.children && !mixer_open && (k & KEY_X) &&
                 (keysHeld() & KEY_L)) {
+                profile_message = NULL;
                 mixer_open = live_mix.meter = true;
                 music_keys_state = (MusicKeys){0};
                 k = 0;
@@ -4502,11 +4516,8 @@ int main(int argc, char **argv)
             unsigned panel_key = mixer_open ? k : 0;
             if (mixer_open)
                 k = 0;
-            else if (mode == MUSIC && reverse_buttons) {
-                unsigned buttons = k & (KEY_A | KEY_B);
-                k = (k & ~(KEY_A | KEY_B)) | ((buttons & KEY_A) ? KEY_B : 0) |
-                    ((buttons & KEY_B) ? KEY_A : 0);
-            }
+            else if (mode == MUSIC && !(keysHeld() & (KEY_L | KEY_R)) && !plugins.children)
+                k = music_buttons(k, prefs.music_buttons, KEY_A, KEY_B, KEY_X, KEY_Y);
             if (mode == FOLDER && !plugins.children && (k & (KEY_X | KEY_Y)) &&
                 (keysHeld() & KEY_SELECT)) {
                 file_hold = select_hold = pending_page = 0;

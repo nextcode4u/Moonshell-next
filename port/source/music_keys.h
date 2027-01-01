@@ -50,3 +50,26 @@ static inline enum MusicAction music_keys(MusicKeys *state, uint64_t now, int pr
     *state = (MusicKeys){0};
     return taps == 1 ? MUSIC_PAGE : MUSIC_TRACK;
 }
+
+// Map physical A B X Y to unique logical actions. Shoulder chords always stay physical.
+static inline const char *music_layout(unsigned profile)
+{
+    static const char *const choices[] = {"ABXY", "ABYX", "AXBY", "AXYB", "AYBX", "AYXB",
+                                          "BAXY", "BAYX", "BXAY", "BXYA", "BYAX", "BYXA",
+                                          "XABY", "XAYB", "XBAY", "XBYA", "XYAB", "XYBA",
+                                          "YABX", "YAXB", "YBAX", "YBXA", "YXAB", "YXBA"};
+    return choices[profile < 24 ? profile : 0];
+}
+static inline unsigned music_buttons(unsigned k, unsigned profile, unsigned a, unsigned b,
+                                     unsigned x, unsigned y)
+{
+    if (!profile)
+        return k;
+    const unsigned bits[] = {a, b, x, y};
+    const char *map = music_layout(profile);
+    unsigned out = k & ~(a | b | x | y);
+    for (unsigned i = 0; i < 4; i++)
+        if (k & bits[i])
+            out |= map[i] == 'A' ? a : map[i] == 'B' ? b : map[i] == 'X' ? x : y;
+    return out;
+}

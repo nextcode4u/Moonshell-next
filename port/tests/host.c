@@ -374,6 +374,7 @@ int main(int argc, char **argv)
     prefs.compact_browser = true;
     prefs.double_rows = true;
     strcpy(prefs.skin, "/Theme folder/Space = Moon.skn");
+    prefs.music_buttons = 23;
     prefs.music = 55;
     assert(settings_save());
     prefs.music = 33;
@@ -401,7 +402,9 @@ int main(int argc, char **argv)
     prefs.double_rows = false;
     prefs.skin[0] = 0;
     prefs.music = 1;
+    prefs.music_buttons = 0;
     settings_load();
+    assert(prefs.music_buttons == 23);
     assert(prefs.music == 33 && prefs.language == 3 && prefs.screen_timeout == 10);
     assert(prefs.hide_photo_info && prefs.hide_photo_controls);
     assert(prefs.photo_corner == 4 && prefs.slide_seconds == 30);
