@@ -212,3 +212,5 @@ if [ "${CHECK_ROW_PIXELS:-0}" = 1 ]; then
 fi
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/pcm.c source/wave.c -o "$dir/pcm"
 "$dir/pcm"
+cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DROOT="."' tests/marks.c source/marks.c -o "$dir/marktest"
+(cd "$dir" && ./marktest)

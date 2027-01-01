@@ -28,6 +28,7 @@
 #include "thumb.h"
 #include "photo.h"
 #include "movie.h"
+#include "marks.h"
 #include "wave.h"
 #include "subtitle.h"
 #include "skin.h"
@@ -416,6 +417,7 @@ static void playback_progress(unsigned sec, unsigned total)
 
 static int subtitle_delay, video_delay;
 static bool subtitles;
+static int loop_start = -1, loop_end = -1;
 static unsigned video_message_frames;
 static char video_message[60];
 static void video_overlay(void)
@@ -1493,6 +1495,7 @@ static void open_item_at(unsigned image_zoom)
         return;
     }
     heap_sample();
+    loop_start = loop_end = -1;
     mode = item.kind;
     if (mode == MUSIC && (plugins.car_supply || prefs.lid_music))
         disableSleep();
@@ -1592,7 +1595,8 @@ static void queue_input(unsigned k)
 static unsigned planned_order;
 static void plan_music(void)
 {
-    if (!prefs.gapless || !count || (planned_cursor == cursor && planned_order == play_order()))
+    if (loop_start >= 0 || !prefs.gapless || !count ||
+        (planned_cursor == cursor && planned_order == play_order()))
         return;
     planned_cursor = cursor;
     planned_order = play_order();
@@ -1609,6 +1613,7 @@ static void plan_music(void)
 
 static void joined_song(int next)
 {
+    loop_start = loop_end = -1;
     if (next < 0 || next >= count)
         return;
     cursor = next;
@@ -3782,6 +3787,119 @@ static bool startup_buttons(void)
     return true;
 }
 
+static bool jump_to(unsigned second)
+{
+    int delta = (int)second - (int)audio_seconds();
+    if (mode == VIDEO)
+        return movie_seek(delta);
+    audio_seek(delta);
+    return !audio_error;
+}
+static void playback_marks(void)
+{
+    char full[MEDIA_PATH];
+    const char *name = items[cursor].name;
+    const char *path = strchr(name, '/');
+    if (!path || (*name != '/' && !strchr(name, ':')))
+        path = absolute_item(name, full) ? strchr(full, '/') : NULL;
+    if (!path)
+        return;
+    bool resume = !paused;
+    if (resume)
+        audio_pause();
+    music_keys_state = (MusicKeys){0};
+    Marks m;
+    marks_read(path, &m);
+    unsigned row = 0;
+    const char *message = NULL;
+    bool repaint = true;
+    for (;;) {
+        if (repaint) {
+            dmaFillHalfWords(0x8000, sub, 256 * 192 * 2);
+            header(&bottom, "Bookmarks");
+            unsigned now = audio_seconds();
+            printf(" Now %u:%02u\n", now / 60, now % 60);
+            for (unsigned i = 0; i < 4; i++) {
+                printf("\n %c %u   ", i == row ? '>' : ' ', i + 1);
+                if (m.time[i])
+                    printf("%u:%02u", (unsigned)(m.time[i] - 1) / 60, (unsigned)(m.time[i] - 1) % 60);
+                else
+                    printf("--:--");
+            }
+            printf("\n\n A Jump   X Save   B Back\n Y Set A / B / clear\n");
+            if (loop_start >= 0)
+                printf(" A %ds ", loop_start);
+            if (loop_end >= 0)
+                printf(" B %ds", loop_end);
+            printf("\n %s", message ? message : "");
+            repaint = false;
+        }
+        swiWaitForVBlank();
+        audio_update();
+        scanKeys();
+        unsigned key = keysDown();
+        if (!key)
+            continue;
+        if (key & KEY_B)
+            break;
+        repaint = true;
+        message = NULL;
+        unsigned now = audio_seconds();
+        if (key & (KEY_UP | KEY_DOWN))
+            row = (row + ((key & KEY_UP) ? 3 : 1)) % 4;
+        else if (key & KEY_X) {
+            Marks copy = m;
+            copy.time[row] = now + 1;
+            if (mode == VIDEO) {
+                copy.video = video_delay;
+                copy.captions = subtitle_delay;
+            }
+            if (marks_save(path, &copy)) {
+                m = copy;
+                message = "Saved";
+            } else
+                message = "Save failed";
+        } else if (key & KEY_Y) {
+            if (loop_end >= 0)
+                loop_start = loop_end = -1;
+            else if (loop_start < 0) {
+                loop_start = now;
+                if (mode == MUSIC)
+                    audio_plan(NULL, -1);
+            } else if ((int)now <= loop_start || now >= audio_length()) {
+                loop_start = -1;
+                message = "Invalid end. A cleared";
+            } else
+                loop_end = now;
+            planned_cursor = -1;
+            break;
+        } else if ((key & KEY_A) && m.time[row]) {
+            if (m.time[row] > audio_length()) {
+                message = "Outside track";
+                continue;
+            }
+            if (mode == VIDEO) {
+                video_delay = m.video;
+                subtitle_delay = m.captions;
+            }
+            loop_start = loop_end = -1;
+            planned_cursor = -1;
+            if (!jump_to(m.time[row] - 1)) {
+                back();
+                notice = tr(UI_BAD_SEEK);
+                return;
+            }
+            break;
+        }
+    }
+    if (resume)
+        audio_pause();
+    queue_dirty = true;
+    selected_row = -2;
+    consoleSelect(&bottom);
+    consoleClear();
+}
+
 static bool checkpoint(void)
 {
     if (mode != MUSIC || !prefs.resume_music || plugins.children || tracks || audio_error)
@@ -4156,6 +4274,21 @@ int main(int argc, char **argv)
                 memo_editor(name);
                 draw();
                 continue;
+            }
+            if ((mode == VIDEO || mode == MUSIC) && !plugins.children && audio_length() &&
+                (k & KEY_Y) && (mode == VIDEO || (queue && (keysHeld() & KEY_L)))) {
+                playback_marks();
+                draw();
+                continue;
+            }
+            if ((mode == VIDEO || mode == MUSIC) && loop_end >= 0 && !paused &&
+                audio_seconds() >= (unsigned)loop_end) {
+                if (!jump_to(loop_start)) {
+                    back();
+                    notice = tr(UI_BAD_SEEK);
+                    draw();
+                    continue;
+                }
             }
             bool menu_exit = false;
             if (mode == FOLDER && count && !plugins.children && !prefs.compact_browser &&
