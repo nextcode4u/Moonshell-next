@@ -63,7 +63,7 @@ static bool load(const char *path, bool apply)
             tmp.lid_music = value;
         else if (!strcmp(line, "gapless") && value <= 1)
             tmp.gapless = value;
-        else if (!strcmp(line, "meters") && value <= 1)
+        else if (!strcmp(line, "meters") && value <= 2)
             tmp.meters = value;
         else if (!strcmp(line, "eq") && value <= 3)
             tmp.eq = value;
@@ -203,29 +203,30 @@ bool settings_save(void)
     if (mkdir(ROOT, 0777) && errno != EEXIST)
         return false;
     static char text[2048];
-    int n = snprintf(text, sizeof(text),
-                     "; Moonshell-next "
-                     "1\nmusic_volume=%u\nmovie_volume=%u\nautoplay=%d\nplay_order=%u\nhistory=%"
-                     "d\nshow_hidden=%d\nhide_"
-                     "system=%d\ndouble_rows=%d\nhide_empty=%d\nhide_readonly=%d\nhide_archive=%"
-                     "d\nhide_covers=%d\nlanguage=%u\nscreen_timeout=%u\n"
-                     "hide_extensions=%d\nhide_nds=%d\nhide_sizes=%d\nhide_thumbnails=%d\n"
-                     "lock_folder=%d\nstart_recent=%d\nclock_style=%u\nclock_background=%u\n"
-                     "clock_twelve=%d\nclock_delay=%u\ncompact_browser=%d\n"
-                     "hide_photo_info=%d\nhide_photo_controls=%d\nphoto_corner=%u\nslide_seconds=%u\n"
-                     "keep_zoom=%d\nfast_pan=%d\nfast_drag=%d\n"
-                     "extra_buffer=%d\nresume_music=%d\nlid_music=%d\ngapless=%d\nmeters=%d\neq=%u\n"
-                     "boot_check=%d\nmenu_click=%d\nrepeat_setup=%d\nskin=%s\n; end\n",
-                     prefs.music, prefs.movie, prefs.order == IN_ORDER, prefs.order, prefs.history,
-                     prefs.show_hidden, prefs.hide_system, prefs.double_rows, prefs.hide_empty,
-                     prefs.hide_readonly, prefs.hide_archive, prefs.hide_covers, prefs.language,
-                     prefs.screen_timeout, prefs.hide_extensions, prefs.hide_nds, prefs.hide_sizes,
-                     prefs.hide_thumbnails, prefs.lock_folder, prefs.start_recent, prefs.clock_style,
-                     prefs.clock_background, prefs.clock_twelve, prefs.clock_delay, prefs.compact_browser,
-                     prefs.hide_photo_info, prefs.hide_photo_controls, prefs.photo_corner,
-                     prefs.slide_seconds, prefs.keep_zoom, prefs.fast_pan, prefs.fast_drag,
-                     prefs.extra_buffer, prefs.resume_music, prefs.lid_music, prefs.gapless, prefs.meters, prefs.eq,
-                     prefs.boot_check, prefs.menu_click, prefs.repeat_setup, prefs.skin);
+    int n = snprintf(
+        text, sizeof(text),
+        "; Moonshell-next "
+        "1\nmusic_volume=%u\nmovie_volume=%u\nautoplay=%d\nplay_order=%u\nhistory=%"
+        "d\nshow_hidden=%d\nhide_"
+        "system=%d\ndouble_rows=%d\nhide_empty=%d\nhide_readonly=%d\nhide_archive=%"
+        "d\nhide_covers=%d\nlanguage=%u\nscreen_timeout=%u\n"
+        "hide_extensions=%d\nhide_nds=%d\nhide_sizes=%d\nhide_thumbnails=%d\n"
+        "lock_folder=%d\nstart_recent=%d\nclock_style=%u\nclock_background=%u\n"
+        "clock_twelve=%d\nclock_delay=%u\ncompact_browser=%d\n"
+        "hide_photo_info=%d\nhide_photo_controls=%d\nphoto_corner=%u\nslide_seconds=%u\n"
+        "keep_zoom=%d\nfast_pan=%d\nfast_drag=%d\n"
+        "extra_buffer=%d\nresume_music=%d\nlid_music=%d\ngapless=%d\nmeters=%u\neq=%u\n"
+        "boot_check=%d\nmenu_click=%d\nrepeat_setup=%d\nskin=%s\n; end\n",
+        prefs.music, prefs.movie, prefs.order == IN_ORDER, prefs.order, prefs.history,
+        prefs.show_hidden, prefs.hide_system, prefs.double_rows, prefs.hide_empty,
+        prefs.hide_readonly, prefs.hide_archive, prefs.hide_covers, prefs.language,
+        prefs.screen_timeout, prefs.hide_extensions, prefs.hide_nds, prefs.hide_sizes,
+        prefs.hide_thumbnails, prefs.lock_folder, prefs.start_recent, prefs.clock_style,
+        prefs.clock_background, prefs.clock_twelve, prefs.clock_delay, prefs.compact_browser,
+        prefs.hide_photo_info, prefs.hide_photo_controls, prefs.photo_corner, prefs.slide_seconds,
+        prefs.keep_zoom, prefs.fast_pan, prefs.fast_drag, prefs.extra_buffer, prefs.resume_music,
+        prefs.lid_music, prefs.gapless, prefs.meters, prefs.eq, prefs.boot_check, prefs.menu_click,
+        prefs.repeat_setup, prefs.skin);
     if (n < 0 || (size_t)n >= sizeof(text) || strpbrk(prefs.skin, "\r\n"))
         return false;
     FILE *f = fopen(CFG, "rb");

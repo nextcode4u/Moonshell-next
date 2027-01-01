@@ -31,6 +31,10 @@ int main(void)
             buf[2 * i + 1] = 0;
         }
         music_process(&fx, buf, 1024, p, true, 8000);
+        music_process(&fx, buf, 1024, 0, 2, 24000);
+        for (unsigned j = 0; j < 116; j++) {
+            assert(fx.trace[0][j] >= -5 && fx.trace[0][j] <= 5 && !fx.trace[1][j]);
+        }
         assert(fx.peak[0] && !fx.peak[1]);
         if (!p)
             assert(buf[0] == 32767 && buf[2] == -32768);

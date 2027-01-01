@@ -332,6 +332,11 @@ static bool join_mp3(void)
     return true;
 }
 
+int audio_trace(unsigned channel, unsigned x)
+{
+    return channel < 2 && x < 116 ? effects.trace[channel][x] : 0;
+}
+
 unsigned audio_peak(unsigned channel)
 {
     unsigned value = effects.peak[channel & 1];

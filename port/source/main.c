@@ -1113,6 +1113,22 @@ static void stereo_meters(void)
     if (!prefs.meters || !queue || prefs.compact_browser || cover || tracks || midi_length() ||
         timed_text || blank_music)
         return;
+    if (prefs.meters == 2) {
+        for (unsigned c = 0; c < 2; c++) {
+            int prior = 0;
+            for (unsigned x = 0; x < 116; x++) {
+                int current = paused ? 0 : audio_trace(c, x);
+                for (int y = -5; y <= 5; y++) {
+                    bool segment = (prior <= y && y <= current) || (current <= y && y <= prior);
+                    uint16_t color = segment ? (c ? 0x83ff : 0xffe0) : 0x9084;
+                    int at = (162 + 14 * (int)c - y) * 256 + 10 + x * 2;
+                    wall[at] = wall[at + 1] = color;
+                }
+                prior = current;
+            }
+        }
+        return;
+    }
     for (int c = 0; c < 2; c++) {
         unsigned value = paused ? 0 : audio_peak(c);
         for (int j = 0; j < 29; j++) {

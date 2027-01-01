@@ -5,10 +5,11 @@
 typedef struct {
     int bass[2], body[2];
     unsigned peak[2];
+    int8_t trace[2][116];
 } MusicFX;
 
 static inline void music_process(MusicFX *fx, int16_t *pcm, unsigned frames, unsigned preset,
-                                 bool meter, unsigned hz)
+                                 unsigned meter, unsigned hz)
 {
     // Two one-pole filters split each channel into bass, voice and treble.
     // Q15 coefficients track changes in output rate. Flat bypasses the filters.
@@ -30,6 +31,15 @@ static inline void music_process(MusicFX *fx, int16_t *pcm, unsigned frames, uns
         unsigned a = s < 0 ? -s : s;
         if (meter && a > fx->peak[c])
             fx->peak[c] = a;
+    }
+    if (meter == 2 && frames) {
+        // 116 stereo points, sampled from just the current audio block.
+        for (unsigned c = 0; c < 2; c++) {
+            for (unsigned x = 0; x < 116; x++) {
+                int value = pcm[2 * (x * frames / 116) + c];
+                fx->trace[c][x] = value < -10240 ? -5 : value > 10240 ? 5 : value / 2048;
+            }
+        }
     }
 }
 

@@ -44,8 +44,6 @@ static bool *flag(Preferences *p, Label id)
         return &p->lid_music;
     case UI_GAPLESS:
         return &p->gapless;
-    case UI_METERS:
-        return &p->meters;
     case UI_KEEP_ZOOM:
         return &p->keep_zoom;
     case UI_FAST_PAN:
@@ -100,6 +98,9 @@ void option_change(Preferences *p, Label id, bool reverse)
         return;
     }
     switch (id) {
+    case UI_METERS:
+        p->meters = cycle(p->meters, 3, reverse);
+        break;
     case UI_EQUALIZER:
         p->eq = cycle(p->eq, 4, reverse);
         break;
@@ -148,6 +149,8 @@ const char *option_value(Preferences *p, Label id, char text[12], int *check)
         return translated(l, *check ? UI_ON : UI_OFF);
     }
     switch (id) {
+    case UI_METERS:
+        return p->meters ? (p->meters == 1 ? "Peak" : "Wave") : translated(l, UI_OFF);
     case UI_EQUALIZER:
         return (const char *[]){"Flat", "Bass", "Treble", "Voice"}[p->eq % 4];
     case UI_CLOCK_DELAY:
