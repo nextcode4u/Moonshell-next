@@ -63,6 +63,7 @@ static const char *tr(Label key) { return translated(prefs.language, key); }
 static Entry *items;
 static Names names_pool;
 static char folder_caption[121];
+static unsigned cue_start[99], cue_count;
 static char playlist_name[MEDIA_PATH];
 
 static const char *display_name(const char *name)
@@ -233,6 +234,7 @@ static void scan_folder(const char *select, bool explicit_target, bool reveal)
     void *dir = folder_open();
     motion = (Flick){0};
     folder_caption[0] = 0;
+    cue_count = 0;
     playlist_name[0] = 0;
     thumb_reset();
     names_clear(&names_pool);
@@ -339,7 +341,12 @@ static void open_playlist(const char *name)
     motion = (Flick){0};
     int result;
     unsigned checked = 0;
-    while ((result = playlist_next(f, cwd, path)) > 0) {
+    const char *ext = strrchr(name, '.');
+    static PlaylistState state;
+    state = (PlaylistState){.cue = ext && !strcasecmp(ext, ".cue"),
+                            .pls = ext && !strcasecmp(ext, ".pls")};
+    cue_count = 0;
+    while ((result = playlist_entry(f, cwd, path, &state)) > 0) {
         // Give slow cards a cancellable load without polling on every file.
         if (!(++checked % 16) && !(REG_KEYINPUT & KEY_B)) {
             result = -2;
@@ -348,8 +355,14 @@ static void open_playlist(const char *name)
         struct stat st;
         if (kind(path) != MUSIC || stat(path, &st) || !S_ISREG(st.st_mode) || st.st_size <= 0)
             continue;
+        if (state.cue && cue_count >= 99) {
+            notice = tr(UI_FULL);
+            break;
+        }
         if (!append_item(path, MUSIC, st.st_size))
             break;
+        if (state.cue)
+            cue_start[cue_count++] = state.second;
     }
     fclose(f);
     if (!count || result < 0) {
@@ -1479,6 +1492,14 @@ static void open_item_at(unsigned image_zoom)
             notice = audio_error;
             return;
         }
+        if (cue_count && (unsigned)cursor < cue_count && cue_start[cursor]) {
+            if (cue_start[cursor] >= audio_length()) {
+                audio_close();
+                notice = tr(UI_BAD_SEEK);
+                return;
+            }
+            audio_seek(cue_start[cursor]);
+        }
         if (mp4)
             cover = art_show(item.name, wall, &current, !prefs.hide_covers);
         if (!prefs.compact_browser && !cover && !tracks && !midi_length())
@@ -1595,7 +1616,7 @@ static void queue_input(unsigned k)
 static unsigned planned_order;
 static void plan_music(void)
 {
-    if (loop_start >= 0 || !prefs.gapless || !count ||
+    if (cue_count || loop_start >= 0 || !prefs.gapless || !count ||
         (planned_cursor == cursor && planned_order == play_order()))
         return;
     planned_cursor = cursor;
@@ -3293,6 +3314,7 @@ static bool library_tick(unsigned k)
     else
         music_cancel();
     if (!cancel && result == SCAN_OK && library.count) {
+        cue_count = 0;
         snprintf(playlist_name, sizeof playlist_name, "%s", count ? items[cursor].name : ".");
         thumb_reset();
         names_clear(&names_pool);
@@ -4368,6 +4390,11 @@ int main(int argc, char **argv)
                 int joined = audio_changed();
                 if (joined >= 0)
                     joined_song(joined);
+                if (alive && !paused && loop_start < 0 && (unsigned)cursor + 1 < cue_count &&
+                    !strcmp(items[cursor].name, items[cursor + 1].name) &&
+                    cue_start[cursor + 1] > cue_start[cursor] &&
+                    audio_seconds() >= cue_start[cursor + 1])
+                    alive = false;
                 if (!alive) {
                     if (!audio_error && play_order() != ONCE)
                         skip(1, false);

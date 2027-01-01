@@ -23,5 +23,25 @@ int main(void)
     }
     assert(!playlist_next(f, "sd:/music/lists", path));
     fclose(f);
-    puts("PASS M3U paths, UTF-8, comments, long lines and local volume bounds");
+    f = tmpfile();
+    assert(f);
+    fputs("[playlist]\nFile1=Song.wav\nFile2=http://bad\nTitle2=Wrong.wav\n", f);
+    rewind(f);
+    PlaylistState st = {.pls = true};
+    assert(playlist_entry(f, "sd:/", path, &st) == 1 && !strcmp(path, "/Song.wav"));
+    assert(!playlist_entry(f, "sd:/", path, &st));
+    fclose(f);
+    f = tmpfile();
+    assert(f);
+    fputs("FILE \"My Song.wav\" WAVE\n TRACK 01 AUDIO\n INDEX 00 00:00:00\n INDEX 01 01:02:03\n "
+          "TRACK 02 AUDIO\n INDEX 01 01:60:10\n",
+          f);
+    rewind(f);
+    st = (PlaylistState){.cue = true};
+    assert(playlist_entry(f, "sd:/", path, &st) == 1 && st.second == 62 &&
+           !strcmp(path, "/My Song.wav"));
+    assert(!playlist_entry(f, "sd:/", path, &st));
+    fclose(f);
+    assert(!playlist_file("resume.pls"));
+    puts("PASS M3U, PLS and CUE paths, UTF-8, comments, long lines and local volume bounds");
 }

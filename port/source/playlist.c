@@ -5,7 +5,10 @@
 bool playlist_file(const char *name)
 {
     const char *ext = strrchr(name, '.');
-    return ext && (!strcasecmp(ext, ".m3u") || !strcasecmp(ext, ".m3u8"));
+    return ext &&
+           (!strcasecmp(ext, ".m3u") || !strcasecmp(ext, ".m3u8") || !strcasecmp(ext, ".cue") ||
+            (!strcasecmp(ext, ".pls") &&
+             strcasecmp(strrchr(name, '/') ? strrchr(name, '/') + 1 : name, "resume.pls")));
 }
 
 static bool local_path(const char *folder, char *line, char *out)
@@ -65,7 +68,7 @@ static bool local_path(const char *folder, char *line, char *out)
     return !playlist_file(out);
 }
 
-int playlist_next(FILE *f, const char *folder, char path[MEDIA_PATH])
+int playlist_entry(FILE *f, const char *folder, char path[MEDIA_PATH], PlaylistState *state)
 {
     char buf[MEDIA_PATH + 4];
     for (;;) {
@@ -91,6 +94,52 @@ int playlist_next(FILE *f, const char *folder, char path[MEDIA_PATH])
         p += strspn(p, " \t");
         if (!*p || *p == '#')
             continue;
+        if (state && state->pls) {
+            if (strncasecmp(p, "File", 4))
+                continue;
+            p += 4;
+            size_t digits = strspn(p, "0123456789");
+            if (!digits || digits > 6)
+                continue;
+            p += digits;
+            p += strspn(p, " \t");
+            if (*p != '=')
+                continue;
+            p++;
+            p += strspn(p, " \t");
+        } else if (state && state->cue) {
+            if (!strncasecmp(p, "FILE ", 5)) {
+                state->media[0] = 0;
+                state->track = false;
+                p += 5;
+                p += strspn(p, " \t");
+                char *end = *p == '"' ? strchr(p + 1, '"') : strrchr(p, ' ');
+                if (!end)
+                    continue;
+                if (*p == '"')
+                    p++;
+                *end = 0;
+                if (!local_path(folder, p, state->media))
+                    state->media[0] = 0;
+            } else if (!strncasecmp(p, "TRACK ", 6)) {
+                char *type = strrchr(p, ' ');
+                state->track = type && !strcasecmp(type, " AUDIO");
+            } else if (state->track && *state->media && !strncasecmp(p, "INDEX 01 ", 9)) {
+                unsigned min, sec, frame;
+                char extra;
+                p += 9;
+                p += strspn(p, " \t");
+                if (strspn(p, "0123456789:") != strlen(p) ||
+                    sscanf(p, "%5u:%2u:%2u%c", &min, &sec, &frame, &extra) != 3 || min >= 10080 ||
+                    sec >= 60 || frame >= 75)
+                    continue;
+                state->track = false;
+                state->second = min * 60 + sec;
+                strcpy(path, state->media);
+                return 1;
+            }
+            continue;
+        }
         if (*p == '"' && p < buf + n - 1 && buf[n - 1] == '"') {
             p++;
             buf[n - 1] = 0;
@@ -98,4 +147,9 @@ int playlist_next(FILE *f, const char *folder, char path[MEDIA_PATH])
         if (local_path(folder, p, path))
             return 1;
     }
+}
+
+int playlist_next(FILE *f, const char *folder, char path[MEDIA_PATH])
+{
+    return playlist_entry(f, folder, path, NULL);
 }

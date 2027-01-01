@@ -136,6 +136,10 @@ cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/stock_queue
 "$dir/stock-queue"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/mix.c source/mix.c source/playlist.c -o "$dir/mix"
 (cd "$dir" && ./mix)
+cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/pcm.c source/wave.c -o "$dir/pcm"
+"$dir/pcm"
+cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DROOT="."' tests/marks.c source/marks.c -o "$dir/marktest"
+(cd "$dir" && ./marktest)
 cc -std=c11 -Wall -Wextra -fsanitize=undefined -no-pie tests/car.c -o "$dir/car"
 "$dir/car"
 cc -std=c11 -Wall -Wextra -fsanitize=undefined -no-pie tests/sleep_timer.c -o "$dir/timer"
@@ -210,7 +214,3 @@ if [ "${CHECK_ROW_PIXELS:-0}" = 1 ]; then
         "$base/source/skin.c" -lm -o "$dir/rows"
     python3 "$base/tests/skin_rows.py" "$dir/rows" "$@"
 fi
-cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/pcm.c source/wave.c -o "$dir/pcm"
-"$dir/pcm"
-cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DROOT="."' tests/marks.c source/marks.c -o "$dir/marktest"
-(cd "$dir" && ./marktest)
