@@ -14,7 +14,7 @@ To update, back up the app files you use and replace them. To roll back, restore
 
 Without a Next configuration the player reads the known 2.10 Stable layout in `/moonshl2/internal/moonshl2.dat` and the three-digit language in `/moonshl2/language.set`. It can restore the skin, language, row size, last folder and selection. It also reads the original file filters, folder lock, file sizes, cover and thumbnail choices, clock preferences, menu clicks, boot check, music order and volume settings. Original volume boost is capped at normal full scale. Start with the console volume low. A launch with an explicit media file opens that file. Missing folders fall back to the root and a missing skin uses the usual fallback chain. An unrecognized state file leaves first-run setup available.
 
-Existing Next settings take priority. Saving settings writes to `/moonshell-next/`. The importer does not rewrite the old configuration or resume playback. The reader can open matching 2.10 bookmarks. Old resume data, saved queues and individual plug-in binaries are outside this import. External apps can still use the shared `extlink.dat` handoff described below.
+Existing Next settings take priority. Saving settings writes to `/moonshell-next/`. The importer does not rewrite the old configuration or resume playback. The reader can open matching 2.10 bookmarks. Use the manual music queue import below for 2.10 playback state. Other original resume files and individual plug-in binaries are outside this import. External apps can still use the shared `extlink.dat` handoff described below.
 
 ## Choosing storage
 
@@ -148,6 +148,14 @@ Next checks that folder before `/moonshl2/extlink/`. A plain extension name take
 
 ## Music and video
 
+### Restore a MoonShell 2.10 music queue
+
+From a folder, hold **SELECT** and press **X**. Next reads `/moonshl2/internal/resume.pls` on the active card and leaves the original file alone. Press B during loading to cancel. This shortcut is unavailable inside a playlist, in ChildrenMode or with the folder lock enabled.
+
+If the saved song is available, it opens paused. Press **A** to continue. WAV positions use the original sample count. MP3 positions are approximate because the original player saved its read position ahead of the sound. Other formats start at the beginning. Missing entries, external handlers and nested playlists are skipped. If only the saved song is missing, choose another track from the remaining list.
+
+Use **B** to stop and **B** again to return to the original folder. This command reads the binary PLS2 format from 2.10 Stable. It does not read a desktop PLS radio playlist.
+
 ### Search for music
 
 Hold **SELECT** and press **Y** in a folder or loaded playlist. Type part of a filename with the touch keyboard. Spaces separate terms, so `live 02` matches both terms in either order. ASCII letters ignore case. Use Up/Down to pick a result, Left/Right to page, A to play, X to clear the query or B to return. This filters the results screen and leaves the playback order alone.
@@ -163,7 +171,7 @@ Choose **Options → Music** or page four of compact Options. Save with SELECT. 
 | Extra buffer | Doubles the normal playback buffer and adds up to 16 KiB of decoded MPEG audio when memory allows. Try it on a slow card. It adds control latency. |
 | Resume music | Exit with START while playing a seekable track. The next regular launch opens it paused. Press A to continue. B stops without making a checkpoint. |
 | Lid playback | Keep playing with the lid closed. Open it to wake the displays. Car supply mode takes priority. |
-| Gapless | Join adjacent WAVs or adjacent MP3s at the same sample rate in ordered or repeating playback. MP3s need recognized Xing/Info encoder delay and padding. Other transitions use normal track changes. |
+| Gapless | Join adjacent tracks of the same type and output rate in ordered or repeating playback. WAV, FLAC, Opus and tagged MP3 are supported. Use matching extensions. MP3 needs recognized Xing/Info encoder delay and padding. Other transitions, including insufficient memory for another decoder, use normal track changes. |
 | Stereo meters | Choose Peak or Wave on the classic music list. Cover art, timed text, MIDI and multi-track information take priority. |
 | Equalizer | Flat leaves PCM unchanged. Bass, Treble and Voice change the mix, which may also affect perceived volume. |
 

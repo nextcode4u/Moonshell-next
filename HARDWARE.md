@@ -43,10 +43,15 @@ Try an MP3 with a large embedded cover. Listen for a dropout or click after seek
 | 29 Channels | Play Opus on both consoles. Listen for the left/right alternation, seek twice, pause and resume. |
 | 30–31 First and Second | Enable Gapless and Folder order. Start 30 and listen for a break at the four-second WAV boundary. |
 | 32–33 First and Second | Repeat with MP3. Test both settings of Extra buffer. Listen at low volume. |
+| 34–35 First and Second | Repeat with FLAC. Try a backward seek before the join. |
+| 36–37 First and Second | Repeat with Opus. Try entering the music list before the join. |
 
 After a playback test, press **B** to stop, open Options, then press **START** for Playback checks. Photograph that screen before starting another track. The longest service gap measures how long the player went between audio updates. A late gap is a warning, not proof of an audible dropout.
 
 ### Music checks
+
+- On a copy of an existing 2.10 card with a saved music queue, press SELECT + X in a folder. Check the saved song, order, pause state and position. Verify that the original `resume.pls` is unchanged after stopping. Repeat with a missing track.
+- Use a long Opus recording with large tags. Try several backward and forward seeks, including the first and last minute. Watch for a pause and compare service gaps on the same card.
 
 - Try the equalizer and both stereo displays on the classic list. Check song changes and cover art afterward.
 - Play 29 with Lid playback enabled. Close the lid for five seconds and check uninterrupted sound. Compare with the default sleep behavior.

@@ -22,6 +22,12 @@ The host tests need Linux, FFmpeg, Python 3 and C/C++ compilers with AddressSani
 - Fixed-point Opus tests cover mono, stereo, length, seeking and truncation. The DSi emulator played a stereo test at 24 kHz output. Real hardware throughput, latency, battery consumption and audible transitions remain unverified.
 - Run the host suite with Bash, FFmpeg with libopus and the normal build prerequisites. The optional features and the test files are described in [hardware checks](HARDWARE.md).
 
+### Queue import, continuous playback and Opus reads
+
+- The stock player generated three PLS2 fixtures with synthetic files. Next restored the selected track in a nested WAV queue and in an MP3 queue in melonDS. File checks compared all 179 files under each original MoonShell folder. The host suite tests duplicates, truncated records and invalid paths.
+- FLAC and Opus mono-to-stereo boundaries were compared with independently decoded tails and heads in host tests. In DSi emulation the list advanced to the next track in both formats. After a seek on the first FLAC, the next file's timed text restarted at its own first marker.
+- On one 180-second synthetic Opus stream with a 512 KiB comment, 60 nonsequential seeks and 2,000 stereo frames per seek requested 33,207,559 bytes before and 1,217,872 after indexing. The 480,000 output bytes matched. This host measurement counts bytes returned by the file API and does not measure SD speed.
+
 ## Upgrade and storage checks
 
 - Two disposable images used state files saved by 2.10 Stable. Next restored MonoBlack and the selected skin file on DSi SD, and the single-row list on DS flashcart. A separate French Next configuration won over the stock settings. Hashes of all 179 files under `moonshl2` stayed unchanged through browsing and test playback in these runs.
