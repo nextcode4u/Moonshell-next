@@ -42,6 +42,7 @@ static bool memo_name(const char *name);
 static const char *tr(Label key) { return translated(prefs.language, key); }
 #include "sleep_timer.h"
 #include "music_keys.h"
+#include "music_scan.h"
 #include "captions.h"
 #include <nds/system_counter.h>
 #include "reader.h"
@@ -84,6 +85,17 @@ static int current_cue;
 static unsigned cue_tick;
 static TrackInfo current;
 static int selected_row = -2;
+static bool folder_session;
+static unsigned play_order(void)
+{
+    return folder_session ? IN_ORDER : prefs.order;
+}
+
+static void change_order(void)
+{
+    prefs.order = (play_order() + 1) % ORDER_COUNT;
+    folder_session = false;
+}
 
 static void restore_top(void)
 {
@@ -430,8 +442,8 @@ static void playback_controls(void)
     bool order_icon = false;
     if (strip) {
         skin_music(sub, paused);
-        order_icon = skin_order(sub, prefs.order);
-        names[4] = tr(UI_ONCE + prefs.order);
+        order_icon = skin_order(sub, play_order());
+        names[4] = tr(UI_ONCE + play_order());
     }
     for (int i = strip ? 3 : 0; i < 6; i++) {
         if (i == 4 && order_icon)
@@ -452,7 +464,7 @@ static void playback_controls(void)
     if (mode == MUSIC) {
         if (!strip)
             printf("\n L / R  %s / %s", tr(UI_PREV), tr(UI_NEXT));
-        printf("\n X %s  %s", tr(UI_ORDER), tr(UI_ONCE + prefs.order));
+        printf("\n X %s  %s", tr(UI_ORDER), tr(UI_ONCE + play_order()));
     }
     consoleSetCursor(&bottom, 1, 22);
     if (plugins.car_supply && mode == MUSIC)
@@ -487,7 +499,7 @@ static unsigned media_key(void)
         const unsigned key[] = {KEY_L, KEY_A, KEY_R, KEY_B};
         return key[p.px / 64];
     }
-    if (strip && skin_order_ready(prefs.order) && p.py >= 96 && p.py < 144 &&
+    if (strip && skin_order_ready(play_order()) && p.py >= 96 && p.py < 144 &&
         p.px >= 96 && p.px < 160)
         return KEY_X;
     if (!classic && (p.px < 8 || p.px >= 248))
@@ -820,7 +832,7 @@ static void draw(void)
             unsigned sec = audio_seconds(), len = audio_length();
             printf("%s  %02u:%02u / %02u:%02u\n\n %u Hz   Vol %u\n\n %s",
                    tr(paused ? UI_PAUSED : UI_ONE), sec / 60, sec % 60, len / 60, len % 60, rate,
-                   volume, tr(UI_ONCE + prefs.order));
+                   volume, tr(UI_ONCE + play_order()));
         } else {
             consoleSetCursor(&top, 1, 8);
             if (count) {
@@ -1508,17 +1520,19 @@ static void queue_input(unsigned k)
 
 static void skip(int step, bool manual)
 {
-    if (!manual && prefs.order == REPEAT_ONE && tracks && game_step(0))
+    if (!manual && play_order() == REPEAT_ONE && tracks && game_step(0))
         return;
-    if ((manual || prefs.order != SHUFFLE) && game_step(step))
+    if ((manual || play_order() != SHUFFLE) && game_step(step))
         return;
     int next =
-        next_song(cursor, count, step, manual && plugins.manual_order ? IN_ORDER : prefs.order,
+        next_song(cursor, count, step, manual && plugins.manual_order ? IN_ORDER : play_order(),
                   manual, (unsigned)systemCounterGetTicks(), is_song);
     if (next >= 0) {
+        bool ordered = folder_session;
         back();
         cursor = next;
         open_item();
+        folder_session = ordered && mode == MUSIC;
     } else if (!manual)
         back();
 }
@@ -1533,15 +1547,20 @@ static void music_list_input(unsigned k)
                                         k & KEY_L ? -1 : k & KEY_R ? 1 : 0,
                                         side == KEY_L ? -1 : side == KEY_R ? 1 : 0,
                                         chord || side == shoulders, &step);
+    bool both = side == shoulders && (k & shoulders);
     k &= ~shoulders;
-    if (side == KEY_L && k) {
+    if (both) {
+        action = MUSIC_PAUSE;
+    } else if (side == KEY_L && k) {
         if (k & (KEY_A | KEY_RIGHT | KEY_B)) {
             step = k & KEY_B ? -1 : 1;
             action = MUSIC_TRACK;
         } else if (k & KEY_UP)
             action = MUSIC_PAUSE;
         else if (k & KEY_DOWN)
-            prefs.order = (prefs.order + 1) % ORDER_COUNT;
+            change_order();
+        else if (k & KEY_LEFT)
+            close_queue();
         else
             return;
     } else if (side == KEY_R && k) {
@@ -2957,10 +2976,73 @@ static const char *capture_browser(void)
     return tr(UI_FULL);
 }
 
+static bool music_progress(unsigned checked)
+{
+    if (!(checked % 128)) {
+        consoleSetCursor(&bottom, 1, 5);
+        printf("%u / %d", checked, count);
+    }
+    return REG_KEYINPUT & KEY_B;
+}
+
+static bool music_add(const char *path, unsigned bytes)
+{
+    return kind(path) != MUSIC || playlist_file(path) || append_item(path, MUSIC, bytes);
+}
+
+static void play_list_shortcut(bool whole_card)
+{
+    if (whole_card) {
+        if (*playlist_name || folder_locked())
+            return;
+        char root[MEDIA_PATH];
+        if (!getcwd(root, sizeof root) || !strchr(root, '/')) {
+            notice = tr(UI_BAD_PATH);
+            return;
+        }
+        strchr(root, '/')[1] = 0;
+        snprintf(playlist_name, sizeof playlist_name, "%s", count ? items[cursor].name : ".");
+        thumb_reset();
+        names_clear(&names_pool);
+        count = cursor = scroll_y = queue_y = 0;
+        hidden_count = hidden_reasons = total_entries = 0;
+        scan_failed = false;
+        motion = (Flick){0};
+        selected_row = -2;
+        header(&bottom, tr(UI_SCAN));
+        printf(" B: %s", tr(UI_BACK_OUT));
+        enum ScanResult result = music_scan(root, &prefs, music_progress, music_add);
+        if (result != SCAN_OK || !count) {
+            char original[MEDIA_PATH];
+            strcpy(original, playlist_name);
+            scan(original);
+            notice = tr(result == SCAN_CANCELLED ? UI_BACK_OUT : result == SCAN_FAILED ? UI_BAD_DIR
+                        : result == SCAN_LIMIT ? UI_FULL : UI_NONE);
+            return;
+        }
+        qsort(items, count, sizeof *items, compare);
+        total_entries = count;
+        folder_tail(folder_caption, root);
+    }
+    for (int i = 0; i < count; i++) {
+        if (is_song(i)) {
+            cursor = i;
+            open_item();
+            folder_session = mode == MUSIC;
+            return;
+        }
+    }
+    notice = tr(UI_NONE);
+}
+
 static void browser(unsigned keys)
 {
     if (plugins.children)
         keys &= ~(KEY_X | KEY_Y | KEY_SELECT);
+    if (!plugins.children && !prefs.compact_browser && (keys & KEY_A) && (keysHeld() & KEY_R)) {
+        play_list_shortcut(keysHeld() & KEY_L);
+        return;
+    }
     if (keys & KEY_B) {
         char path[MEDIA_PATH];
         if (*playlist_name) {
@@ -3196,6 +3278,7 @@ int main(int argc, char **argv)
         draw();
         unsigned second = 0, last_remaining = 0;
         unsigned sample_tick = 0, select_hold = 0, file_hold = 0;
+        unsigned pending_page = 0;
         CarSupply supply = {0};
         uint64_t idle_since = systemCounterGetTicks();
         for (;;) {
@@ -3267,6 +3350,21 @@ int main(int argc, char **argv)
                     continue;
                 }
             }
+            // Delay shoulder paging until release so R+A, L+R+A and SELECT
+            // shortcuts retain the original selection even in a long folder.
+            if (mode == FOLDER && !prefs.compact_browser && !plugins.children) {
+                unsigned held = keysHeld();
+                if ((k == KEY_L || k == KEY_R) && held == k) {
+                    pending_page = k;
+                    k = 0;
+                } else if (k || (held & ~pending_page)) {
+                    pending_page = 0;
+                } else if (pending_page && !held) {
+                    k = pending_page;
+                    pending_page = 0;
+                }
+            } else
+                pending_page = 0;
             if (mode == FOLDER && plugins.swap_browser) {
                 if ((k & KEY_TOUCH) && swapped) {
                     touch_browser = true;
@@ -3417,7 +3515,7 @@ int main(int argc, char **argv)
             }
             if (mode == MUSIC) {
                 if (!audio_update()) {
-                    if (!audio_error && prefs.order != ONCE)
+                    if (!audio_error && play_order() != ONCE)
                         skip(1, false);
                     else {
                         notice = audio_error;
@@ -3543,7 +3641,7 @@ int main(int argc, char **argv)
                 if (k & KEY_A)
                     audio_pause();
                 if (k & KEY_X)
-                    prefs.order = (prefs.order + 1) % ORDER_COUNT;
+                    change_order();
                 if (k & (KEY_LEFT | KEY_RIGHT))
                     audio_seek(k & KEY_LEFT ? -5 : 5);
                 else if (k & (KEY_UP | KEY_DOWN))

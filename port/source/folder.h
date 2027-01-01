@@ -6,5 +6,6 @@ typedef struct {
     unsigned bytes;
 } FileInfo;
 void *folder_open(void);
+void *folder_open_at(const char *path);
 int folder_next(void *dir, FileInfo *entry);
 void folder_close(void *dir);

@@ -2,6 +2,13 @@
 #include <blocksds_version.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include "launch.h"
+
+void *folder_open(void)
+{
+    char path[MEDIA_PATH];
+    return getcwd(path, sizeof path) ? folder_open_at(path) : NULL;
+}
 
 #if BLOCKSDS_VERSION_EQUALS(2, 1, 0) && !defined(PORTABLE_DIRECTORY)
 // Use the exact FatFs ABI supplied with this SDK. Attributes are already in
@@ -15,11 +22,8 @@ typedef struct {
     FILINFO info;
 } Scan;
 
-void *folder_open(void)
+void *folder_open_at(const char *path)
 {
-    char path[1024];
-    if (!getcwd(path, sizeof(path)))
-        return NULL;
     Scan *scan = calloc(1, sizeof(*scan));
     if (scan && f_opendir(&scan->dir, path) != FR_OK) {
         free(scan);
@@ -58,22 +62,46 @@ void folder_close(void *dir)
 #include <errno.h>
 #include <fat.h>
 #include <sys/stat.h>
-void *folder_open(void) { return opendir("."); }
+#include <string.h>
+typedef struct {
+    DIR *dir;
+    char path[MEDIA_PATH];
+    size_t base;
+} Scan;
+
+void *folder_open_at(const char *path)
+{
+    Scan *scan = calloc(1, sizeof(*scan));
+    if (!scan)
+        return NULL;
+    int n = snprintf(scan->path, sizeof scan->path, "%s%s", path,
+                     *path && path[strlen(path) - 1] == '/' ? "" : "/");
+    if (n < 0 || n >= (int)sizeof scan->path || !(scan->dir = opendir(path))) {
+        free(scan);
+        return NULL;
+    }
+    scan->base = n;
+    return scan;
+}
 
 int folder_next(void *dir, FileInfo *entry)
 {
     errno = 0;
-    struct dirent *d = readdir(dir);
+    Scan *scan = dir;
+    struct dirent *d = readdir(scan->dir);
     if (!d || !d->d_name[0])
         return errno ? -1 : 0;
+    if (strlen(d->d_name) >= sizeof scan->path - scan->base)
+        return -1;
+    strcpy(scan->path + scan->base, d->d_name);
     struct stat st;
     bool folder = d->d_type == DT_DIR;
     if (!folder) {
-        if (stat(d->d_name, &st))
+        if (stat(scan->path, &st))
             return -1;
         folder = S_ISDIR(st.st_mode);
     }
-    int attr = FAT_getAttr(d->d_name);
+    int attr = FAT_getAttr(scan->path);
     if (attr < 0)
         attr = 0;
     *entry = (FileInfo){d->d_name,
@@ -87,5 +115,10 @@ int folder_next(void *dir, FileInfo *entry)
     return 1;
 }
 
-void folder_close(void *dir) { closedir(dir); }
+void folder_close(void *dir)
+{
+    Scan *scan = dir;
+    closedir(scan->dir);
+    free(scan);
+}
 #endif
