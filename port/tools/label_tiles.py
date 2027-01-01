@@ -81,7 +81,7 @@ for lang,text in zip(lines[::2],lines[1::2]):
                 else: codes.append(tile(font[c]))
         if len(codes)>int(width):raise ValueError((lang,key,value,len(codes),width))
         table[key]=''.join(codes)
-    assert len(mapping)<=640, (lang,len(mapping))
+    assert len(mapping)<=12*2048//32-96, (lang,len(mapping))
     print(lang,len(mapping))
     tables[lang]=table
 with (root/'source/label_tiles.inc').open('w') as out:

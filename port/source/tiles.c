@@ -2,7 +2,7 @@
 #include "labels.h"
 
 // Encoded label bytes arrive in pairs. The font and map have separate
-// regions of BG VRAM. Each locale uses fewer than 640 adjacent glyphs.
+// regions of BG VRAM. Map block 12 follows the font, including the first 96 ASCII tiles.
 bool label_character(void *context, char c)
 {
     PrintConsole *con = context;
@@ -25,7 +25,7 @@ bool label_character(void *context, char c)
     consolePrintChar(' ');
     if (con->cursorX < 1 || con->cursorY < 0 || con->cursorY >= con->windowHeight)
         return true;
-    unsigned tile = 96 + id % 640;
+    unsigned tile = 96 + id % LABEL_TILE_CAP;
     volatile uint16_t *out = con->fontBgGfx + 16 * tile;
     for (int i = 0; i < 8; i++) {
         unsigned row = 0;

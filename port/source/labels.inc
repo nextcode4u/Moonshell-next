@@ -181,3 +181,7 @@ LABEL(UI_PASTEL,12,"Pastel","Pastel","Pastel","Pastell","Pastello","Pastel","Pas
 LABEL(UI_KEEP_ZOOM,22,"Remember zoom","Recordar zoom","Memoriser zoom","Zoom merken","Ricorda zoom","Lembrar zoom","Zoom onthouden","Muista zoomaus")
 LABEL(UI_FAST_PAN,22,"Fast pan (D-pad)","Mover rapido (cruz)","Defiler vite (croix)","Schnell (Steuerkreuz)","Scorri rapido (tasti)","Mover rapido (teclas)","Snel (D-pad)","Nopea (ristiohjain)")
 LABEL(UI_FAST_DRAG,22,"Fast drag (stylus)","Arrastre rapido","Glissement rapide","Schnell (Stift)","Trascina rapido","Arraste rapido","Snel slepen","Nopea veto")
+LABEL(UI_IMAGE_INFO,19,"File info","Datos del archivo","Infos du fichier","Dateiinfo","Info file","Info do arquivo","Bestandsinfo","Tiedot")
+LABEL(UI_START_POS,19,"Start position","Posicion inicial","Position initiale","Startposition","Posizione iniziale","Posicao inicial","Beginpositie","Alkukohta")
+LABEL(UI_AUTO_NEXT,19,"Slide interval","Intervalo","Diaporama","Bildwechsel","Intervallo","Intervalo","Diatijd","Kuvan kesto")
+LABEL(UI_CENTER,19,"Center","Centro","Centre","Mitte","Centro","Centro","Midden","Keski")

@@ -1,6 +1,6 @@
 #pragma once
 #include <stdbool.h>
-enum { LANGUAGES = 15 };
+enum { LANGUAGES = 15, LABEL_TILE_CAP = 12 * 2048 / 32 - 96 };
 typedef enum {
 #define LABEL(key, width, ...) key,
 #include "labels.inc"
