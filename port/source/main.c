@@ -196,29 +196,32 @@ static int compare(const void *a, const void *b)
     return file_order(x->name, y->name);
 }
 
+static bool list_append(Entry **list, int *used, int *limit, Names *pool, const char *name,
+                        enum Kind k, unsigned bytes)
+{
+    if (*used == *limit) {
+        if (*limit >= (isDSiMode() ? 32768 : 4096))
+            return false;
+        int n = *limit ? *limit * 2 : 64;
+        Entry *p = realloc(*list, n * sizeof *p);
+        if (!p)
+            return false;
+        *list = p;
+        *limit = n;
+    }
+    char *copy = names_add(pool, name);
+    if (!copy)
+        return false;
+    (*list)[(*used)++] = (Entry){copy, k, bytes};
+    return true;
+}
+
 static bool append_item(const char *name, enum Kind k, unsigned bytes)
 {
-    if (count == capacity) {
-        if (capacity >= (isDSiMode() ? 32768 : 4096)) {
-            notice = tr(UI_FULL);
-            return false;
-        }
-        int n = capacity ? capacity * 2 : 64;
-        Entry *p = realloc(items, n * sizeof(*items));
-        if (!p) {
-            notice = tr(UI_FULL);
-            return false;
-        }
-        items = p;
-        capacity = n;
-    }
-    char *copy = names_add(&names_pool, name);
-    if (!copy) {
-        notice = tr(UI_FULL);
-        return false;
-    }
-    items[count++] = (Entry){copy, k, bytes};
-    return true;
+    if (list_append(&items, &count, &capacity, &names_pool, name, k, bytes))
+        return true;
+    notice = tr(UI_FULL);
+    return false;
 }
 
 static void scan_folder(const char *select, bool explicit_target, bool reveal)
@@ -3034,53 +3037,40 @@ static const char *capture_browser(void)
     return tr(UI_FULL);
 }
 
-static bool music_progress(unsigned checked)
-{
-    if (!(checked % 128)) {
-        consoleSetCursor(&bottom, 1, 5);
-        printf("%u / %d", checked, count);
-    }
-    return REG_KEYINPUT & KEY_B;
-}
+static struct {
+    Entry *list;
+    int count, capacity;
+    Names pool;
+    char root[16];
+    bool active;
+} library;
 
 static bool music_add(const char *path, unsigned bytes)
 {
-    return kind(path) != MUSIC || playlist_file(path) || append_item(path, MUSIC, bytes);
+    return kind(path) != MUSIC || playlist_file(path) ||
+           list_append(&library.list, &library.count, &library.capacity, &library.pool, path, MUSIC,
+                       bytes);
 }
 
 static void play_list_shortcut(bool whole_card)
 {
     if (whole_card) {
-        if (*playlist_name || folder_locked())
+        if (*playlist_name || folder_locked() || library.active)
             return;
-        char root[MEDIA_PATH];
-        if (!getcwd(root, sizeof root) || !strchr(root, '/')) {
+        char cwd[MEDIA_PATH];
+        if (!getcwd(cwd, sizeof cwd) || !strchr(cwd, '/')) {
             notice = tr(UI_BAD_PATH);
             return;
         }
-        strchr(root, '/')[1] = 0;
-        snprintf(playlist_name, sizeof playlist_name, "%s", count ? items[cursor].name : ".");
-        thumb_reset();
-        names_clear(&names_pool);
-        count = cursor = scroll_y = queue_y = 0;
-        hidden_count = hidden_reasons = total_entries = 0;
-        scan_failed = false;
-        motion = (Flick){0};
-        selected_row = -2;
-        header(&bottom, tr(UI_SCAN));
-        printf(" B: %s", tr(UI_BACK_OUT));
-        enum ScanResult result = music_scan(root, &prefs, music_progress, music_add);
-        if (result != SCAN_OK || !count) {
-            char original[MEDIA_PATH];
-            strcpy(original, playlist_name);
-            scan(original);
-            notice = tr(result == SCAN_CANCELLED ? UI_BACK_OUT : result == SCAN_FAILED ? UI_BAD_DIR
-                        : result == SCAN_LIMIT ? UI_FULL : UI_NONE);
+        strchr(cwd, '/')[1] = 0;
+        if (strlen(cwd) >= sizeof library.root || music_begin(cwd) != SCAN_BUSY) {
+            notice = tr(UI_BAD_DIR);
             return;
         }
-        qsort(items, count, sizeof *items, compare);
-        total_entries = count;
-        folder_tail(folder_caption, root);
+        strcpy(library.root, cwd);
+        library.active = true;
+        notice = tr(UI_SCAN);
+        return;
     }
     for (int i = 0; i < count; i++) {
         if (is_song(i)) {
@@ -3091,6 +3081,53 @@ static void play_list_shortcut(bool whole_card)
         }
     }
     notice = tr(UI_NONE);
+}
+
+// Keep the current browser alive until a complete card list is ready.
+static bool library_tick(unsigned k)
+{
+    if (!library.active)
+        return false;
+    bool cancel = k & ~(KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT);
+    if (!cancel && (keysHeld() || k || motion.speed))
+        return false;
+    enum ScanResult result = SCAN_BUSY;
+    uint64_t start = systemCounterGetTicks();
+    for (int i = 0; !cancel && i < 12 && result == SCAN_BUSY; i++) {
+        result = music_step(&prefs, 1, music_add);
+        if (systemCounterGetTicks() - start >= (BUS_CLOCK / 64) / 500)
+            break;
+    }
+    if (!cancel && result == SCAN_BUSY)
+        return false;
+    music_cancel();
+    if (!cancel && result == SCAN_OK && library.count) {
+        snprintf(playlist_name, sizeof playlist_name, "%s", count ? items[cursor].name : ".");
+        thumb_reset();
+        names_clear(&names_pool);
+        free(items);
+        items = library.list;
+        names_pool = library.pool;
+        capacity = library.capacity;
+        count = total_entries = library.count;
+        cursor = scroll_y = queue_y = hidden_count = hidden_reasons = 0;
+        scan_failed = false;
+        selected_row = -2;
+        qsort(items, count, sizeof *items, compare);
+        folder_tail(folder_caption, library.root);
+        notice = NULL;
+        play_list_shortcut(false);
+    } else {
+        names_clear(&library.pool);
+        free(library.list);
+        notice = tr(cancel                  ? UI_BACK_OUT
+                    : result == SCAN_LIMIT  ? UI_FULL
+                    : result == SCAN_FAILED ? UI_BAD_DIR
+                                            : UI_NONE);
+    }
+    memset(&library, 0, sizeof library);
+    draw();
+    return !cancel || (k & KEY_B);
 }
 
 static void browser(unsigned keys)
@@ -3447,6 +3484,11 @@ int main(int argc, char **argv)
             if (queue || (mode != MUSIC && mode != VIDEO))
                 repeat |= KEY_LEFT | KEY_RIGHT;
             unsigned k = keysDown() | (keysDownRepeat() & repeat);
+            if (library.active) {
+                idle_since = systemCounterGetTicks();
+                if (library_tick(k))
+                    continue;
+            }
             if (plugins.car_supply && mode == MUSIC) {
                 bool connected = supply.connected;
                 if (!(sample_tick % 60))
@@ -3714,8 +3756,8 @@ int main(int argc, char **argv)
                 if (k & KEY_TOUCH)
                     k = media_key();
             }
-            if (mode == FOLDER && count && !error_visible && !prefs.hide_thumbnails &&
-                !motion.speed && !keysHeld() && !k) {
+            if (mode == FOLDER && !library.active && count && !error_visible &&
+                !prefs.hide_thumbnails && !motion.speed && !keysHeld() && !k) {
                 // Avoid competing with input. Only the selected item may use the
                 // small full-image fallback. Other rows need a banner or preview.
                 if (preview_idle < 30 && ++preview_idle == 30 &&

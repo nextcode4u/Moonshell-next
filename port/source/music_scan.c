@@ -4,26 +4,38 @@
 #include "launch.h"
 
 // Keep just one path and a bounded stack of directory handles. No chdir or disk playlist.
-enum ScanResult music_scan(const char *root, const Preferences *filters, ScanProgress progress,
-                           ScanFile visit)
+static char path[MEDIA_PATH];
+static void *dirs[32];
+static size_t base[32];
+static int depth = -1;
+
+void music_cancel(void)
 {
-    char path[MEDIA_PATH];
+    while (depth >= 0)
+        folder_close(dirs[depth--]);
+}
+
+enum ScanResult music_begin(const char *root)
+{
+    music_cancel();
     if (!*root || strlen(root) >= sizeof path)
         return SCAN_LIMIT;
     strcpy(path, root);
-    void *dirs[32] = {folder_open_at(path)};
-    size_t base[32] = {strlen(path)};
+    dirs[0] = folder_open_at(root);
     if (!dirs[0])
         return SCAN_FAILED;
+    depth = 0;
+    base[0] = strlen(path);
     hidden_folder(path);
-    unsigned checked = 0;
-    int depth = 0;
+    return SCAN_BUSY;
+}
+
+enum ScanResult music_step(const Preferences *filters, unsigned budget, ScanFile visit)
+{
     enum ScanResult result = SCAN_OK;
     while (depth >= 0) {
-        if (!(checked % 16) && !progress(checked)) {
-            result = SCAN_CANCELLED;
-            break;
-        }
+        if (!budget--)
+            return SCAN_BUSY;
         FileInfo entry;
         int state = folder_next(dirs[depth], &entry);
         if (state < 0) {
@@ -38,7 +50,7 @@ enum ScanResult music_scan(const char *root, const Preferences *filters, ScanPro
             }
             continue;
         }
-        checked++;
+
         const char *name = entry.name;
         if (!*name || !strcmp(name, ".") || !strcmp(name, "..") || strpbrk(name, "/\\:"))
             continue;
@@ -73,7 +85,20 @@ enum ScanResult music_scan(const char *root, const Preferences *filters, ScanPro
             break;
         }
     }
-    while (depth >= 0)
-        folder_close(dirs[depth--]);
+    music_cancel();
     return result;
+}
+
+enum ScanResult music_scan(const char *root, const Preferences *filters, ScanProgress progress,
+                           ScanFile visit)
+{
+    enum ScanResult state = music_begin(root);
+    for (unsigned n = 0; state == SCAN_BUSY; n += 16) {
+        if (!progress(n)) {
+            music_cancel();
+            return SCAN_CANCELLED;
+        }
+        state = music_step(filters, 16, visit);
+    }
+    return state;
 }

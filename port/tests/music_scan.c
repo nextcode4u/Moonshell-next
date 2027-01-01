@@ -82,6 +82,18 @@ int main(void)
     full = false;
     failed = true;
     assert(music_scan("sd:/", &p, progress, visit) == SCAN_FAILED && !open_count);
+    failed = false;
+    full = false;
+    seen = 0;
+    assert(music_begin("sd:/") == SCAN_BUSY);
+    assert(music_step(&p, 2, visit) == SCAN_BUSY && !seen && open_count == 2);
+    music_cancel();
+    assert(!open_count);
+    assert(music_begin("sd:/") == SCAN_BUSY);
+    unsigned slices = 0;
+    while (music_step(&p, 1, visit) == SCAN_BUSY)
+        assert(++slices < 20);
+    assert(slices >= 6 && seen == 2 && !open_count);
     deep = true;
     assert(music_scan("sd:/", &p, progress, visit) == SCAN_LIMIT && !open_count);
     hidden_read(NULL);
