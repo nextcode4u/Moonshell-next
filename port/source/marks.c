@@ -12,6 +12,13 @@ typedef struct {
     char path[MEDIA_PATH];
     uint32_t check;
 } Record;
+// The first format stored four times and two offsets without labels.
+typedef struct {
+    uint32_t magic, generation, bytes, stamp, time[4];
+    int32_t video, captions;
+    char path[MEDIA_PATH];
+    uint32_t check;
+} LegacyMarks;
 static uint32_t hash(const void *data, size_t n)
 {
     const unsigned char *p = data;
@@ -23,7 +30,8 @@ static uint32_t hash(const void *data, size_t n)
 static bool sane(const Marks *m)
 {
     for (unsigned i = 0; i < 4; i++)
-        if (m->time[i] > 604801)
+        if (m->time[i] > 604801 || !memchr(m->label[i], 0, sizeof m->label[i]) ||
+            m->voice[i] > 9999 || strpbrk(m->label[i], "\n\r"))
             return false;
     return m->video >= -5000 && m->video <= 5000 && m->captions >= -5000 && m->captions <= 5000;
 }
@@ -32,9 +40,27 @@ static int inspect(const char *file, Record *r, const char *path)
     FILE *f = fopen(file, "rb");
     if (!f)
         return errno == ENOENT ? 0 : -1;
-    bool ok = fread(r, 1, sizeof *r, f) == sizeof *r && fgetc(f) == EOF && !ferror(f);
-    if (fclose(f) || !ok || r->magic != 0x314D4E4D || !r->generation || !sane(&r->marks) ||
-        r->check != hash(r, offsetof(Record, check)) || !memchr(r->path, 0, sizeof r->path) ||
+    size_t n = fread(r, 1, sizeof *r, f);
+    bool ok = fgetc(f) == EOF && !ferror(f);
+    if (fclose(f) || !ok)
+        return -1;
+    if (n == sizeof(LegacyMarks)) {
+        LegacyMarks old;
+        memcpy(&old, r, sizeof old);
+        if (old.magic != 0x314D4E4D || old.check != hash(&old, offsetof(LegacyMarks, check)))
+            return -1;
+        memset(r, 0, sizeof *r);
+        r->generation = old.generation;
+        r->bytes = old.bytes;
+        r->stamp = old.stamp;
+        memcpy(r->marks.time, old.time, sizeof old.time);
+        r->marks.video = old.video;
+        r->marks.captions = old.captions;
+        memcpy(r->path, old.path, sizeof old.path);
+    } else if (n != sizeof *r || r->magic != 0x324D4E4D ||
+               r->check != hash(r, offsetof(Record, check)))
+        return -1;
+    if (!r->generation || !sane(&r->marks) || !memchr(r->path, 0, sizeof r->path) ||
         strcmp(path, r->path))
         return -1;
     return 1;
@@ -71,7 +97,7 @@ static bool access_marks(const char *path, Marks *out, const Marks *in)
         return false;
     Record *m = r + i;
     memset(m, 0, sizeof *m);
-    m->magic = 0x314D4E4D;
+    m->magic = 0x324D4E4D;
     m->generation = newest < 0 ? 1 : r[newest].generation + 1;
     if (!m->generation)
         return false;

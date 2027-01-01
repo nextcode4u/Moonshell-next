@@ -54,6 +54,7 @@ static const char *tr(Label key) { return translated(prefs.language, key); }
 #include "catalog.h"
 #include "mix.h"
 #include "pocket.h"
+#include "voice.h"
 #include "captions.h"
 #include <nds/system_counter.h>
 #include "reader.h"
@@ -4591,6 +4592,72 @@ static bool jump_to(unsigned second)
     audio_seek(delta);
     return !audio_error;
 }
+static bool mark_name(char label[17])
+{
+    char text[17];
+    strcpy(text, label);
+    int len = strlen(text);
+    bool save = false;
+    videoSetModeSub(MODE_0_2D);
+    if (keyboardInit(NULL, 3, BgType_Text4bpp, BgSize_T_256x512, 20, 2, false, true)) {
+        keyboardShow();
+        header(&bottom, "Bookmark name");
+        printf(" START Save   B Cancel");
+        for (;;) {
+            consoleSetCursor(&bottom, 1, 5);
+            printf("%s_                 ", text);
+            swiWaitForVBlank();
+            audio_update();
+            scanKeys();
+            int key = keyboardUpdate();
+            unsigned k = keysDown();
+            if (k & KEY_B)
+                break;
+            if ((k & KEY_START) || key == '\n') {
+                strcpy(label, text);
+                save = true;
+                break;
+            }
+            if (key == DVK_BACKSPACE && len)
+                text[--len] = 0;
+            else if (key >= 32 && key < 127 && len < 16) {
+                text[len++] = key;
+                text[len] = 0;
+            }
+        }
+        keyboardHide();
+        keyboardExit();
+    }
+    restore_bottom();
+    return save;
+}
+static unsigned mark_note(void)
+{
+    if (!note_record())
+        return 0;
+    header(&bottom, "Recording voice note");
+    printf(" Release R to save\n B cancels   10s maximum");
+    bool cancel = false;
+    for (unsigned tick = 0; tick < 600; tick++) {
+        swiWaitForVBlank();
+        audio_update();
+        scanKeys();
+        if (keysDown() & KEY_B || keysHeld() & KEY_LID) {
+            cancel = true;
+            break;
+        }
+        if (!(keysHeld() & KEY_R))
+            break;
+        if (!(tick % 60)) {
+            consoleSetCursor(&bottom, 1, 7);
+            printf("%us", tick / 60);
+        }
+    }
+    unsigned id = cancel ? 0 : note_save();
+    note_close();
+    return id;
+}
+
 static void playback_marks(void)
 {
     char full[MEDIA_PATH];
@@ -4621,8 +4688,10 @@ static void playback_marks(void)
                     printf("%u:%02u", (unsigned)(m.time[i] - 1) / 60, (unsigned)(m.time[i] - 1) % 60);
                 else
                     printf("--:--");
+                printf(" %s%s", m.label[i], m.voice[i] ? " *" : "");
             }
-            printf("\n\n A Jump   X Save   B Back\n Y Set A / B / clear\n");
+            printf("\n\n A Jump   X Save   B Back\n Y Set A / B / clear\n L Name    Hold R to "
+                   "record\n SELECT Play note\n");
             if (loop_start >= 0)
                 printf(" A %ds ", loop_start);
             if (loop_end >= 0)
@@ -4641,6 +4710,35 @@ static void playback_marks(void)
         repaint = true;
         message = NULL;
         unsigned now = audio_seconds();
+        note_close();
+        if (key & (KEY_L | KEY_R | KEY_SELECT)) {
+            if (!m.time[row]) {
+                message = "Save a position first";
+                continue;
+            }
+            Marks copy = m;
+            if (key & KEY_SELECT) {
+                message = note_open(copy.voice[row]) ? "Playing note" : "No note";
+                continue;
+            }
+            if (key & KEY_L) {
+                if (!mark_name(copy.label[row]))
+                    continue;
+            } else {
+                unsigned id = mark_note();
+                if (!id) {
+                    message = "No recording saved";
+                    continue;
+                }
+                copy.voice[row] = id;
+            }
+            if (marks_save(path, &copy)) {
+                m = copy;
+                message = "Saved";
+            } else
+                message = tr(UI_SAVE_ERR);
+            continue;
+        }
         if (key & (KEY_UP | KEY_DOWN))
             row = (row + ((key & KEY_UP) ? 3 : 1)) % 4;
         else if (key & KEY_X) {
@@ -4690,6 +4788,7 @@ static void playback_marks(void)
             break;
         }
     }
+    note_close();
     if (resume)
         audio_pause();
     queue_dirty = true;

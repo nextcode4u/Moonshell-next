@@ -14,6 +14,8 @@ int main(void)
     Marks m;
     assert(!marks_read(path, &m) && !m.time[2]);
     m.time[2] = 31;
+    strcpy(m.label[2], "Chapter 7");
+    m.voice[2] = 2;
     m.video = -400;
     m.captions = 100;
     assert(marks_save(path, &m));
@@ -21,6 +23,10 @@ int main(void)
     assert(marks_save(path, &m));
     assert(marks_read(path, &m) && m.time[2] == 31 && m.video == -400 && m.captions == 100 &&
            m.time[0] == 2);
+    assert(!strcmp(m.label[2], "Chapter 7") && m.voice[2] == 2);
+    m.voice[2] = 10000;
+    assert(!marks_save(path, &m));
+    m.voice[2] = 0;
     m.video = 5001;
     assert(!marks_save(path, &m));
     f = fopen(path, "ab");

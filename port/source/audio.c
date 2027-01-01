@@ -1,4 +1,5 @@
 #include "audio_meter.h"
+#include "voice.h"
 #include <nds.h>
 #include <maxmod9.h>
 #include <string.h>
@@ -463,6 +464,8 @@ static mm_word fill(mm_word count, mm_addr buffer, mm_stream_formats format)
                 audio_error = "Audio read failed";
         }
     }
+    if (paused && note_ready())
+        got = note_pcm(buffer, count, stream.sampling_rate);
     if (!movie && got)
         music_process(&effects, buffer, got, prefs.eq, prefs.meters, stream.sampling_rate);
     if (!movie && got)
