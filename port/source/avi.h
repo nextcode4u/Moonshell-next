@@ -1,0 +1,9 @@
+#pragma once
+#include "launch.h"
+bool avi_open(FILE *f);
+void avi_close(void);
+unsigned avi_rate(void);
+unsigned avi_length(void);
+unsigned avi_read(FILE *f, int16_t *dst, unsigned count);
+bool avi_seek(FILE *f, unsigned sample);
+bool avi_draw(FILE *f, unsigned ms, uint16_t *dst, unsigned *pictures, unsigned *dropped);

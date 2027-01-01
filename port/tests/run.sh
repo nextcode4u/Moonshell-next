@@ -148,6 +148,16 @@ cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/labels.c so
 "$dir/labels"
 cc -std=c11 -Wall -Wextra -fsanitize=undefined -no-pie tests/performance.c -o "$dir/timing"
 "$dir/timing"
+cc -std=c11 -O1 -fsanitize=address,undefined -no-pie tests/avi.c source/avi.c -o "$dir/avi"
+for option in silent mono stereo;do
+    case "$option" in
+       silent) audio="-an";;
+       mono) audio="-f lavfi -i sine=frequency=501:sample_rate=16000:duration=8 -ac 1 -c:a pcm_s16le";;
+       stereo) audio="-f lavfi -i sine=frequency=501:sample_rate=22050:duration=8 -ac 2 -c:a pcm_s16le";;
+    esac
+    ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=160x120:rate=10:duration=8 $audio -c:v mjpeg -threads 1 "$dir/$option.avi"
+    "$dir/avi" "$dir/$option.avi"
+done
 cd "$dir"
 python3 "$base/tests/silent.py"
 "$dir/midi-test"

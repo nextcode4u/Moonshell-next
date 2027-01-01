@@ -4,7 +4,8 @@
 #include "movie.h"
 #include "fv.h"
 #include <strings.h>
-static bool fast;
+#include "avi.h"
+static bool fast, avi;
 #include "dpg_clock.h"
 #include "performance.h"
 #include "dpg_index.h"
@@ -79,6 +80,8 @@ void movie_close(void)
 {
     if (fast)
         fv_close();
+    avi_close();
+    avi = false;
     fast = false;
     if (codec)
         mpeg2_close(codec);
@@ -101,6 +104,12 @@ bool movie_open(const char *path)
     if (!file)
         return false;
     const char *ext = strrchr(path, '.');
+    if (ext && !strcasecmp(ext, ".avi")) {
+        if (!avi_open(file))
+            goto fail;
+        avi = true;
+        goto display;
+    }
     if (ext && !strcasecmp(ext, ".fv")) {
         if (!fv_open(file))
             goto fail;
@@ -220,6 +229,8 @@ static bool advance(unsigned target, bool seeking)
 
 bool movie_update(unsigned milliseconds)
 {
+    if (avi)
+        return avi_draw(file, milliseconds, screen, &timing.pictures, &timing.skipped);
     if (fast)
         return fv_draw(file, milliseconds, screen, &timing.pictures, &timing.skipped);
     unsigned target = dpg_frame(milliseconds, fps);
@@ -236,7 +247,7 @@ static bool seek_poll(void)
 
 bool movie_seek(int seconds)
 {
-    if (fast) {
+    if (fast || avi) {
         audio_seek(seconds);
         return !audio_error && movie_update(audio_milliseconds());
     }

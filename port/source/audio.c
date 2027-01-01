@@ -4,7 +4,8 @@
 #include <strings.h>
 #include "audio.h"
 #include "fv.h"
-static bool fast_video;
+#include "avi.h"
+static bool fast_video, avi;
 #include "car.h"
 #include "settings.h"
 #include "music_fx.h"
@@ -378,7 +379,7 @@ int audio_changed(void)
 static unsigned buffered(int16_t *dst, unsigned count)
 {
     if (fast_video) {
-        unsigned n = fv_audio(file, dst, count);
+        unsigned n = avi ? avi_read(file, dst, count) : fv_audio(file, dst, count);
         position += n;
         return n;
     }
@@ -501,7 +502,7 @@ void audio_close(void)
     if (file)
         fclose(file);
     file = NULL;
-    fast_video = false;
+    avi = fast_video = false;
     running = mpeg = movie = paused = eof = final_block = false;
     rate = position = drained = pcm_index = seek_floor = 0;
     mp3 = (Mp3Index){0};
@@ -564,7 +565,13 @@ bool audio_music_open(const char *path, bool start_paused)
         return false;
     }
     const char *ext = strrchr(path, '.');
-    if (ext && !strcasecmp(ext, ".fv")) {
+    if (ext && !strcasecmp(ext, ".avi")) {
+        if (!avi_length())
+            goto fail;
+        movie = avi = fast_video = true;
+        rate = avi_rate();
+        decoded_frames = avi_length();
+    } else if (ext && !strcasecmp(ext, ".fv")) {
         if (!fv_length())
             goto fail;
         movie = fast_video = true;
@@ -778,7 +785,8 @@ void audio_seek(int seconds)
     effects = (MusicFX){0};
     position = (unsigned)target * rate;
     seek_floor = position;
-    bool ok = fast_video        ? fv_seek(file, target, &position)
+    bool ok = avi               ? avi_seek(file, position)
+              : fast_video      ? fv_seek(file, target, &position)
               : container_audio ? aac_seek(target)
               : tracker         ? tracker_seek(target)
               : midi            ? midi_seek(target)
