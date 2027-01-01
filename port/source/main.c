@@ -50,6 +50,7 @@ static const char *tr(Label key) { return translated(prefs.language, key); }
 #include "music_resume.h"
 #include "music_scan.h"
 #include "music_search.h"
+#include "groups.h"
 #include "mix.h"
 #include "captions.h"
 #include <nds/system_counter.h>
@@ -3565,8 +3566,10 @@ static void search_music(void)
     bool card = false, saved = false;
     unsigned field = 0;
     const char *labels[] = {"Path", "Artist", "Album", "Genre", "Title"};
-    char last[128] = {0};
-    int previous = -1;
+    Groups groups = {0};
+    unsigned selected = 0, seen = 0;
+    char prior[25] = {0};
+    int prior_row = 0;
     if (keyboardDemoInit()) {
         keyboardShow();
         char query[25] = {0};
@@ -3590,35 +3593,56 @@ static void search_music(void)
             }
             Entry *source = card ? library.list : items;
             int total = card ? library.count : count;
+            bool grouping = field > 0 && field < 4;
+            if (grouping && !groups.ids && !groups_init(&groups, limit)) {
+                status = tr(UI_FULL);
+                field = 0;
+                grouping = false;
+            }
+            bool buckets = grouping && !selected;
             if (at < total) {
                 int end = at + 96 < total ? at + 96 : total;
-                if (field)
-                    end = at + 1;
                 int was = n, before = at;
+                bool read = false;
                 for (; at < end; at++) {
                     const Entry *entry = source + at;
-                    if (entry->kind != MUSIC || playlist_file(entry->name) || n >= limit)
+                    if (entry->kind != MUSIC || playlist_file(entry->name) || at >= limit)
                         continue;
                     const char *value = entry->name;
-                    if (field) {
+                    unsigned group = grouping ? groups.ids[at] : 0;
+                    if (field && !group) {
+                        if (read)
+                            break;
+                        read = true;
                         static TrackInfo tags;
                         tags_read(value, &tags, false);
                         value = field == 1   ? tags.artist
                                 : field == 2 ? tags.album
                                 : field == 3 ? tags.genre
                                              : tags.title;
+                        if (grouping)
+                            group = groups_note(&groups, at, value);
                     }
-                    if (*value && music_matches(value, query)) {
-                        if (!n && field) {
-                            strcpy(last, value);
-                            previous = at;
+                    if (buckets) {
+                        if (group > seen) {
+                            seen = group;
+                            if (music_matches(groups.groups[group - 1].label, query))
+                                hits[n++] = group - 1;
                         }
+                    } else if (grouping) {
+                        if (group == selected && music_matches(entry->name, query))
+                            hits[n++] = at;
+                    } else if (*value && music_matches(value, query))
                         hits[n++] = at;
-                    }
                 }
                 if ((was < 7 && n != was) || at / 128 != before / 128 ||
                     (state != SCAN_BUSY && at == total))
                     dirty = true;
+            }
+            if (buckets && prior_row && n > prior_row) {
+                row = prior_row;
+                prior_row = 0;
+                dirty = true;
             }
             if (dirty) {
                 header(&top, tr(UI_SEARCH));
@@ -3628,28 +3652,26 @@ static void search_music(void)
                     consoleSetCursor(&top, 1, 5 + 2 * (i % 6));
                     consoleSetColor(&top, row == i ? CONSOLE_YELLOW : CONSOLE_WHITE);
                     putchar(i == row ? '>' : ' ');
-                    label(display_name(source[hits[i]].name), 28);
+                    if (buckets) {
+                        const MusicGroup *g = groups.groups + hits[i];
+                        printf("%5u ", g->tracks);
+                        label(g->label, 22);
+                    } else
+                        label(display_name(source[hits[i]].name), 28);
                 }
                 consoleSetColor(&top, CONSOLE_WHITE);
                 consoleSetCursor(&top, 1, 17);
                 if (status)
                     label(status, 29);
-                else if (n && field) {
-                    if (previous != hits[row]) {
-                        static TrackInfo selected;
-                        tags_read(source[hits[row]].name, &selected, false);
-                        strcpy(last, field == 1   ? selected.artist
-                                     : field == 2 ? selected.album
-                                     : field == 3 ? selected.genre
-                                                  : selected.title);
-                        previous = hits[row];
-                    }
-                    label(last, 29);
-                } else if (n)
-                    label(source[hits[row]].name, 29);
+                else if (groups.full)
+                    label(tr(UI_FULL), 29);
+                else if (selected)
+                    label(groups.groups[selected - 1].label, 29);
+                else if (n)
+                    label(buckets ? groups.groups[hits[row]].label : source[hits[row]].name, 29);
                 consoleSetCursor(&top, 1, 19);
-                printf("A Play  B Back  X Clear\n Y Add (%u)   START Mix\n R %s  L %s", mix.count,
-                       card ? "List" : "Card", labels[field]);
+                printf("A %s  B Back  X Clear\n Y Add (%u)   START Mix\n R %s  L %s",
+                       buckets ? "Open" : "Play", mix.count, card ? "List" : "Card", labels[field]);
                 dirty = false;
             }
             swiWaitForVBlank();
@@ -3660,9 +3682,20 @@ static void search_music(void)
             if (!k && key == -1)
                 continue;
             status = NULL;
-            if (k & KEY_B)
-                break;
+            if (k & KEY_B) {
+                if (!selected)
+                    break;
+                selected = seen = 0;
+                strcpy(query, prior);
+                len = strlen(query);
+                at = n = row = 0;
+                dirty = true;
+                continue;
+            }
             if (k & KEY_L) {
+                groups_free(&groups);
+                selected = seen = 0;
+                prior_row = 0;
                 field = (field + 1) % 5;
                 at = n = row = 0;
                 dirty = true;
@@ -3694,12 +3727,31 @@ static void search_music(void)
                     state = SCAN_OK;
                     card = false;
                 }
+                groups_free(&groups);
+                selected = seen = 0;
+                prior_row = 0;
                 at = n = row = 0;
                 dirty = true;
                 continue;
             }
             if (k & KEY_Y && n) {
-                status = mix_add(&mix, cwd, source[hits[row]].name) ? "+ M3U8" : tr(UI_FULL);
+                if (buckets) {
+                    if (at < total || state == SCAN_BUSY)
+                        status = "Wait for scan to finish";
+                    else {
+                        unsigned old = mix.count;
+                        status = "+ M3U8";
+                        for (int i = 0; i < total && i < limit; i++)
+                            if (groups.ids[i] == hits[row] + 1 &&
+                                !mix_add(&mix, cwd, source[i].name)) {
+                                while (mix.count > old)
+                                    mix_remove(&mix, mix.count - 1);
+                                status = tr(UI_FULL);
+                                break;
+                            }
+                    }
+                } else
+                    status = mix_add(&mix, cwd, source[hits[row]].name) ? "+ M3U8" : tr(UI_FULL);
                 dirty = true;
                 continue;
             }
@@ -3710,6 +3762,15 @@ static void search_music(void)
                 continue;
             }
             if ((k & KEY_A || key == '\n') && n) {
+                if (buckets) {
+                    selected = hits[row] + 1;
+                    strcpy(prior, query);
+                    prior_row = row;
+                    query[0] = 0;
+                    len = at = n = row = 0;
+                    dirty = true;
+                    continue;
+                }
                 chosen = hits[row];
                 break;
             }
@@ -3731,12 +3792,15 @@ static void search_music(void)
                 continue;
             }
             query[len] = 0;
+            seen = 0;
+            prior_row = 0;
             at = n = row = 0;
             dirty = true;
         }
         keyboardHide();
         keyboardExit();
     }
+    groups_free(&groups);
     free(hits);
     restore_bottom();
     skin_draw(wall, false, -1);
