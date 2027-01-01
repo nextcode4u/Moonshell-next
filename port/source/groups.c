@@ -10,9 +10,10 @@ bool groups_init(Groups *g, unsigned limit)
     if (!limit || limit > 32768)
         return false;
     g->limit = limit;
+    g->order = calloc(limit, sizeof *g->order);
     g->ids = calloc(limit, sizeof *g->ids);
     g->hash = calloc(limit * 2, sizeof *g->hash);
-    if (g->ids && g->hash)
+    if (g->order && g->ids && g->hash)
         return true;
     groups_free(g);
     return false;
@@ -23,6 +24,7 @@ void groups_free(Groups *g)
         free(g->groups[i].label);
     free(g->groups);
     free(g->ids);
+    free(g->order);
     free(g->hash);
     *g = (Groups){0};
 }
@@ -65,4 +67,24 @@ unsigned groups_note(Groups *g, unsigned track, const char *value)
 full:
     g->full = true;
     return 0;
+}
+
+// Only the UI thread sorts. Indexes remain valid after list reallocations.
+static const Groups *active;
+static const Entry *files;
+static int compare(const void *left, const void *right)
+{
+    unsigned a = *(const uint16_t *)left, b = *(const uint16_t *)right;
+    uint32_t x = active->order[a], y = active->order[b];
+    if (x != y)
+        return x < y ? -1 : 1;
+    return file_order(files[a].name, files[b].name);
+}
+void groups_sort(const Groups *g, const Entry *entries, uint16_t *indexes, unsigned n)
+{
+    active = g;
+    files = entries;
+    qsort(indexes, n, sizeof *indexes, compare);
+    files = NULL;
+    active = NULL;
 }

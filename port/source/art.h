@@ -7,9 +7,21 @@ typedef struct {
     long offset;
     unsigned bytes;
     unsigned gain[2];
+    unsigned short disc, number;
 } TrackInfo;
 void id3_scan(FILE *f, TrackInfo *info, bool read_cover);
 bool art_show(const char *path, uint16_t *dst, TrackInfo *info, bool show_cover);
 bool art_path(const char *track, const char *leaf, char *out, size_t capacity);
 
 unsigned char *tags_read(const char *path, TrackInfo *info, bool cover);
+
+static inline unsigned tag_number(const unsigned char *s, unsigned n)
+{
+    unsigned v = 0;
+    while (n-- && *s >= '0' && *s <= '9') {
+        v = v * 10 + *s++ - '0';
+        if (v > 65535)
+            return 0;
+    }
+    return v;
+}

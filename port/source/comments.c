@@ -137,6 +137,10 @@ static Byte *comments(Byte *p, unsigned n, TrackInfo *t, bool cover)
             if (len > k && !strncasecmp((char *)p + at, gain_tags[j], k))
                 present[j] = parse_gain(p + at + k, len - k, &values[j], j < 2);
         }
+        if (len > 12 && !strncasecmp((char *)p + at, "TRACKNUMBER=", 12))
+            t->number = tag_number(p + at + 12, len - 12);
+        if (len > 11 && !strncasecmp((char *)p + at, "DISCNUMBER=", 11))
+            t->disc = tag_number(p + at + 11, len - 11);
         if (cover && len > 23 && !strncasecmp((char *)p + at, "METADATA_BLOCK_PICTURE=", 23)) {
             picture_at = at + 23;
             bytes = len - 23;

@@ -3568,6 +3568,7 @@ static void search_music(void)
     const char *labels[] = {"Path", "Artist", "Album", "Genre", "Title"};
     Groups groups = {0};
     unsigned selected = 0, seen = 0;
+    bool sorted = false;
     char prior[25] = {0};
     int prior_row = 0;
     if (keyboardDemoInit()) {
@@ -3621,6 +3622,11 @@ static void search_music(void)
                                 : field == 3 ? tags.genre
                                              : tags.title;
                         if (grouping)
+                            groups.order[at] = field == 2
+                                                   ? ((uint32_t)(tags.disc ? tags.disc : 1) << 16) |
+                                                         (tags.number ? tags.number : 65535)
+                                                   : 0;
+                        if (grouping)
                             group = groups_note(&groups, at, value);
                     }
                     if (buckets) {
@@ -3638,6 +3644,17 @@ static void search_music(void)
                 if ((was < 7 && n != was) || at / 128 != before / 128 ||
                     (state != SCAN_BUSY && at == total))
                     dirty = true;
+            }
+            if (!sorted && selected && dirty && at == total && state != SCAN_BUSY && n > 1) {
+                sorted = true;
+                uint16_t keep = hits[row];
+                groups_sort(&groups, source, hits, n);
+                if (row)
+                    for (int i = 0; i < n; i++)
+                        if (hits[i] == keep) {
+                            row = i;
+                            break;
+                        }
             }
             if (buckets && prior_row && n > prior_row) {
                 row = prior_row;
@@ -3741,9 +3758,20 @@ static void search_music(void)
                     else {
                         unsigned old = mix.count;
                         status = "+ M3U8";
+                        uint16_t order[MIX_CAPACITY];
+                        unsigned members = 0;
                         for (int i = 0; i < total && i < limit; i++)
-                            if (groups.ids[i] == hits[row] + 1 &&
-                                !mix_add(&mix, cwd, source[i].name)) {
+                            if (groups.ids[i] == hits[row] + 1) {
+                                if (members >= MIX_CAPACITY - old) {
+                                    members = 0;
+                                    status = tr(UI_FULL);
+                                    break;
+                                }
+                                order[members++] = i;
+                            }
+                        groups_sort(&groups, source, order, members);
+                        for (unsigned i = 0; i < members; i++)
+                            if (!mix_add(&mix, cwd, source[order[i]].name)) {
                                 while (mix.count > old)
                                     mix_remove(&mix, mix.count - 1);
                                 status = tr(UI_FULL);
@@ -3763,6 +3791,7 @@ static void search_music(void)
             }
             if ((k & KEY_A || key == '\n') && n) {
                 if (buckets) {
+                    sorted = false;
                     selected = hits[row] + 1;
                     strcpy(prior, query);
                     prior_row = row;
@@ -3792,6 +3821,7 @@ static void search_music(void)
                 continue;
             }
             query[len] = 0;
+            sorted = false;
             seen = 0;
             prior_row = 0;
             at = n = row = 0;

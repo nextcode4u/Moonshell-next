@@ -14,6 +14,13 @@ int main(void)
         snprintf(label, sizeof label, "Test %u", i);
         assert(groups_note(&g, i, label) == i);
     }
+    Entry entries[] = {{.name = "10.wav"}, {.name = "2.wav"}, {.name = "3.wav"}};
+    uint16_t ids[] = {0, 1, 2};
+    g.order[1] = 2;
+    g.order[0] = 2;
+    g.order[2] = 1;
+    groups_sort(&g, entries, ids, 3);
+    assert(ids[0] == 2 && ids[1] == 1 && ids[2] == 0);
     assert(!groups_note(&g, 32768, "No"));
     groups_free(&g);
     assert(!g.ids && !g.count);

@@ -141,7 +141,7 @@ cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/stable.c so
 "$dir/stable"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/stock_queue.c source/stock_queue.c source/launch.c -o "$dir/stock-queue"
 "$dir/stock-queue"
-cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/groups.c source/groups.c -o "$dir/groups"
+cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/groups.c source/groups.c source/listing.c -o "$dir/groups"
 "$dir/groups"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/mix.c source/mix.c source/playlist.c -o "$dir/mix"
 (cd "$dir" && ./mix)
