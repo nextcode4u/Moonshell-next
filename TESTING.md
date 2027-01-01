@@ -14,6 +14,13 @@ sh port/tests/run.sh
 
 The host tests need Linux, FFmpeg, Python 3 and C/C++ compilers with AddressSanitizer and UndefinedBehaviorSanitizer. Pass an absolute path to a skin as an optional argument. The tests create temporary files.
 
+## Classic music and reading
+
+- DS and DSi emulation both played a temporary card list containing nested WAV files, skipped a hidden folder and returned to the list. The DSi rerun restored the original selection after both shoulders were held. The DS folder test advanced from a short file to a second track.
+- Both modes displayed timed text and a 100 ms adjustment. The DS run also covered shoulder gestures, seeking while paused and switching to a track without captions. The backlight check only confirms what the emulator drew.
+- In DS emulation, A advanced the reader, X saved a bookmark, Y restored it and the touch menu opened the copy editor. Host tests check progress on 256 pages with three line endings.
+- The 36-skin comparison now includes five wallpaper progress positions per skin. Physical sound, battery use and SD timing remain open.
+
 ## Classic browser and pictures
 
 - In melonDS, both DS and DSi modes displayed row previews. DS mode also showed the zoom chooser on holding A, opened a picture with a short press and returned to the list with B.

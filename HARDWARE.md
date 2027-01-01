@@ -12,11 +12,11 @@ Physical results are still pending. These checks use a separate folder and leave
 
 | File | What to check |
 |---|---|
-| 01 Left and right | If the list stays open, press Y for controls. Sound should start on the left and switch sides every two seconds. Pause with A, press Right once, resume with A and stop with B. The same file should stay selected. |
+| 01 Left and right | In the classic list, check that the timed labels match the active speaker. Press Y for controls. Sound should start on the left and switch sides every two seconds. Pause with A, press Right once, resume with A and stop with B. The same file should stay selected. |
 | 02 Test pattern | Press A twice. Check that the original view returns without leftover pixels. |
 | 03 Stereo | Check the cover and title. Listen for skips. Press Y, move through the list and press Y again. The track should keep playing. |
 | 04 Channel sync | The cyan half should match the active speaker. Check the beginning, after seeking and near the end. Wait for the browser to return. |
-| 05 Bookmark | Turn a page, press Y, reopen and press SELECT. Check that the same page returns. |
+| 05 Bookmark | In classic mode press A, then X and confirm a slot. Reopen, press Y and choose that slot. Check that the same page returns. |
 | 06 Unicode | With a compatible Japanese bitmap font, check the first line for 東京 and café. Without one, expect fallback characters. |
 | 07 Long sync | Optional 30-minute test. Compare picture and sound near the start, middle and end. |
 | 08 Lossless | Compare stereo playback with file 01. Seek both directions, pause and resume. |
@@ -31,7 +31,7 @@ Physical results are still pending. These checks use a separate folder and leave
 | 17 Split scans and 18 CMYK | Both should show red on the left and blue on the right. Check the colors at the bottom too. |
 | 19 No previews | Expect the same patterns as file 16. The player builds each preview from tiles. If prompted to launch an external app, press X to open once in MoonShell-next. |
 | 25 Page recovery | Expect the red and blue checkerboard on page 2/4 and a notice about page 1. R skips page 3 and opens the gray pattern on page 4. L returns to page 2. |
-| 26 Big5 | Press X, select CP950 and confirm with A. Check for 漢字. Press A again to edit and START to write a UTF-8 copy. Check the copy after reopening it. |
+| 26 Big5 | Choose SELECT → Encoding, select CP950 and confirm with A. Check for 漢字. Choose SELECT → Edit a copy and press START to write a UTF-8 copy. Check the copy after reopening it. |
 | 27 Mixed scripts | With the compact font, check the accented Latin, Japanese, two Chinese lines and Korean. Test both the reader and the editor. |
 
 After a playback test, press **B** to stop, open Options, then press **START** for Playback checks. Photograph that screen before starting another track. The longest service gap measures how long the player went between audio updates. A late gap is a warning, not proof of an audible dropout.
@@ -85,7 +85,7 @@ Record the card and launcher, then run the same track with SlowDiskAccess disabl
 
 ### Additional checks
 
-- On file 06, press A, edit text, then START. Check that the new UTF-8 copy opens and that the UTF-16 original remains intact.
+- On file 06, choose SELECT → Edit a copy in classic mode, edit text, then press START. Check that the new UTF-8 copy opens and that the UTF-16 original remains intact.
 - Open file 20 and try seeking forward and backward. Listen for a steady tone.
 - On file 21, use Right to advance several pages, save a bookmark, leave and reopen it. Continue beyond page 512 and repeat.
 - With a launch prompt displayed, slide the stylus off Launch before releasing it. The app should stay in the player.
@@ -115,6 +115,8 @@ Record the card and launcher, then run the same track with SlowDiskAccess disabl
 
 - Press START and switch between Single and Double. Scroll past the first screen and tap a partially visible row. The highlight and filename should agree.
 - Drag out of a menu item before releasing. Check that it does not launch. Use B to cancel.
+- In the classic browser, use R + A to play a folder in order. Stop, try L + R + A and cancel the scan with B. Repeat on a small card and confirm hidden folders stay hidden. Check that stopping and backing out restores the original row.
+- In the classic music list, double-tap R to skip forward, triple-tap L to pause and hold L to seek. Triple-tap R, listen for uninterrupted playback and press a button to wake. Check that this first press leaves the selection alone.
 - Play a WAV with no cover. Check the current track marker, pause with A, then press Y and verify the list clears. B stops playback.
 - In Options, turn off Classic browser under Global and save. Check the compact layout, then restore the classic view.
 - Enable Remember zoom, press X on a picture and change pictures with R. Check for 200% with a centered view. Compare normal and fast panning and dragging.

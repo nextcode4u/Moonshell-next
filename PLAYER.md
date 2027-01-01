@@ -130,6 +130,30 @@ Next checks that folder before `/moonshl2/extlink/`. A plain extension name take
 
 ## Music and video
 
+### Classic music shortcuts
+
+In the classic file browser, hold **R** and press **A** to play the current folder in order. Hold **L + R** and press **A** to search the current card for music. Press **B** during the scan to cancel. The list lives in RAM and respects your file filters. A folder lock disables the card scan. ChildrenMode uses the compact browser.
+
+The card scan skips playlists and external handlers. It stops if a path, folder depth or memory limit is reached. Press **B** to stop playback and **B** again to return from the card list. Starting an ordered session leaves your usual play mode intact unless you change it.
+
+With the classic music list open, try these controls.
+
+| Buttons | Action |
+|---|---|
+| L or R once | Page through the list after a short pause |
+| L or R twice | Previous or next track |
+| Hold L or R | Seek backward or forward in five-second steps |
+| L three times, L + R or L + Up | Pause or resume |
+| R three times | Turn both lights off while playing. Press a button to wake |
+| L + A / B | Next / previous track |
+| L + Down / Left | Cycle play mode / show controls |
+| R + Left / Right | Seek back / forward by 1% |
+| R + Up / Down | Seek back / forward by 5% |
+
+For timed text, put a UTF-8 file such as `Track.lrc` next to `Track.mp3`. Use a timestamp such as `[00:12.50]` before each line. The classic list shows the previous, current and next lines. If cover art takes priority, turn it off before reopening the track. MIDI and multi-track displays keep their own information. Use **R + X** or **R + Y** to move the text 100 ms earlier or later for this session. The player reads up to 1,024 timestamps from a file smaller than 64 KiB.
+
+### Playback controls
+
 These shortcuts apply on the playback controls screen. Press Y from the music list to reach it.
 
 | Button | Action |
@@ -238,15 +262,15 @@ For an optional startup animation, put your own zlib or palette LZSS16 MoonShell
 
 ## Text and bookmarks
 
-Open a TXT, MD or LOG file. Swipe or tap either half of the bottom screen to turn pages. Left/Right also works. Press X to choose the encoding. The filled radio button marks the current encoding. Left/Right changes columns. Tap an entry to apply it. A applies a change and returns to page one. B cancels.
+Open a TXT, MD or LOG file. Swipe or tap either half of the bottom screen to turn pages. Left/Right also works. In classic mode A turns the page. The percentage tracks bytes through the end of the displayed page. Press SELECT and choose **Encoding**. In compact mode press X instead. The filled radio button marks the current encoding. Left/Right changes columns. Tap an entry to apply it. A applies a change and returns to page one. B cancels.
 
 UTF-8, UTF-16 LE, UTF-16 BE and Latin-1 work without tables. The test kit includes eight conversion tables. CP950 uses Big5. Some older packs put CP936 data in its place, which the reader rejects. Back up custom tables before updating. The reader checks the `unicode` folder under `/moonshell-next/`, `/moonshl2/` or `/fishell2/`. Supported tables are cp1252, cp437, cp850, cp932, cp933, cp936, cp949 and cp950. Install the appropriate font pair as well.
 
 For multilingual filenames and text, supply matching MoonShell `font12.glf` and `font12.glw` files in `/moonshell-next/`. The reader also checks the selected language’s font folder and the Japanese fallback in MoonShell and FishShell. If no classic font loads, it tries `/moonshell-next/reader.fnt`. The optional compact font covers Latin and many Japanese, Chinese and Korean characters. It lacks Cyrillic and Arabic. Unsupported characters appear as question marks.
 
-Press L to save to one of four slots. R opens the load screen. Highlight a saved slot to preview its text on the upper screen. Cancelling keeps your page and encoding. Use Up/Down and A, or tap a row to select and again to confirm. B cancels. Y saves directly to slot one and SELECT reloads it. Existing Next bookmarks occupy slot one. Use the same font layout. The reader indexes up to 16,384 pages as you read, subject to free memory. Earlier bookmarks still load.
+Press L to save to one of four slots. R opens the load screen. Highlight a saved slot to preview its text on the upper screen. Cancelling keeps your page and encoding. Use Up/Down and A, or tap a row to select and again to confirm. B cancels. In classic mode X also opens Save and Y opens Load. In compact mode Y saves directly to slot one and SELECT reloads it. Existing Next bookmarks occupy slot one. Use the same font layout. The reader indexes up to 16,384 pages as you read, subject to free memory. Earlier bookmarks still load.
 
-Press A to edit using the current reader encoding. For older documents or UTF-16 without a byte-order mark, first press X and choose the correct encoding. The editor converts UTF-16, Latin-1 and supported code pages to UTF-8. Invalid sequences and unmapped bytes stop conversion. The converted copy must fit in 128 KiB. The cursor and backspace move by code point. The on-screen keyboard inserts ASCII. UTF-8 byte-order marks are preserved. Use the keyboard and move with the D-pad. L/R jumps to the beginning or end. START writes a numbered copy in the same folder with LF line endings. B cancels.
+Choose **SELECT → Edit a copy** in classic mode or press A in compact mode. For older documents or UTF-16 without a byte-order mark, choose the correct encoding first. The editor converts UTF-16, Latin-1 and supported code pages to UTF-8. Invalid sequences and unmapped bytes stop conversion. The converted copy must fit in 128 KiB. The cursor and backspace move by code point. The on-screen keyboard inserts ASCII. UTF-8 byte-order marks are preserved. Use the keyboard and move with the D-pad. L/R jumps to the beginning or end. START writes a numbered copy in the same folder with LF line endings. B cancels.
 
 ## Voice recorder
 
