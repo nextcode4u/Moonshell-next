@@ -161,8 +161,15 @@ void classic_dim(uint16_t *dst)
         memcpy(cur, dst + y * 256, sizeof ring[0]);
         const uint16_t *lines[] = {y ? ring[1 - (y & 1)] : cur, cur,
                                    y == 191 ? cur : dst + (y + 1) * 256};
-        for (int x = 0; x < 256; x++) {
-            int left = x ? x - 1 : x, right = x == 255 ? x : x + 1;
+        // The classic blur writes only the interior of a black target.
+        if (!y || y == 191) {
+            for (int x = 0; x < 256; x++)
+                dst[y * 256 + x] = 0x8000;
+            continue;
+        }
+        dst[y * 256] = dst[y * 256 + 255] = 0x8000;
+        for (int x = 1; x < 255; x++) {
+            int left = x - 1, right = x + 1;
             unsigned color = 0x8000;
             for (unsigned b = 0; b <= 10; b += 5) {
                 unsigned sum = 0;
@@ -238,7 +245,7 @@ void classic_time(uint16_t *dst, int year, int month, int day, int hour, int min
                   bool twelve, bool music)
 {
     char date[32], time[32];
-    snprintf(date, sizeof date, "%04d/%02d/%02d", year, month, day);
+    snprintf(date, sizeof date, "%04d/%d/%d", year, month, day);
     snprintf(time, sizeof time, "%s%02u:%02d:%02d", twelve ? (hour < 12 ? "AM" : "PM") : "",
              clock_hour(hour, twelve), minute, second);
     if (!skin_classic_clock(dst, music, date, time)) {

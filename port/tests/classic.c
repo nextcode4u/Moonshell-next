@@ -19,6 +19,13 @@ int main(int argc, char **argv)
                     row = i;
             assert(classic_reader_hit(x, y) == row);
         }
+    for (int i = 0; i < 256 * 192; i++)
+        bottom[i] = 0xffff;
+    classic_dim(bottom);
+    for (int y = 0; y < 192; y++)
+        for (int x = 0; x < 256; x++)
+            assert(bottom[y * 256 + x] ==
+                   (x && x < 255 && y && y < 191 ? 0xbdef : 0x8000));
     unsigned frames = 0;
     for (unsigned duration = 1; duration <= 120; duration++) {
         for (unsigned i = 0; i < duration; i++)
