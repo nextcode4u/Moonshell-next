@@ -8,6 +8,12 @@ Physical results are still pending. These checks use a separate folder and leave
 2. Start at low volume. Open **Apps → Moonshell-next → moonshell-next.nds**, then **Moon tests**.
 3. On a flashcart, open the NDS file directly. The optional `Channel check.argv` shortcut uses the DSi SD path.
 
+## Check an existing installation
+
+Use a backed-up card. Start the separate player from the console SD in DSi mode and the flashcart in DS mode. Confirm the displayed path, active skin and selection. With both devices available in DSi mode, hold SELECT during startup. Try A and B on separate launches. Use a differently named folder on each device to confirm which one is active. Never remove a mounted card during playback.
+
+Try an MP3 with a large embedded cover. Listen for a dropout or click after seeking in both directions, while paused and after resuming. Compare playback counters on the same card. Check that your old player still opens with its settings and bookmarks.
+
 ## Check playback
 
 | File | What to check |

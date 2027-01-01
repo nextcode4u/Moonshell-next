@@ -6,6 +6,24 @@ Copy `apps/Moonshell-next` from the test kit to the same place on your SD card. 
 
 To update, back up the app files you use and replace them. To roll back, restore those copies. Keep `/moonshell-next/` for your preferences and bookmarks. The player does not replace your launcher or an existing MoonShell installation.
 
+## Upgrading from MoonShell 2.10
+
+1. Back up the original `moonshl2.nds` and `moonshl2` folder on your computer.
+2. Keep the original folder on the card. To try Next side by side, copy `moonshell-next.nds` anywhere your launcher can open it. To keep an existing shortcut, replace only the main `moonshl2.nds` with the stock-named build. Both builds contain the same player. Leave alternate loaders and your console’s boot file alone.
+3. Launch it and check the skin, row size, language, selected folder and music playback. To roll back, restore your original executable.
+
+Without a Next configuration the player reads the known 2.10 Stable layout in `/moonshl2/internal/moonshl2.dat` and the three-digit language in `/moonshl2/language.set`. It can restore a custom skin, row size, folder and highlighted item. A launch with an explicit media file opens that file. Missing folders fall back to the root and a missing skin uses the usual fallback chain. An unrecognized state file leaves first-run setup available.
+
+Existing Next settings take priority. Saving settings writes to `/moonshell-next/`. The importer does not rewrite the old configuration or resume playback. Stock bookmarks, resume data, saved queues and individual plug-in binaries are outside this import. External apps can still use the shared `extlink.dat` handoff described below.
+
+## Choosing storage
+
+Launch the same NDS file in **DSi mode** to use the console’s own SD slot (`sd:/`). A DS-mode flashcart uses `fat:/`. A DS-mode launcher cannot enable DSi hardware just by passing an SD path.
+
+Normally the player follows the launch device chosen by BlocksDS. In DSi mode hold **SELECT** while starting without a file to choose storage before the skin and settings load. Press **A** for DSi SD, **B** for the flashcart or **START** for the launch default. If the chosen device is unavailable, pick another one. A flashcart needs a working DLDI driver and must be accessible from the launch environment.
+
+An argv-capable launcher can pass `--sd` or `--flashcart` followed by an optional file. An explicit `sd:/` or `fat:/` media path also selects its own card. A conflicting drive and path are rejected. Cross-card returns depend on the launching software.
+
 ## First launch
 
 On a new standalone installation, use L/R to choose a language. Use Up/Down
@@ -181,7 +199,7 @@ With a compatible skin, the music buttons run from previous, pause or resume, ne
 
 Try PCM WAV (8, 16, 24 or 32 bits, including extensible PCM), 32-bit float WAV, MP2, MP3, Ogg Vorbis, FLAC, 8-, 16- or 24-bit mono or stereo TTA1, AAC-LC in M4A or MP4, and DPG with MP2, embedded Ogg Vorbis or a complete PCM or float WAV stream. DPG files with a THM0 thumbnail show it after a short pause. MP4 plays audio only. MoonShell plays the first classic WMAv1 or WMAv2 track in fixed or variable packet `.wma` and `.asf` files with declared packet sizes. Other streams, including video, are skipped. Grouped payloads with complete blocks are supported. Seeking is approximate. WMA Pro, Lossless, Voice, protected files and HE-AAC are unsupported. MPEG seeking and duration are approximate. Mono and stereo sample rates from 8 to 48 kHz are supported. Rates above 32,768 Hz are halved for output.
 
-MP3 and M4A can display the title, artist and an embedded JPEG or PNG. MP3 reads ID3v2.2, v2.3 and v2.4 tags. Supported JPEG covers up to 1536 pixels per side and 512 KiB use reduced decoding when large. Xing and Info headers improve MP3 duration and seek estimates. Folder pictures can use `jacket.bmp`, `cover.jpg` or `cover.png`.
+MP3 and M4A can display the title, artist and an embedded JPEG or PNG. MP3 reads Xing, Info and VBRI indexes for duration and seeking. It reads ID3v2.2, v2.3 and v2.4 tags. Supported JPEG covers up to 1536 pixels per side and 512 KiB use reduced decoding when large. Xing and Info headers improve MP3 duration and seek estimates. Folder pictures can use `jacket.bmp`, `cover.jpg` or `cover.png`.
 
 **MIDI** needs a user-supplied `/moonshell-next/bank.sf2`. Try a small SoundFont up to 768 KiB on DS or 4 MiB on DSi. Seeking restarts held notes, including pedal-held notes, using the current program. A restarted note can sound different from its original attack.
 

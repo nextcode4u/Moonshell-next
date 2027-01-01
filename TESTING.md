@@ -14,6 +14,13 @@ sh port/tests/run.sh
 
 The host tests need Linux, FFmpeg, Python 3 and C/C++ compilers with AddressSanitizer and UndefinedBehaviorSanitizer. Pass an absolute path to a skin as an optional argument. The tests create temporary files.
 
+## Upgrade and storage checks
+
+- Two disposable images used state files saved by 2.10 Stable. Next restored MonoBlack and the selected skin file on DSi SD, and the single-row list on DS flashcart. A separate French Next configuration won over the stock settings. Hashes of all 179 files under `moonshl2` stayed unchanged through browsing and test playback in these runs.
+- In DSi emulation SELECT opened the storage picker. Choosing an unavailable flashcart displayed an error and A returned to native SD. Simultaneous physical access to both cards still needs a compatible flashcart.
+- At nine seek positions on each of 183 local MP3s the decoder received the same input bytes with 13,234,188 fewer bytes requested through the file API. This measures redundant reads, not elapsed time or physical SD traffic. A 24-second synthetic VBRI test showed the expected duration and sought forward and backward in DSi emulation.
+- The test build exports the player as `moonshl2.nds` beside the ZIP, checks both DS and DSi CPU sections and compares the standalone copy to the packaged binary.
+
 ## 2.10 reference checks
 
 - **Images.** The [ImageViewer source archive](https://github.com/marcosptf/nintendo-ds-moonshell/tree/8e83862f654b47581720b1f646d63f594f9dba0b/moonshell210stable/misctools/ImageViewer) supplied the reference encoder and preview. The local harness used Free Pascal with a scanline adapter and the bundled C transform with 32-bit integers. Five synthetic patterns at 20 quality settings matched all 409,600 RGB555 pixels. The host suite retains a color ramp check, signed DC tests and damaged input cases. DS and DSi emulation opened a two-page book generated from reference tiles.
