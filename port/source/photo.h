@@ -20,3 +20,10 @@ typedef struct {
 } PhotoGrip;
 void photo_grab(PhotoGrip *grip, PhotoRect window, int x, int y, int left, int top);
 int photo_drag_offset(int point, int origin, int initial, int span, int size, int visible);
+
+// Physical bottom screen. A corner action requires a matching release.
+enum PhotoAction { PHOTO_NONE, PHOTO_PREV, PHOTO_NEXT, PHOTO_ZOOM, PHOTO_SETTINGS };
+enum PhotoAction photo_corner(int x, int y);
+unsigned photo_next_zoom(unsigned zoom);
+PhotoRect photo_fit(int w, int h);
+int photo_start(unsigned corner, int horizontal, int size, int visible);

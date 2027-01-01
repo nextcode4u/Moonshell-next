@@ -31,10 +31,31 @@ int main(void)
                 mask |= 1u << photo_index(o, 3, 2, x, y);
         assert(mask == 63);
     }
+    unsigned hits[5] = {0};
+    for (int y = 0; y < 192; y++)
+        for (int x = 0; x < 256; x++)
+            hits[photo_corner(x, y)]++;
+    for (unsigned i=1;i<5;i++)
+        assert(hits[i]==1024);
+    assert(!photo_corner(-1,1) && !photo_corner(256,191));
+    assert(photo_corner(0,31)==PHOTO_PREV && photo_corner(224,0)==PHOTO_NEXT);
+    assert(photo_corner(31,160)==PHOTO_ZOOM && photo_corner(255,191)==PHOTO_SETTINGS);
+    assert(photo_next_zoom(0)==100 && photo_next_zoom(100)==200 &&
+           photo_next_zoom(200)==50 && photo_next_zoom(50)==100);
+    for (unsigned k=1;k<=4;k++) {
+        assert(photo_start(k,1,600,256)==(k%2==0?344:0));
+        assert(photo_start(k,0,800,192)==(k>2?608:0));
+        assert(photo_start(k,0,103,192)==0);
+    }
+    assert(photo_start(0,1,600,256)==172);
+    puts("PASS four image controls, complete touch surface, zoom cycle and five start positions");
     int sizes[] = {1, 2, 191, 192, 193, 255, 256, 257, 1024, 16384, 131070};
     for (unsigned i = 0; i < sizeof sizes / sizeof *sizes; i++) {
         for (unsigned j = 0; j < sizeof sizes / sizeof *sizes; j++) {
             int w = sizes[i], h = sizes[j];
+            PhotoRect fit = photo_fit(w,h);
+            assert(fit.w && fit.h && fit.w<=w && fit.h<=h);
+            assert(fit.x >= 0 && fit.y >= 0 && fit.x + fit.w <= 256 && fit.y + fit.h <= 192);
             PhotoRect m = photo_map(w, h);
             if (w <= 256 && h <= 192) {
                 assert(!m.w && !m.h);

@@ -157,3 +157,46 @@ int photo_drag_offset(int point, int origin, int initial, int span, int size, in
         return 0;
     return offset > size - visible ? size - visible : offset;
 }
+
+enum PhotoAction photo_corner(int x, int y)
+{
+    if ((unsigned)x >= 256 || (unsigned)y >= 192 || (x >= 32 && x < 224) ||
+        (y >= 32 && y < 160))
+        return PHOTO_NONE;
+    if (y < 32)
+        return x < 32 ? PHOTO_PREV : PHOTO_NEXT;
+    return x < 32 ? PHOTO_ZOOM : PHOTO_SETTINGS;
+}
+
+unsigned photo_next_zoom(unsigned zoom)
+{
+    return zoom == 100 ? 200 : zoom == 200 ? 50 : 100;
+}
+
+PhotoRect photo_fit(int w, int h)
+{
+    if (w <= 0 || h <= 0)
+        return (PhotoRect){0};
+    if (w > 256 || h > 192) {
+        if (w * 192 > h * 256) {
+            h = h * 256 / w;
+            w = 256;
+        } else {
+            w = w * 192 / h;
+            h = 192;
+        }
+    }
+    if (!w) w = 1;
+    if (!h) h = 1;
+    return (PhotoRect){(256-w)/2, (192-h)/2, w, h};
+}
+
+// Zero preserves the centered default. The four other values are in reading order.
+int photo_start(unsigned corner, int horizontal, int size, int visible)
+{
+    if (size <= visible)
+        return 0;
+    if (corner < 1 || corner > 4)
+        return (size - visible) / 2;
+    return ((corner-1) & (horizontal ? 1 : 2)) ? size - visible : 0;
+}
