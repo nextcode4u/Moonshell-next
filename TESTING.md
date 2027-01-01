@@ -14,6 +14,14 @@ sh port/tests/run.sh
 
 The host tests need Linux, FFmpeg, Python 3 and C/C++ compilers with AddressSanitizer and UndefinedBehaviorSanitizer. Pass an absolute path to a skin as an optional argument. The tests create temporary files.
 
+## Development branch audio and migration
+
+- Original 2.10 Stable saves were compared after changing file display, filters, clock, volume and play order. The DS reader previewed and reopened line 11 from an original 112-byte version 6 bookmark. The host checks cover all four slots, precedence and preserving the sidecar.
+- An emulated DSi resumed a WAV paused at six seconds across two launches. Playback advanced during a simulated lid closure. Both stereo displays, the music settings and typed search were inspected in melonDS.
+- WAV tests cover eleven callback sizes. A local libmad host comparison used two generated 44.1 kHz tracks with encoder padding. Joined PCM matched the separately trimmed output with and without the read-ahead buffer across 926,100 stereo frames. The emulated player moved from the three-second MP3 to the eighteen-second MP3. These are digital checks before the console output stage.
+- Fixed-point Opus tests cover mono, stereo, length, seeking and truncation. The DSi emulator played a stereo test at 24 kHz output. Real hardware throughput, latency, battery consumption and audible transitions remain unverified.
+- Run the host suite with Bash, FFmpeg with libopus and the normal build prerequisites. The optional features and the test files are described in [hardware checks](HARDWARE.md).
+
 ## Upgrade and storage checks
 
 - Two disposable images used state files saved by 2.10 Stable. Next restored MonoBlack and the selected skin file on DSi SD, and the single-row list on DS flashcart. A separate French Next configuration won over the stock settings. Hashes of all 179 files under `moonshl2` stayed unchanged through browsing and test playback in these runs.
@@ -88,7 +96,7 @@ Tested 29 skin files from 28 entries in the [Kernel Themes collection](https://t
 
 - An authored NDS probe launched from both a DLDI image and DSi SD in melonDS. A separate TXT handler received two arguments, read the file with a space in its name and found the short alias in the generated EXT0 record. A second player launched by full path opened the storage probe and returned to the player on START in both modes.
 - Tested accessory paging with six entries, including touch selection. The Japanese menu launched the alarm in Japanese. The reader saved page five in the second slot, moved away and restored it. The host skin tests include the original FishShell default, six Stable skins and synthetic partial packs. The original zlib startup file decoded in the host suite.
-- The host label checks cover 184 entries in 15 profiles. The controls use eight-pixel tiles. Screenshot checks included both Chinese variants, Japanese, Korean, Russian and Arabic. These checks do not establish native translation quality.
+- The host label checks cover 191 entries in 15 profiles. The controls use eight-pixel tiles. Screenshot checks included both Chinese variants, Japanese, Korean, Russian and Arabic. These checks do not establish native translation quality.
 - Four WMAv1/2 fixtures cover mono at 22,050 Hz and 32 kbps and stereo at 44,100 Hz and 128 kbps. Tests check output length, channel duplication, tone frequency, seeking and truncated input. DS emulation ran mono WMAv1 and stereo WMAv2 without late service intervals in the short samples. These tests do not verify audible quality.
 - TTA tests now cover 24 combinations of bit depth, sample rate and channel count. They compare the 16-bit output with FFmpeg including ten seeks per input.
 
@@ -363,7 +371,7 @@ reopened a drawing and wrote a second edited BMP. Host checks cover stroke
 interpolation, clipping, row padding, collision handling and truncated input.
 Editing always saves a copy. The original destructive delete action is absent.
 
-The classic screen groups Next’s 25 preferences into four categories. A
+The classic screen groups Next’s 31 preferences into four categories. A
 host test checks that each setting appears exactly once in each layout and
 that reverse input restores its previous value. DSi emulation checked touch
 selection, applying the file extension filter and cancelling a later change

@@ -12,9 +12,9 @@ To update, back up the app files you use and replace them. To roll back, restore
 2. Keep the original folder on the card. To try Next side by side, copy `moonshell-next.nds` anywhere your launcher can open it. To keep an existing shortcut, replace only the main `moonshl2.nds` with the stock-named build. Both builds contain the same player. Leave alternate loaders and your console’s boot file alone.
 3. Launch it and check the skin, row size, language, selected folder and music playback. To roll back, restore your original executable.
 
-Without a Next configuration the player reads the known 2.10 Stable layout in `/moonshl2/internal/moonshl2.dat` and the three-digit language in `/moonshl2/language.set`. It can restore a custom skin, row size, folder and highlighted item. A launch with an explicit media file opens that file. Missing folders fall back to the root and a missing skin uses the usual fallback chain. An unrecognized state file leaves first-run setup available.
+Without a Next configuration the player reads the known 2.10 Stable layout in `/moonshl2/internal/moonshl2.dat` and the three-digit language in `/moonshl2/language.set`. It can restore the skin, language, row size, last folder and selection. It also reads the original file filters, folder lock, file sizes, cover and thumbnail choices, clock preferences, menu clicks, boot check, music order and volume settings. Original volume boost is capped at normal full scale. Start with the console volume low. A launch with an explicit media file opens that file. Missing folders fall back to the root and a missing skin uses the usual fallback chain. An unrecognized state file leaves first-run setup available.
 
-Existing Next settings take priority. Saving settings writes to `/moonshell-next/`. The importer does not rewrite the old configuration or resume playback. Stock bookmarks, resume data, saved queues and individual plug-in binaries are outside this import. External apps can still use the shared `extlink.dat` handoff described below.
+Existing Next settings take priority. Saving settings writes to `/moonshell-next/`. The importer does not rewrite the old configuration or resume playback. The reader can open matching 2.10 bookmarks. Old resume data, saved queues and individual plug-in binaries are outside this import. External apps can still use the shared `extlink.dat` handoff described below.
 
 ## Choosing storage
 
@@ -31,7 +31,7 @@ and A or tap the controls to select single or double rows. SELECT, START
 or OK saves. B continues without writing a setup file. Leave **Skip setup
 next time** checked to go straight to the browser on later starts.
 
-**Menu clicks** and **SD check on boot** start off. The latter reads
+**Menu clicks** and **SD check on boot** start off on a fresh card. The latter reads
 `chk16bit.bin` to check storage access and alignment. Copy the kit’s
 `moonshell-next` folder for this feature. A missing file or failed read
 shows a message. The check does not scan, repair or format the card.
@@ -85,7 +85,7 @@ draft. Tap **Cancel** or press B to abandon it. START opens Playback checks.
 | Global | Language, browser layout, startup history, folder navigation, SD check and menu clicks |
 | File list | Extensions, NDS files, file sizes, thumbnails, attribute filters and picture controls |
 | ScrSaver | Idle clock, time format, style and background |
-| Music | Play mode, cover art and bottom backlight timeout |
+| Music | Play mode, covers, timeout, extra buffering, resume, lid playback, gapless audio, meters and EQ |
 
 ### Set a wallpaper
 
@@ -148,6 +148,27 @@ Next checks that folder before `/moonshl2/extlink/`. A plain extension name take
 
 ## Music and video
 
+### Search for music
+
+Hold **SELECT** and press **Y** in a folder or loaded playlist. Type part of a filename with the touch keyboard. Spaces separate terms, so `live 02` matches both terms in either order. ASCII letters ignore case. Use Up/Down to pick a result, Left/Right to page, A to play, X to clear the query or B to return. This filters the results screen and leaves the playback order alone.
+
+Search covers loaded music paths. It does not read artist tags or scan other folders. For a card-wide list use **L + R + A** in the classic browser, stop the first track with B, then search. Navigation pauses scanning. B cancels it and other actions can leave the scan to open the requested item.
+
+### Optional music features
+
+Choose **Options → Music** or page four of compact Options. Save with SELECT. These additions start off.
+
+| Setting | Behavior |
+|---|---|
+| Extra buffer | Doubles the normal playback buffer and adds up to 16 KiB of decoded MPEG audio when memory allows. Try it on a slow card. It adds control latency. |
+| Resume music | Exit with START while playing a seekable track. The next regular launch opens it paused. Press A to continue. B stops without making a checkpoint. |
+| Lid playback | Keep playing with the lid closed. Open it to wake the displays. Car supply mode takes priority. |
+| Gapless | Join adjacent WAVs or adjacent MP3s at the same sample rate in ordered or repeating playback. MP3s need recognized Xing/Info encoder delay and padding. Other transitions use normal track changes. |
+| Stereo meters | Choose Peak or Wave on the classic music list. Cover art, timed text, MIDI and multi-track information take priority. |
+| Equalizer | Flat leaves PCM unchanged. Bass, Treble and Voice change the mix, which may also affect perceived volume. |
+
+Resume stores a path, file size, modification time and whole seconds in rotating `music0.pos` and `music1.pos` files under `/moonshell-next/`. A successful restore consumes the checkpoint. A direct file launch, ChildrenMode or folder lock skips restoration. Multi-track game music and shutdown without a clean exit do not create a checkpoint.
+
 ### Classic music shortcuts
 
 In the classic file browser, hold **R** and press **A** to play the current folder in order. Hold **L + R** and press **A** to search the current card for music. Press **B** during the scan to cancel. The list lives in RAM and respects your file filters. A folder lock disables the card scan. ChildrenMode uses the compact browser.
@@ -197,7 +218,9 @@ With a compatible skin, the music buttons run from previous, pause or resume, ne
 
 **Once** stops at the end of the track. **Folder** continues to the last song. **Repeat 1** repeats the current track. **Loop all** wraps around the folder. **Shuffle** chooses another song when possible. Save your choice in Options.
 
-Try PCM WAV (8, 16, 24 or 32 bits, including extensible PCM), 32-bit float WAV, MP2, MP3, Ogg Vorbis, FLAC, 8-, 16- or 24-bit mono or stereo TTA1, AAC-LC in M4A or MP4, and DPG with MP2, embedded Ogg Vorbis or a complete PCM or float WAV stream. DPG files with a THM0 thumbnail show it after a short pause. MP4 plays audio only. MoonShell plays the first classic WMAv1 or WMAv2 track in fixed or variable packet `.wma` and `.asf` files with declared packet sizes. Other streams, including video, are skipped. Grouped payloads with complete blocks are supported. Seeking is approximate. WMA Pro, Lossless, Voice, protected files and HE-AAC are unsupported. MPEG seeking and duration are approximate. Mono and stereo sample rates from 8 to 48 kHz are supported. Rates above 32,768 Hz are halved for output.
+Try PCM WAV (8, 16, 24 or 32 bits, including extensible PCM), 32-bit float WAV, MP2, MP3, Ogg Vorbis, Ogg Opus, FLAC, 8-, 16- or 24-bit mono or stereo TTA1, AAC-LC in M4A or MP4, and DPG with MP2, embedded Ogg Vorbis or a complete PCM or float WAV stream. DPG files with a THM0 thumbnail show it after a short pause. MP4 plays audio only. MoonShell plays the first classic WMAv1 or WMAv2 track in fixed or variable packet `.wma` and `.asf` files with declared packet sizes. Other streams, including video, are skipped. Grouped payloads with complete blocks are supported. Seeking is approximate. WMA Pro, Lossless, Voice, protected files and HE-AAC are unsupported. MPEG seeking and duration are approximate. Mono and stereo sample rates from 8 to 48 kHz are supported. Rates above 32,768 Hz are halved for output.
+
+Use `.opus` or `.ogg` for a single mono or stereo Opus stream. The fixed-point decoder outputs 24 kHz stereo. Multi-channel mapping, chained streams and oversized packets are unsupported.
 
 MP3 and M4A can display the title, artist and an embedded JPEG or PNG. MP3 reads Xing, Info and VBRI indexes for duration and seeking. It reads ID3v2.2, v2.3 and v2.4 tags. Supported JPEG covers up to 1536 pixels per side and 512 KiB use reduced decoding when large. Xing and Info headers improve MP3 duration and seek estimates. Folder pictures can use `jacket.bmp`, `cover.jpg` or `cover.png`.
 
@@ -292,6 +315,8 @@ Open a TXT, MD or LOG file. Swipe or tap either half of the bottom screen to tur
 UTF-8, UTF-16 LE, UTF-16 BE and Latin-1 work without tables. The test kit includes eight conversion tables. CP950 uses Big5. Some older packs put CP936 data in its place, which the reader rejects. Back up custom tables before updating. The reader checks the `unicode` folder under `/moonshell-next/`, `/moonshl2/` or `/fishell2/`. Supported tables are cp1252, cp437, cp850, cp932, cp933, cp936, cp949 and cp950. Install the appropriate font pair as well.
 
 For multilingual filenames and text, supply matching MoonShell `font12.glf` and `font12.glw` files in `/moonshell-next/`. The reader also checks the selected language’s font folder and the Japanese fallback in MoonShell and FishShell. If no classic font loads, it tries `/moonshell-next/reader.fnt`. The optional compact font covers Latin and many Japanese, Chinese and Korean characters. It lacks Cyrillic and Arabic. Unsupported characters appear as question marks.
+
+If the original book has a matching version 6 `.bkm` beside it, Next offers the four saved positions as `BKM #` entries. Keep both files together and choose the correct encoding first. The number is the original line. Next rebuilds its own pages on load, which may take time on long books. A saved Next slot takes priority. Saving leaves the original bookmark file unchanged.
 
 Press L to save to one of four slots. R opens the load screen. Highlight a saved slot to preview its text on the upper screen. Cancelling keeps your page and encoding. Use Up/Down and A, or tap a row to select and again to confirm. B cancels. In classic mode X also opens Save and Y opens Load. In compact mode Y saves directly to slot one and SELECT reloads it. Existing Next bookmarks occupy slot one. Use the same font layout. The reader indexes up to 16,384 pages as you read, subject to free memory. Earlier bookmarks still load.
 

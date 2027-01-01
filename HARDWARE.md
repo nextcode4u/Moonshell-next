@@ -40,8 +40,19 @@ Try an MP3 with a large embedded cover. Listen for a dropout or click after seek
 | 26 Big5 | Choose SELECT → Encoding, select CP950 and confirm with A. Check for 漢字. Choose SELECT → Edit a copy and press START to write a UTF-8 copy. Check the copy after reopening it. |
 | 27 Mixed scripts | With the compact font, check the accented Latin, Japanese, two Chinese lines and Korean. Test both the reader and the editor. |
 | 28 Chroma | Use the internal viewer. Look for orange on the left, gray in the center and blue on the right. Press X for 200%, pan across the squares and press B to return. |
+| 29 Channels | Play Opus on both consoles. Listen for the left/right alternation, seek twice, pause and resume. |
+| 30–31 First and Second | Enable Gapless and Folder order. Start 30 and listen for a break at the four-second WAV boundary. |
+| 32–33 First and Second | Repeat with MP3. Test both settings of Extra buffer. Listen at low volume. |
 
 After a playback test, press **B** to stop, open Options, then press **START** for Playback checks. Photograph that screen before starting another track. The longest service gap measures how long the player went between audio updates. A late gap is a warning, not proof of an audible dropout.
+
+### Music checks
+
+- Try the equalizer and both stereo displays on the classic list. Check song changes and cover art afterward.
+- Play 29 with Lid playback enabled. Close the lid for five seconds and check uninterrupted sound. Compare with the default sleep behavior.
+- With Resume music enabled, press START ten seconds into a long track. Launch again, check the paused position, then press A. Verify B stops without resuming on the next launch.
+- Search the loaded folder with SELECT + Y. Try two terms, no matches, clearing with X and leaving with B.
+- Compare `late` with `ahead_refills` and `ahead_short_frames` in a saved report. The latter two count requests that needed synchronous decoding after read-ahead started, and the missing source frames. They do not directly count audible skips.
 
 ## Check the console
 
