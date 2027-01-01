@@ -63,7 +63,7 @@ void performance_view(PrintConsole *screen)
     } else
         printf(" %s\n", ui(UI_FIRST));
     if (timing.pictures)
-        printf("\n DPG %s %u\n %s %u\n %s %u\n", ui(UI_FRAMES), timing.pictures, ui(UI_DROPS),
+        printf("\n Video %s %u\n %s %u\n %s %u\n", ui(UI_FRAMES), timing.pictures, ui(UI_DROPS),
                timing.skipped, ui(UI_LAG), timing.max_lag);
     printf("\n ARM9 SP* %u B\n VRAM A+C 256 KiB\n %s %u / %u ms\n RAM %u x 4 KiB\n", stack_high,
            ui(UI_FILES), files, folder_ms, chunks);
