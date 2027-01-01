@@ -27,3 +27,8 @@ void classic_options(uint16_t *top, uint16_t *bottom, Preferences *p, int tab, i
                      int current, bool failed);
 int classic_setup_hit(int x, int y);
 void classic_setup(uint16_t *top, uint16_t *bottom, const Preferences *p, int current, bool failed);
+void classic_photo_icons(uint16_t *screen);
+void classic_photo_info(uint16_t *screen, unsigned language, const char *name, const char *notice,
+                        int width, int height, unsigned zoom, unsigned page, unsigned total,
+                        bool preview, bool expanded, bool child, bool memo);
+void classic_photo_options(uint16_t *screen, const Preferences *draft, int current, bool failed);

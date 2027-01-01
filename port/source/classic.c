@@ -443,3 +443,87 @@ void classic_setup(uint16_t *top, uint16_t *bottom, const Preferences *p, int cu
     center(bottom, 175, 168, 70, 0x8000, "OK");
     option_box(bottom, current == 5 ? 169 : 2, setup_y[current] - 6, 3, 12, 0x83ff);
 }
+
+// Fallback corner controls for the built-in skin or missing overlay assets.
+void classic_photo_icons(uint16_t *dst)
+{
+    memset(dst, 0, 256 * 192 * sizeof *dst);
+    for (int i = 0; i < 4; i++) {
+        int x = i & 1 ? 228 : 4, y = i < 2 ? 4 : 164;
+        option_box(dst, x, y, 24, 24, 0x94a5);
+        center(dst, x, y + 6, 24, 0xffff, ((const char *[]){"<", ">", "+", "..."})[i]);
+    }
+}
+
+static void outline(uint16_t *dst, int x, int y, int limit, const char *text, bool ui)
+{
+    const char *s = text;
+    line(dst, x + 1, y + 1, limit + 1, 0x8000, &s, ui);
+    line(dst, x, y, limit, 0xffff, &text, ui);
+}
+
+void classic_photo_info(uint16_t *screen, unsigned language, const char *name, const char *status,
+                        int width, int height, unsigned zoom, unsigned page, unsigned total,
+                        bool preview, bool expanded, bool child, bool memo)
+{
+    char label[160];
+    if (!child) {
+        snprintf(label, sizeof label, "START: %s", translated(language, UI_SET_WALL));
+        outline(screen, 6, 4, 130, label, true);
+        snprintf(label, sizeof label, "SELECT: %s",
+                 translated(language, memo ? UI_EDIT_NOTE : UI_OPTIONS));
+        outline(screen, 132, 4, 252, label, true);
+    }
+    snprintf(label, sizeof label, "Y: 50%%   X: 200%%   A: 100%%   B: %s",
+             translated(language, UI_BACK));
+    outline(screen, 6, child ? 4 : 17, 250, label, true);
+    if (status || preview)
+        outline(screen, 6, 148, 250, status ? status : translated(language, UI_PREVIEW), true);
+    snprintf(label, sizeof label, "%d x %d   %u%%%s", width, height, zoom,
+             expanded ? "  Slot-2" : "");
+    outline(screen, 6, 162, 250, label, false);
+    snprintf(label, sizeof label, "%u/%u  %s", page, total, name);
+    outline(screen, 6, 176, 250, label, false);
+}
+
+void classic_photo_options(uint16_t *screen, const Preferences *p, int current, bool failed)
+{
+    static const Label labels[] = {UI_IMAGE_INFO, UI_CONTROLS,  UI_KEEP_ZOOM, UI_FAST_PAN,
+                                   UI_FAST_DRAG,  UI_START_POS, UI_AUTO_NEXT};
+    const bool checks[] = {!p->hide_photo_info, !p->hide_photo_controls, p->keep_zoom, p->fast_pan,
+                           p->fast_drag};
+    const unsigned l = p->language;
+    option_box(screen, 0, 0, 256, 192, 0xf79c);
+    option_box(screen, 0, 0, 256, 20, 0xa928);
+    center(screen, 0, 4, 256, 0xffff, translated(l, failed ? UI_SAVE_ERR : UI_FILE_IMAGE));
+    for (int i = 0; i < 7; i++) {
+        int y = 22 + i * 20;
+        if (current == i)
+            option_box(screen, 3, y, 250, 19, 0xeeb0);
+        const char *s = translated(l, labels[i]);
+        line(screen, 9, y + 3, 161, 0x8000, &s, true);
+        if (i < 5)
+            skin_choice(screen, 211, y + 2, false, checks[i]);
+        else if (i == 5 && p->photo_corner) {
+            unsigned corner = p->photo_corner - 1;
+            for (unsigned j = 0; j < 4; j++) {
+                int x = 206 + (j % 2) * 11, vy = y + 2 + (j / 2) * 8;
+                option_box(screen, x, vy, 10, 7, 0xa108);
+                option_box(screen, x + 1, vy + 1, 8, 5, j == corner ? 0x83ff : 0xffff);
+            }
+        } else {
+            char seconds[16];
+            snprintf(seconds, sizeof seconds, "%u s", p->slide_seconds);
+            center(screen, 161, y + 3, 88, 0x8000,
+                   i == 5             ? translated(l, UI_CENTER)
+                   : p->slide_seconds ? seconds
+                                      : translated(l, UI_OFF));
+        }
+    }
+    for (int i = 0; i < 2; i++) {
+        int x = 4 + 126 * i;
+        option_box(screen, x, 166, 122, 24, 0xad28);
+        option_box(screen, x + 1, 167, 120, 22, 0xffff);
+        center(screen, x, 172, 122, 0x8000, translated(l, i ? UI_APPLY : UI_BACK_OUT));
+    }
+}

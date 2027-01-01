@@ -1,5 +1,8 @@
 #include <nds.h>
 #include "view.h"
+#include "settings.h"
+#include "skin.h"
+#include "classic.h"
 #include "wallpaper.h"
 #include "launch.h"
 #include "expansion.h"
@@ -59,22 +62,37 @@ static void expand_body(void)
 unsigned picture_count, picture_index;
 static int last_w, last_h;
 static unsigned rendered_zoom;
+static int overlay = -1;
+static uint8_t previous_bank;
+static bool new_picture;
+
+void picture_controls(void)
+{
+    if (overlay < 0)
+        return;
+    if (prefs.hide_photo_controls) {
+        bgHide(overlay);
+        return;
+    }
+    uint16_t *icons = bgGetGfxPtr(overlay);
+    if (!skin_image_overlay(icons))
+        classic_photo_icons(icons);
+    bgShow(overlay);
+}
+
+int picture_width(void) { return body ? ipk_width(body) : width; }
+int picture_height(void) { return body ? ipk_height(body) : height; }
 
 void picture_draw(unsigned zoom, int dx, int dy)
 {
     int w = width, h = height;
-    if (!zoom && (w > 256 || h > 192)) {
-        if (w * 192 > h * 256) {
-            h = h * 256 / w;
-            w = 256;
-        } else {
-            w = w * 192 / h;
-            h = 192;
-        }
-    }
     if (zoom) {
-        w = (body ? ipk_width(body) : width) * zoom / 100;
-        h = (body ? ipk_height(body) : height) * zoom / 100;
+        w = picture_width() * zoom / 100;
+        h = picture_height() * zoom / 100;
+    } else {
+        PhotoRect fit = photo_fit(w, h);
+        w = fit.w;
+        h = fit.h;
     }
     if (!w)
         w = 1;
@@ -83,6 +101,12 @@ void picture_draw(unsigned zoom, int dx, int dy)
     if (last_w != w || last_h != h) {
         left = last_w <= 256 ? (w - 256) / 2 : (left + 128) * w / last_w - 128;
         top = last_h <= 192 ? (h - 192) / 2 : (top + 96) * h / last_h - 96;
+    }
+    if (new_picture && zoom) {
+        unsigned corner = prefs.compact_browser ? 0 : prefs.photo_corner;
+        left = photo_start(corner, 1, w, 256);
+        top = photo_start(corner, 0, h, 192);
+        new_picture = false;
     }
     int old_left = left, old_top = top;
     left += dx;
@@ -239,7 +263,17 @@ bool picture_open(const char *path, unsigned zoom)
     bgHide(0);
     bg = bgInit(2, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
 
+    if (!prefs.compact_browser) {
+        // Keep the controls separate from the image and wallpaper snapshots.
+        previous_bank = VRAM_B_CR;
+        vramSetBankB(VRAM_B_MAIN_BG_0x06020000);
+        overlay = bgInit(3, BgType_Bmp16, BgSize_B16_256x256, 8, 0);
+        bgSetPriority(overlay, 0);
+        bgSetPriority(bg, 1);
+        picture_controls();
+    }
     last_w = last_h = left = top = 0;
+    new_picture = true;
     picture_draw(zoom, 0, 0);
     return true;
 }
@@ -264,30 +298,58 @@ bool picture_move(int step)
     width = original_width = w;
     height = original_height = h;
     picture_index = next;
+    new_picture = true;
     last_w = last_h = left = top = 0;
     return true;
 }
 
+void picture_reposition(unsigned zoom)
+{
+    new_picture = true;
+    last_w = last_h = 0;
+    picture_draw(zoom, 0, 0);
+}
+
+unsigned picture_percent(void)
+{
+    if (rendered_zoom)
+        return rendered_zoom;
+    int percent = (last_w * 100 + picture_width() / 2) / picture_width();
+    return percent > 0 ? percent : 1;
+}
+
 void picture_overview(uint16_t *dst)
 {
-    PhotoRect map = photo_map(last_w, last_h);
+    bool classic = !prefs.compact_browser;
+    PhotoRect map =
+        classic ? photo_fit(picture_width(), picture_height()) : photo_map(last_w, last_h);
     if (!map.w)
         return;
+    if (classic && (map.w != 256 || map.h != 192))
+        dmaFillHalfWords(0xe318, dst, 256 * 192 * 2);
     PhotoRect box = photo_window(map, last_w, last_h, left, top);
     // Resample only the decoded preview. Never read IPK tiles for the overview.
-    int xs[160];
+    int xs[256];
+    int step = orientation >= 5 ? original_width : 1;
+    if (orientation == 2 || orientation == 3 || orientation == 6 || orientation == 7)
+        step = -step;
     for (int x = 0; x < map.w; x++)
-        xs[x] = x * width / map.w;
+        xs[x] = (x * width / map.w) * step;
     for (int y = 0; y < map.h; y++) {
         int sy = y * height / map.h;
         int py = y + map.y;
+        const uint8_t *row =
+            pixels + 3 * photo_index(orientation, original_width, original_height, 0, sy);
         for (int x = 0; x < map.w; x++) {
             int px = x + map.x;
-            unsigned i = photo_index(orientation, original_width, original_height, xs[x], sy);
-            const unsigned char *p = pixels + 3 * i;
+            const unsigned char *p = row + 3 * xs[x];
             uint16_t color = RGB15(p[0] >> 3, p[1] >> 3, p[2] >> 3) | BIT(15);
             int dx = px - box.x, dy = py - box.y;
-            if (dx < 0 || dy < 0 || dx >= box.w || dy >= box.h)
+            bool inside = dx >= 0 && dy >= 0 && dx < box.w && dy < box.h;
+            if (classic) {
+                if (inside && (last_w > 256 || last_h > 192))
+                    color = 0x8000 | ((color & 0x7bde) >> 1);
+            } else if (!inside)
                 color = 0x8000 | ((color & 0x7bde) >> 1);
             else if (!dx || !dy || dx == box.w - 1 || dy == box.h - 1)
                 color = 0x83ff;
@@ -298,10 +360,10 @@ void picture_overview(uint16_t *dst)
 
 bool picture_locate(unsigned zoom, int x, int y, bool start)
 {
-    PhotoRect map = photo_map(last_w, last_h);
+    PhotoRect map = prefs.compact_browser ? photo_map(last_w, last_h)
+                                          : photo_fit(picture_width(), picture_height());
     static PhotoGrip grip;
-    if (!map.w || (start && (x < map.x || x >= map.x + map.w ||
-                             y < map.y || y >= map.y + map.h)))
+    if (!map.w || (start && (x < map.x || x >= map.x + map.w || y < map.y || y >= map.y + map.h)))
         return false;
     if (start)
         photo_grab(&grip, photo_window(map, last_w, last_h, left, top), x, y, left, top);
@@ -325,6 +387,11 @@ void picture_close(void)
         fclose(archive);
     close_body();
     archive = NULL;
+    if (overlay >= 0) {
+        bgHide(overlay);
+        VRAM_B_CR = previous_bank;
+        overlay = -1;
+    }
     picture_count = 0;
     stbi_image_free(pixels);
     pixels = NULL;

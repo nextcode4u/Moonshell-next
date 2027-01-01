@@ -46,6 +46,19 @@ int main(int argc, char **argv)
             classic_memo(top, i, 1, false, "MoonMemo_sample.bmp", translated(i, UI_SAVED_OK));
             Preferences draft = {.language = i};
             classic_setup(top,bottom,&draft,i%6,false);
+            classic_photo_icons(bottom);
+            for (int y = 0; y < 192; ++y)
+                for (int x = 0; x < 256; ++x)
+                    assert((bottom[256*y+x]!=0) == ((x<28 || x>=228) && (y<28 || y>=164) &&
+                            x>=4 && x<252 && y>=4 && y<188));
+            classic_photo_info(top,i,"sample.png",NULL,8192,8192,200,12,99,true,true,false,false);
+            classic_photo_info(top,i,"long UTF-8 文書 image.bmp",translated(i,UI_SAVED),
+                               3,320,50,1,1,false,false,true,true);
+            for (unsigned k=0;k<=4;k++) {
+                draft.photo_corner = k;
+                draft.slide_seconds = k ? 30 : 0;
+                classic_photo_options(bottom,&draft,i%7,k==4);
+            }
             assert(classic_setup_hit(203,175)==5);
             assert(classic_setup_hit(12,175)==-1);
             for (int tab = 0; tab < 4; tab++) {

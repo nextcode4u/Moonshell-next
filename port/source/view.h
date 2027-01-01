@@ -14,3 +14,8 @@ bool picture_move(int step);
 bool picture_wallpaper(unsigned layout, unsigned pastel);
 void picture_overview(uint16_t *dst);
 bool picture_locate(unsigned zoom, int x, int y, bool start);
+void picture_controls(void);
+void picture_reposition(unsigned zoom);
+unsigned picture_percent(void);
+int picture_width(void);
+int picture_height(void);

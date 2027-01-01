@@ -24,6 +24,7 @@
 #include "plugins.h"
 #include "art.h"
 #include "view.h"
+#include "photo.h"
 #include "movie.h"
 #include "skin.h"
 #include "splash.h"
@@ -98,7 +99,14 @@ static const char *skipped_page(unsigned index)
     return detail;
 }
 
-static unsigned zoom, last_zoom;
+static unsigned zoom, last_zoom, image_number, image_total;
+static uint64_t next_slide;
+static void slide_reset(void)
+{
+    next_slide = !prefs.compact_browser && prefs.slide_seconds
+                     ? systemCounterGetTicks() + (uint64_t)prefs.slide_seconds * (BUS_CLOCK / 64)
+                     : 0;
+}
 static bool preview_visible, error_visible;
 static unsigned preview_idle;
 static SleepTimer stop_timer;
@@ -697,8 +705,28 @@ static void classic_list(bool songs)
     selected_row = -2;
 }
 
+static void image_overview(void)
+{
+    picture_overview(sub);
+    if (!prefs.compact_browser && count && (!prefs.hide_photo_info || notice))
+        classic_photo_info(sub, prefs.language, display_name(items[cursor].name),
+                           notice ? display_notice(notice) : NULL, picture_width(),
+                           picture_height(), picture_percent(),
+                           picture_count ? picture_index + 1 : image_number,
+                           picture_count ? picture_count : image_total, photo_preview,
+                           picture_expanded(), plugins.children, memo_name(items[cursor].name));
+}
+
 static void draw(void)
 {
+    if (mode == IMAGE && !prefs.compact_browser) {
+        browser_display(true);
+        consoleSelect(&bottom);
+        consoleClear();
+        image_overview();
+        selected_row = -2;
+        return;
+    }
     browser_display(mode == FOLDER && plugins.swap_browser && !touch_browser);
     if (mode == TEXT) {
         header(&top, tr(UI_READER));
@@ -1074,8 +1102,11 @@ static void back(void)
     if (mode == IMAGE || mode == VIDEO) {
         if (mode == VIDEO)
             movie_close();
-        else
+        else {
+            browser_display(false);
+            next_slide = 0;
             picture_close();
+        }
         restore_top();
     }
     mode = FOLDER;
@@ -1360,8 +1391,17 @@ static void open_item_at(unsigned image_zoom)
         notice = edit_copy(item.name, &rescan, wall);
         restore_bottom();
     }
-    if (mode == IMAGE)
+    if (mode == IMAGE) {
         last_zoom = zoom = image_zoom;
+        image_number = image_total = 0;
+        for (int i = 0; i < count; i++)
+            if (items[i].kind == IMAGE) {
+                image_total++;
+                if (i <= cursor)
+                    image_number++;
+            }
+        slide_reset();
+    }
     page = 0;
 }
 
@@ -1563,6 +1603,24 @@ static unsigned swipe(unsigned keys)
 {
     static bool active, moved, locating;
     static int x, y, last_x, last_y;
+    static enum PhotoAction corner;
+    // A shoulder tap changes pages on release. Holding it while dragging
+    // uses the top overview without changing pages underneath the pen.
+    static unsigned shoulder;
+    if (mode == IMAGE && !prefs.compact_browser) {
+        unsigned pressed = keys & (KEY_L | KEY_R);
+        if (pressed) {
+            shoulder = pressed == (KEY_L | KEY_R) ? 0 : pressed;
+            keys &= ~(KEY_L | KEY_R);
+        }
+        if (keys || (keysHeld() & KEY_TOUCH))
+            shoulder = 0;
+        else if (shoulder && !(keysHeld() & shoulder)) {
+            keys = shoulder;
+            shoulder = 0;
+        }
+    } else
+        shoulder = 0;
     if ((mode != IMAGE && mode != TEXT) || (keys & ~KEY_TOUCH)) {
         active = false;
         return keys;
@@ -1575,9 +1633,15 @@ static unsigned swipe(unsigned keys)
             y = last_y = pos.py;
             active = true;
             moved = false;
-            locating = mode == IMAGE && zoom && picture_locate(zoom, x, y, true);
+            corner = mode == IMAGE && !prefs.compact_browser && !prefs.hide_photo_controls &&
+                             !(keysHeld() & (KEY_L | KEY_R))
+                         ? photo_corner(x, y)
+                         : PHOTO_NONE;
+            locating = !corner && mode == IMAGE && zoom &&
+                       (prefs.compact_browser || (keysHeld() & (KEY_L | KEY_R))) &&
+                       picture_locate(zoom, x, y, true);
             if (locating)
-                picture_overview(sub);
+                image_overview();
         }
         if (active && !moved && (abs(pos.px - x) > 6 || abs(pos.py - y) > 6)) {
             moved = true;
@@ -1587,7 +1651,7 @@ static unsigned swipe(unsigned keys)
                 last_y = y;
             }
         }
-        if (active && (moved || locating) && zoom && mode == IMAGE &&
+        if (active && !corner && (moved || locating) && zoom && mode == IMAGE &&
             (last_x != pos.px || last_y != pos.py)) {
             if (locating)
                 picture_locate(zoom, pos.px, pos.py, false);
@@ -1595,7 +1659,7 @@ static unsigned swipe(unsigned keys)
                 int speed = prefs.fast_drag ? 2 : 1;
                 picture_draw(zoom, (last_x - pos.px) * speed, (last_y - pos.py) * speed);
             }
-            picture_overview(sub);
+            image_overview();
         }
         last_x = pos.px;
         last_y = pos.py;
@@ -1604,6 +1668,18 @@ static unsigned swipe(unsigned keys)
     if (!active)
         return keys;
     active = false;
+    if (mode == IMAGE && corner) {
+        if (photo_corner(last_x, last_y) != corner)
+            return 0;
+        if (corner == PHOTO_PREV)
+            return KEY_L;
+        if (corner == PHOTO_NEXT)
+            return KEY_R;
+        if (corner == PHOTO_SETTINGS)
+            return plugins.children ? 0 : KEY_SELECT;
+        unsigned next = photo_next_zoom(zoom);
+        return next == 50 ? KEY_Y : next == 200 ? KEY_X : KEY_A;
+    }
     if (mode == IMAGE)
         return moved || locating ? 0 : KEY_A;
     int dx = last_x - x, dy = last_y - y;
@@ -2328,6 +2404,79 @@ static void options(void)
         menu_click(draft.menu_click);
     }
     free(background);
+}
+
+static void picture_options(void)
+{
+    Preferences next = prefs;
+    int row = 0;
+    bool failed = false;
+    browser_display(false);
+    consoleSelect(&bottom);
+    consoleClear();
+    for (;;) {
+        classic_photo_options(sub, &next, row, failed);
+        unsigned k;
+        do {
+            swiWaitForVBlank();
+            scanKeys();
+            k = keysDown() | (keysDownRepeat() & (KEY_UP | KEY_DOWN));
+        } while (!k);
+        if (k & KEY_TOUCH) {
+            touchPosition t;
+            touchRead(&t);
+            if (t.py >= 166)
+                k = t.px < 128 ? KEY_B : KEY_SELECT;
+            else if (t.py >= 22 && t.py < 162) {
+                row = (t.py - 22) / 20;
+                k = KEY_A;
+            } else
+                continue;
+        }
+        if (k & KEY_B)
+            break;
+        if (k & (KEY_START | KEY_SELECT)) {
+            Preferences saved = prefs;
+            prefs = next;
+            if (settings_save()) {
+                if (saved.hide_photo_controls != prefs.hide_photo_controls)
+                    picture_controls();
+                if (saved.photo_corner != prefs.photo_corner)
+                    picture_reposition(zoom);
+                break;
+            }
+            prefs = saved;
+            failed = true;
+            continue;
+        }
+        if (k & KEY_UP)
+            row = (row + 6) % 7;
+        if (k & KEY_DOWN)
+            row = (row + 1) % 7;
+        if (k & (KEY_A | KEY_LEFT | KEY_RIGHT)) {
+            if (row == 0)
+                next.hide_photo_info = !next.hide_photo_info;
+            if (row == 1)
+                next.hide_photo_controls = !next.hide_photo_controls;
+            if (row == 2)
+                next.keep_zoom = !next.keep_zoom;
+            if (row == 3)
+                next.fast_pan = !next.fast_pan;
+            if (row == 4)
+                next.fast_drag = !next.fast_drag;
+            if (row == 5)
+                next.photo_corner = (next.photo_corner + (k & KEY_LEFT ? 4 : 1)) % 5;
+            if (row == 6) {
+                unsigned intervals[] = {0, 10, 30, 60};
+                unsigned i = 0;
+                while (i < 3 && intervals[i] != next.slide_seconds)
+                    i++;
+                next.slide_seconds = intervals[(i + (k & KEY_LEFT ? 3 : 1)) % 4];
+            }
+        }
+        menu_click(next.menu_click);
+    }
+    slide_reset();
 }
 
 static void wallpaper_prompt(bool reset)
@@ -3085,7 +3234,9 @@ int main(int argc, char **argv)
             }
             if (menu_exit || (k & KEY_START)) {
                 if (mode == IMAGE && !prefs.compact_browser && !plugins.children) {
+                    browser_display(false);
                     wallpaper_prompt(false);
+                    slide_reset();
                     draw();
                     continue;
                 }
@@ -3184,7 +3335,21 @@ int main(int argc, char **argv)
                 if (!preview_visible)
                     file_clock();
             }
+            if (mode == IMAGE && next_slide) {
+                if (keysHeld() || k)
+                    slide_reset();
+                else if (systemCounterGetTicks() >= next_slide) {
+                    next_slide = 0;
+                    k = KEY_R;
+                }
+            }
             k = swipe(k);
+            if (mode == IMAGE && !plugins.children && !prefs.compact_browser && (k & KEY_SELECT)) {
+                notice = NULL;
+                picture_options();
+                draw();
+                continue;
+            }
             if (pen(k)) {
                 idle_since = systemCounterGetTicks();
                 draw();
@@ -3236,6 +3401,7 @@ int main(int argc, char **argv)
                     if (picture_count) {
                         unsigned expected = picture_index + delta;
                         if (picture_move(delta)) {
+                            slide_reset();
                             if (!prefs.keep_zoom)
                                 zoom = 0;
                             if (picture_index != expected)
