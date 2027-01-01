@@ -223,7 +223,7 @@ These shortcuts apply on the playback controls screen. Press Y from the music li
 | Y | Browse audio in this folder while the current track plays |
 | SELECT | Cycle the playback timer through 5, 15, 30, 60, 90 minutes and off |
 
-Open a local M3U, M3U8, PLS or CUE file to browse its songs in playlist order, including repeats. Select a track and press A to play. Choose **Folder** to continue in order. Press B to stop and B again to return to the playlist file. Hold B to cancel a long playlist scan. Save playlists in UTF-8 and use relative paths or absolute paths on the same card. Missing files, nested playlists, external handlers and URLs are skipped. PLS entries follow file order. CUE uses up to 99 AUDIO tracks with INDEX 01 and whole-second precision. The binary 2.10 resume.pls has its own shortcut.
+Open a local M3U, M3U8, PLS or CUE file to browse its entries in playlist order, including repeats. Select a track and press A to play. Choose **Folder** to continue in order. Press B to stop and B again to return to the playlist file. Hold B to cancel a long playlist scan. Save playlists in UTF-8 and use relative paths or absolute paths on the same card. Missing files, nested playlists, external handlers and URLs are skipped. M3U and M3U8 can mix native movies and music. PLS entries follow file order. CUE uses up to 99 AUDIO tracks with INDEX 01 and whole-second precision. The binary 2.10 resume.pls has its own shortcut.
 
 The classic browser normally keeps the file list open during music playback.
 A pauses or resumes the current track, or opens another selection. B stops

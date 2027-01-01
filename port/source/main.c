@@ -63,6 +63,7 @@ static const char *tr(Label key) { return translated(prefs.language, key); }
 static Entry *items;
 static Names names_pool;
 static char folder_caption[121];
+static bool mixed;
 static unsigned cue_start[99], cue_count;
 static char playlist_name[MEDIA_PATH];
 
@@ -234,6 +235,7 @@ static void scan_folder(const char *select, bool explicit_target, bool reveal)
     void *dir = folder_open();
     motion = (Flick){0};
     folder_caption[0] = 0;
+    mixed = false;
     cue_count = 0;
     playlist_name[0] = 0;
     thumb_reset();
@@ -315,7 +317,7 @@ static bool recover_folder(void)
     return true;
 }
 
-// A playlist is an ordered view of audio files. Stay in its parent directory
+// A playlist is an ordered view of local media. Stay in its parent directory
 // so Back can restore the list selection without changing the working drive.
 static void open_playlist(const char *name)
 {
@@ -346,6 +348,7 @@ static void open_playlist(const char *name)
     state = (PlaylistState){.cue = ext && !strcasecmp(ext, ".cue"),
                             .pls = ext && !strcasecmp(ext, ".pls")};
     cue_count = 0;
+    mixed = !state.cue && !state.pls;
     while ((result = playlist_entry(f, cwd, path, &state)) > 0) {
         // Give slow cards a cancellable load without polling on every file.
         if (!(++checked % 16) && !(REG_KEYINPUT & KEY_B)) {
@@ -353,13 +356,15 @@ static void open_playlist(const char *name)
             break;
         }
         struct stat st;
-        if (kind(path) != MUSIC || stat(path, &st) || !S_ISREG(st.st_mode) || st.st_size <= 0)
+        enum Kind type = kind(path);
+        if ((type != MUSIC && !(mixed && type == VIDEO)) || stat(path, &st) ||
+            !S_ISREG(st.st_mode) || st.st_size <= 0)
             continue;
         if (state.cue && cue_count >= 99) {
             notice = tr(UI_FULL);
             break;
         }
-        if (!append_item(path, MUSIC, st.st_size))
+        if (!append_item(path, type, st.st_size))
             break;
         if (state.cue)
             cue_start[cue_count++] = state.second;
@@ -1087,7 +1092,8 @@ static void close_queue(void)
 
 static bool is_song(int i)
 {
-    return items[i].kind == MUSIC && !playlist_file(items[i].name);
+    return (mixed && items[i].kind == VIDEO) ||
+           (items[i].kind == MUSIC && !playlist_file(items[i].name));
 }
 
 static void browse_music(bool all)
@@ -1578,8 +1584,9 @@ static void open_item_at(unsigned image_zoom)
             audio_seek(cue_start[cursor]);
         }
         JpegSample sample;
-        if (mp4 && !restoring && !*playlist_name && strcasecmp(strrchr(item.name, '.'), ".m4a") &&
-            aac_picture(0, &sample) && movie_open(item.name)) {
+        if (mp4 && !restoring && (!*playlist_name || mixed) &&
+            strcasecmp(strrchr(item.name, '.'), ".m4a") && aac_picture(0, &sample) &&
+            movie_open(item.name)) {
             item.kind = VIDEO;
             subtitles = subtitle_open(item.name);
             video_delay = subtitle_delay = video_message_frames = 0;
@@ -1678,7 +1685,7 @@ static void queue_input(unsigned k)
             back();
             cursor = index;
             open_item();
-            folder_session = ordered && mode == MUSIC;
+            folder_session = ordered && (mode == MUSIC || (mixed && mode == VIDEO));
             if (mode == MUSIC && !queue)
                 browse_music(all);
         }
@@ -1749,7 +1756,7 @@ static void skip(int step, bool manual)
         back();
         cursor = next;
         open_item();
-        folder_session = ordered && mode == MUSIC;
+        folder_session = ordered && (mode == MUSIC || (mixed && mode == VIDEO));
     } else if (!manual)
         back();
 }
@@ -3400,6 +3407,7 @@ static bool library_tick(unsigned k)
     else
         music_cancel();
     if (!cancel && result == SCAN_OK && library.count) {
+        mixed = false;
         cue_count = 0;
         snprintf(playlist_name, sizeof playlist_name, "%s", count ? items[cursor].name : ".");
         thumb_reset();
@@ -4535,7 +4543,10 @@ int main(int argc, char **argv)
                 if (!playing || ((!paused || !timing.pictures) &&
                                  !movie_update(clock > 0 ? (unsigned)clock : 0))) {
                     notice = playing ? tr(UI_BAD_VIDEO) : audio_error;
-                    back();
+                    if (!playing && !audio_error && mixed && play_order() != ONCE)
+                        skip(1, false);
+                    else
+                        back();
                     draw();
                     continue;
                 }
