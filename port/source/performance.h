@@ -3,7 +3,7 @@
 #include <stdbool.h>
 typedef struct {
     uint64_t previous, longest, budget;
-    unsigned late, count;
+    unsigned late, count, refills;
     unsigned pictures, skipped, max_lag;
     bool armed;
 } StreamStats;

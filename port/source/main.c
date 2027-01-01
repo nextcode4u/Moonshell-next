@@ -1111,13 +1111,30 @@ static unsigned filter_idle(unsigned keys)
     return keys;
 }
 
+static void stereo_meters(void)
+{
+    if (!prefs.meters || !queue || prefs.compact_browser || cover || tracks || midi_length() ||
+        timed_text || blank_music)
+        return;
+    for (int c = 0; c < 2; c++) {
+        unsigned value = paused ? 0 : audio_peak(c);
+        for (int j = 0; j < 29; j++) {
+            unsigned ink = j * 1130u >= value ? 0x9ce7 : j < 21 ? 0xafe0 : j < 26 ? 0x83ff : 0x801f;
+            for (int y = 0; y < 8; y++)
+                for (int x = 0; x < 6; x++)
+                    wall[(158 + 14 * c + y) * 256 + 10 + 8 * j + x] = ink;
+        }
+    }
+}
+
 static void back(void)
 {
+    wake_list();
     wake_controls();
     if (queue)
         close_queue();
     if (mode == MUSIC) {
-        if (plugins.car_supply)
+        if (plugins.car_supply || prefs.lid_music)
             enableSleep();
         captions_close();
         timed_text = false;
@@ -1433,7 +1450,7 @@ static void open_item_at(unsigned image_zoom)
     }
     heap_sample();
     mode = item.kind;
-    if (mode == MUSIC && plugins.car_supply)
+    if (mode == MUSIC && (plugins.car_supply || prefs.lid_music))
         disableSleep();
     if (mode == MUSIC && (plugins.folder_player ||
         (!plugins.player_choice && !prefs.compact_browser && !cover && !tracks && !midi_length())))
@@ -3489,6 +3506,14 @@ int main(int argc, char **argv)
                 if (library_tick(k))
                     continue;
             }
+            if (mode == MUSIC && prefs.lid_music && !plugins.car_supply && (keysHeld() & KEY_LID)) {
+                if (!blank_music) {
+                    blank_music = true;
+                    setBrightness(3, -16);
+                    powerOff(PM_BACKLIGHT_TOP | PM_BACKLIGHT_BOTTOM);
+                }
+                k = 0;
+            }
             if (plugins.car_supply && mode == MUSIC) {
                 bool connected = supply.connected;
                 if (!(sample_tick % 60))
@@ -3521,7 +3546,7 @@ int main(int argc, char **argv)
             } else {
                 supply = (CarSupply){0};
             }
-            if (blank_music && k) {
+            if (blank_music && (k || (keysUp() & KEY_LID))) {
                 wake_list();
                 k = 0;
             }
@@ -3743,6 +3768,8 @@ int main(int argc, char **argv)
                 second = audio_seconds();
                 draw();
             }
+            if (mode == MUSIC && !(sample_tick % 4))
+                stereo_meters();
             if (queue) {
                 if (!prefs.compact_browser)
                     music_list_input(k);

@@ -4,6 +4,11 @@
 #include <strings.h>
 #include "audio.h"
 #include "car.h"
+#include "settings.h"
+#include "music_fx.h"
+static MusicFX effects;
+static Ahead *ahead;
+
 #include "mp3_index.h"
 #include "segment.h"
 #include "dpg_clock.h"
@@ -255,6 +260,21 @@ static unsigned read_pcm(int16_t *dst, unsigned count)
     return i;
 }
 
+unsigned audio_peak(unsigned channel)
+{
+    unsigned value = effects.peak[channel & 1];
+    effects.peak[channel & 1] = 0;
+    return value;
+}
+
+static unsigned buffered(int16_t *dst, unsigned count)
+{
+    unsigned n = ahead ? ahead_read(ahead, dst, count) : 0;
+    if (ahead && n < count && ahead->head && !final_block)
+        timing.refills++;
+    return n == count ? n : n + read_pcm(dst + 2 * n, count - n);
+}
+
 // Manual mode keeps file access and decoding out of interrupt handlers.
 static mm_word fill(mm_word count, mm_addr buffer, mm_stream_formats format)
 {
@@ -263,7 +283,7 @@ static mm_word fill(mm_word count, mm_addr buffer, mm_stream_formats format)
     unsigned got = 0;
     if (!paused && !eof) {
         if (rate <= 32768) {
-            got = read_pcm(buffer, count);
+            got = buffered(buffer, count);
             position += got;
         } else {
             // Maxmod accepts up to 32768 Hz. Average adjacent stereo pairs.
@@ -271,7 +291,7 @@ static mm_word fill(mm_word count, mm_addr buffer, mm_stream_formats format)
             int16_t *dst = buffer;
             while (got < count) {
                 unsigned n = count - got > 256 ? 256 : count - got;
-                unsigned samples = read_pcm(pairs, n * 2);
+                unsigned samples = buffered(pairs, n * 2);
                 position += samples;
                 for (unsigned i = 0; i + 1 < samples; i += 2) {
                     *dst++ = (pairs[2 * i] + pairs[2 * i + 2]) / 2;
@@ -290,6 +310,8 @@ static mm_word fill(mm_word count, mm_addr buffer, mm_stream_formats format)
                 audio_error = "Audio read failed";
         }
     }
+    if (!movie && got)
+        music_process(&effects, buffer, got, prefs.eq, prefs.meters, stream.sampling_rate);
     if (output_side && !movie)
         car_channels(buffer, got, output_side);
     if (got < count)
@@ -303,6 +325,9 @@ void audio_close(void)
 {
     if (running)
         mmStreamClose();
+    free(ahead);
+    ahead = NULL;
+    effects = (MusicFX){0};
     if (container_audio)
         aac_close();
     container_audio = false;
@@ -346,8 +371,11 @@ void audio_close(void)
 
 static void start(void)
 {
+    if (prefs.extra_buffer && mpeg && !movie)
+        ahead = calloc(1, sizeof *ahead);
     stream = (mm_stream){.sampling_rate = rate > 32768 ? rate / 2 : rate,
-                         .buffer_length = plugins.slow_disk ? 8192 : 4096,
+                         .buffer_length =
+                             (plugins.slow_disk || (!movie && prefs.extra_buffer)) ? 8192 : 4096,
                          .callback = fill,
                          .format = MM_STREAM_16BIT_STEREO,
                          .timer = MM_TIMER0,
@@ -563,6 +591,9 @@ void audio_seek(int seconds)
     eof = false;
     drained = 0;
     timing.armed = false;
+    if (ahead)
+        ahead->head = ahead->used = 0;
+    effects = (MusicFX){0};
     position = (unsigned)target * rate;
     seek_floor = position;
     bool ok = container_audio ? aac_seek(target)
@@ -597,6 +628,8 @@ bool audio_update(void)
         return false;
     sample_stream(&timing, systemCounterGetTicks(), paused || eof);
     mmStreamUpdate();
+    if (ahead && !paused && !eof && !audio_error && !final_block)
+        ahead_fill(ahead, read_pcm);
     return drained < stream.buffer_length;
 }
 
