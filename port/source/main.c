@@ -4599,13 +4599,15 @@ static bool mark_name(char label[17])
     int len = strlen(text);
     bool save = false;
     videoSetModeSub(MODE_0_2D);
-    if (keyboardInit(NULL, 3, BgType_Text4bpp, BgSize_T_256x512, 20, 2, false, true)) {
+    if (keyboardDemoInit()) {
+        consoleInit(&bottom,0,BgType_Text4bpp,BgSize_T_256x256,30,3,false,true);
+        bgSetPriority(4,0);
         keyboardShow();
         header(&bottom, "Bookmark name");
         printf(" START Save   B Cancel");
         for (;;) {
             consoleSetCursor(&bottom, 1, 5);
-            printf("%s_                 ", text);
+            char field[18];snprintf(field,sizeof field,"%s_",text);printf("%-17s",field);
             swiWaitForVBlank();
             audio_update();
             scanKeys();
