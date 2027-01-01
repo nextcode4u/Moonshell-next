@@ -161,3 +161,13 @@ With a fresh test folder and no existing settings, select Single and turn
 on menu clicks and the SD check. Save, then restart. Check that setup stays
 closed and test both navigation and audio playback. Try opening a track
 from Gloam directly. Do not remove existing settings to perform this test.
+
+### Native playback checks
+
+Use the included samples without external player associations. Record DS and DSi results separately.
+
+- **38** changes color each second. Check the subtitle change at four seconds. Save a position with Y then X, exit and reopen. Try Y then A and verify the time and caption.
+- **39** exercises 160×120 MJPEG with PCM. Check pause, backward and forward seeks, speaker changes and return to the folder.
+- **40–42** check AIFF, CUE and PLS. The second CUE entry starts at 12 seconds. The PLS should list AIFF before WAV.
+- Press SELECT + Y then R. Check that scanning stays silent. Add two tracks with Y, use START to edit and save, then reopen the new M3U8.
+- While playing file 22, enter the list and press L + X. Note the reserve and late counts alongside audible gaps. Check mono, balance, X reset and holding START to unlock.

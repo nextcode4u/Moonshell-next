@@ -160,7 +160,17 @@ Use **B** to stop and **B** again to return to the original folder. This command
 
 Hold **SELECT** and press **Y** in a folder or loaded playlist. Type part of a filename with the touch keyboard. Spaces separate terms, so `live 02` matches both terms in either order. ASCII letters ignore case. Use Up/Down to pick a result, Left/Right to page, A to play, X to clear the query or B to return. This filters the results screen and leaves the playback order alone.
 
-Search covers loaded music paths. It does not read artist tags or scan other folders. For a card-wide list use **L + R + A** in the classic browser, stop the first track with B, then search. Navigation pauses scanning. B cancels it and other actions can leave the scan to open the requested item.
+Press **R** to scan the active card without starting playback. Press it again to return to the loaded list. **B** cancels. Folder lock prevents a whole-card scan. **L** cycles through path, artist, album, genre and title. Tag search checks MP3, FLAC, Vorbis and Opus one file at a time. Use path search for untagged files and large libraries.
+
+**Y** adds the highlighted result to a session mix. Press **START** to edit. Up/Down selects a track, Left/Right moves it and X removes it. Press START, type a new name or accept the numbered suggestion, then press START again to save an M3U8 in the current folder. Existing files are protected. The mix holds 256 entries including repeats.
+
+### Playback tools
+
+In the music list, hold **L** and press **X** for live sound controls. Adjust low, mid, high, balance, mono or the playback A/B swap. Changes last until reset or restart. X resets and B closes the panel. Choose **Pocket lock** with A and hold START for a second to unlock. Reserve shows buffered samples when MP3 read-ahead is active. Refills count fallback decoding and Late counts overdue updates. Neither counter measures audible dropouts directly.
+
+Press **Y** during video or **L + Y** in the music list to open four bookmarks for the current file. Choose a slot, press X to save or A to jump. B closes the panel. The last saved video and subtitle offsets apply to all slots for that file. Marks live under `/moonshell-next/marks`. Replacing or renaming the file can invalidate them. For a whole-second loop, press Y inside the panel at the start, repeat at the end, then repeat once more to clear. FV seeks to the preceding keyframe.
+
+Place a UTF-8 `Movie.srt` next to `Movie.fv`, `Movie.dpg` or another supported movie. X toggles captions. Hold L and press Left/Right to shift video, or hold R to shift subtitles. Each press changes timing by 100 ms within five seconds either way. The reader accepts up to 192 KiB and 2,048 cues.
 
 ### Optional music features
 
@@ -213,7 +223,7 @@ These shortcuts apply on the playback controls screen. Press Y from the music li
 | Y | Browse audio in this folder while the current track plays |
 | SELECT | Cycle the playback timer through 5, 15, 30, 60, 90 minutes and off |
 
-Open an M3U or M3U8 file to browse its songs in playlist order, including repeats. Select a track and press A to play. Choose **Folder** to continue in order. Press B to stop and B again to return to the playlist file. Hold B to cancel a long playlist scan. Save playlists in UTF-8 and use relative paths or absolute paths on the same card. Missing files, nested playlists, external handlers and URLs are skipped.
+Open a local M3U, M3U8, PLS or CUE file to browse its songs in playlist order, including repeats. Select a track and press A to play. Choose **Folder** to continue in order. Press B to stop and B again to return to the playlist file. Hold B to cancel a long playlist scan. Save playlists in UTF-8 and use relative paths or absolute paths on the same card. Missing files, nested playlists, external handlers and URLs are skipped. PLS entries follow file order. CUE uses up to 99 AUDIO tracks with INDEX 01 and whole-second precision. The binary 2.10 resume.pls has its own shortcut.
 
 The classic browser normally keeps the file list open during music playback.
 A pauses or resumes the current track, or opens another selection. B stops
@@ -226,17 +236,21 @@ With a compatible skin, the music buttons run from previous, pause or resume, ne
 
 **Once** stops at the end of the track. **Folder** continues to the last song. **Repeat 1** repeats the current track. **Loop all** wraps around the folder. **Shuffle** chooses another song when possible. Save your choice in Options.
 
-Try PCM WAV (8, 16, 24 or 32 bits, including extensible PCM), 32-bit float WAV, MP2, MP3, Ogg Vorbis, Ogg Opus, FLAC, 8-, 16- or 24-bit mono or stereo TTA1, AAC-LC in M4A or MP4, and DPG with MP2, embedded Ogg Vorbis or a complete PCM or float WAV stream. DPG files with a THM0 thumbnail show it after a short pause. MP4 plays audio only. MoonShell plays the first classic WMAv1 or WMAv2 track in fixed or variable packet `.wma` and `.asf` files with declared packet sizes. Other streams, including video, are skipped. Grouped payloads with complete blocks are supported. Seeking is approximate. WMA Pro, Lossless, Voice, protected files and HE-AAC are unsupported. MPEG seeking and duration are approximate. Mono and stereo sample rates from 8 to 48 kHz are supported. Rates above 32,768 Hz are halved for output.
+**Native video** includes FVDS (.fv) with 47,605 Hz stereo ADPCM and a limited MJPEG path. Try 160×120 at 10 fps. MJPEG accepts up to 256×192 at 15 fps and 96 KiB per frame. AVI needs a single RIFF with video first and optional 16-bit PCM second. Xvid, H.264, WebM and MKV video remain unsupported. Performance depends on the file and hardware.
+
+**Additional PCM** includes signed 8/16/24/32-bit AIFF, uncompressed AIFC (NONE, twos, sowt) and AU/SND. Compressed AIFC and µ-law AU are unsupported.
+
+Try PCM WAV (8, 16, 24 or 32 bits, including extensible PCM), 32-bit float WAV, MP2, MP3, Ogg Vorbis, Ogg Opus, FLAC, 8-, 16- or 24-bit mono or stereo TTA1, AAC-LC in M4A or MP4, and DPG with MP2, embedded Ogg Vorbis or a complete PCM or float WAV stream. DPG files with a THM0 thumbnail show it after a short pause. Direct MP4 and M4V files with constant-rate MJPEG and AAC-LC can play video. Other supported MP4 audio tracks keep audio-only playback. MoonShell plays the first classic WMAv1 or WMAv2 track in fixed or variable packet `.wma` and `.asf` files with declared packet sizes. Other streams, including video, are skipped. Grouped payloads with complete blocks are supported. Seeking is approximate. WMA Pro, Lossless, Voice, protected files and HE-AAC are unsupported. MPEG seeking and duration are approximate. Mono and stereo sample rates from 8 to 48 kHz are supported. Rates above 32,768 Hz are halved for output.
 
 Use `.opus` or `.ogg` for a single mono or stereo Opus stream. The fixed-point decoder outputs 24 kHz stereo. Multi-channel mapping, chained streams and oversized packets are unsupported.
 
-MP3 and M4A can display the title, artist and an embedded JPEG or PNG. MP3 reads Xing, Info and VBRI indexes for duration and seeking. It reads ID3v2.2, v2.3 and v2.4 tags. Supported JPEG covers up to 1536 pixels per side and 512 KiB use reduced decoding when large. Xing and Info headers improve MP3 duration and seek estimates. Folder pictures can use `jacket.bmp`, `cover.jpg` or `cover.png`.
+MP3, M4A, FLAC, Vorbis and Opus can display the title, artist and an embedded JPEG or PNG. MP3 reads Xing, Info and VBRI indexes for duration and seeking. It reads ID3v2.2, v2.3 and v2.4 tags. Supported JPEG covers up to 1536 pixels per side and 512 KiB use reduced decoding when large. Xing and Info headers improve MP3 duration and seek estimates. Folder pictures can use `jacket.bmp`, `cover.jpg` or `cover.png`.
 
 **MIDI** needs a user-supplied `/moonshell-next/bank.sf2`. Try a small SoundFont up to 768 KiB on DS or 4 MiB on DSi. Seeking restarts held notes, including pedal-held notes, using the current program. A restarted note can sound different from its original attack.
 
 **Tracker modules** can be MOD, XM, S3M or IT. The file limit is 512 KiB on DS and 4 MiB on DSi. Playback stops at the first loop.
 
-**Game music** supports AY, GBS, HES, KSS, NSF, SAP and SPC. L/R changes tracks within a file first. The default track limit is three minutes. Tests for modules, MIDI, NSF and SPC used silent fixtures.
+**Game music** supports AY, GBS, HES, KSS, NSF, NSFe, SAP, SPC and experimental uncompressed GYMX and VGM/VGZ. The VGM reader accepts a subset through 1.50 with PSG and YM2612 writes. Data blocks, YM2413 and newer chip commands are unsupported. L/R changes tracks within a file first. The default track limit is three minutes. Tests for modules, MIDI, NSF and SPC used silent fixtures.
 
 ### Optional 2.10 settings
 
