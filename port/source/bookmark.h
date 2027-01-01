@@ -5,6 +5,7 @@ typedef struct {
     unsigned number;
     long offset;
     Encoding enc;
+    bool classic;
 } BookmarkPreview;
 bool bookmark_preview(const char *name, unsigned slot, BookmarkPreview *preview);
 bool bookmark_save(const char *name);

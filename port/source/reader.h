@@ -46,3 +46,4 @@ unsigned reader_advance(unsigned code, unsigned original);
 
 // Borrowed bitmap, valid until the next glyph request.
 const uint16_t *reader_browser_glyph(unsigned code, unsigned *width);
+bool reader_locate(long offset);

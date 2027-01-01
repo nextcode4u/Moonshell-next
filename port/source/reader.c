@@ -445,7 +445,7 @@ static ReaderResult render_at(uint16_t *screen, uint16_t ink, long start, bool p
         if (ch == '\n') {
             if (just_wrapped)
                 continue;
-            if (!glyphs)
+            if (screen && !glyphs)
                 putchar('\n');
             x = 0;
             y++;
@@ -454,9 +454,11 @@ static ReaderResult render_at(uint16_t *screen, uint16_t ink, long start, bool p
         if (ch < 32)
             ch = ' ';
         if (!glyphs) {
-            putchar(ch < 127 ? ch : '?');
+            if (screen)
+                putchar(ch < 127 ? ch : '?');
             if (++x == 31) {
-                putchar('\n');
+                if (screen)
+                    putchar('\n');
                 wrapped = true;
                 x = 0;
                 y++;
@@ -465,8 +467,8 @@ static ReaderResult render_at(uint16_t *screen, uint16_t ink, long start, bool p
             if (ch > 65535 || !glyphs[ch] || !widths[ch])
                 ch = '?';
             int w = reader_advance(ch, widths[ch]);
-            const uint16_t *g = glyph(ch);
-            for (int row = 0; row < 12; row++)
+            const uint16_t *g = screen ? glyph(ch) : NULL;
+            for (int row = 0; g && row < 12; row++)
                 for (int col = 0; col < 16; col++)
                     if (g[row] & (1u << col))
                         screen[(19 + y * 13 + row) * 256 + 4 + x + col] = ink;
@@ -578,4 +580,47 @@ const uint16_t *reader_browser_glyph(unsigned code, unsigned *width)
         return NULL;
     *width = reader_advance(code, widths[code]);
     return glyph(code);
+}
+
+// Stock bookmarks store a byte position. Rebuild the preceding page index
+// with this reader's font and wrapping so going back remains possible.
+bool reader_locate(long at)
+{
+    if (!file || at < 0 || at >= length || !pages || at < pages[0])
+        return false;
+    if ((encoding == UTF16LE || encoding == UTF16BE) && (at & 1))
+        return false;
+    if (encoding == UTF8 && (fseek(file, at, SEEK_SET) || (fgetc(file) & 0xc0) == 0x80))
+        return false;
+    long *previous = pages;
+    unsigned old_page = page, capacity = page_capacity;
+    bool was_more = more;
+    pages = NULL;
+    page_capacity = page = 0;
+    if (reader_reserve(1)) {
+        pages[0] = previous[0];
+        for (;;) {
+            more = false;
+            if (render_at(NULL, 0, pages[page], false) != READER_OK)
+                break;
+            if (!more || pages[page + 1] > at) {
+                // Keep the marked line at the top without losing page one.
+                if (at > pages[page]) {
+                    if (!reader_reserve(page + 2))
+                        break;
+                    pages[++page] = at;
+                }
+                free(previous);
+                more = false;
+                return true;
+            }
+            page++;
+        }
+    }
+    free(pages);
+    pages = previous;
+    page_capacity = capacity;
+    page = old_page;
+    more = was_more;
+    return false;
 }

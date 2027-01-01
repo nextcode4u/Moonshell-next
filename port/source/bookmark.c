@@ -94,6 +94,39 @@ bool bookmark_store(const char *name, unsigned slot)
     return true;
 }
 
+static uint32_t word(const unsigned char *p)
+{
+    return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+// 2.10 Stable writes four 16-byte slots immediately after its 48-byte header.
+// The earlier version 5 layout has different fields and cannot be substituted.
+static bool legacy_mark(const char *name, unsigned slot, unsigned size, BookmarkPreview *preview)
+{
+    const char *dot = strrchr(name, '.');
+    char path[1024];
+    if (!dot || dot - name > (long)sizeof(path) - 5 || strchr(dot, '/'))
+        return false;
+    memcpy(path, name, dot - name);
+    strcpy(path + (dot - name), ".bkm");
+    FILE *f = fopen(path, "rb");
+    if (!f)
+        return false;
+    unsigned char record[112];
+    bool ok = fread(record, 1, sizeof record, f) == sizeof record && fgetc(f) == EOF && !ferror(f);
+    fclose(f);
+    if (!ok || word(record) != 6 || memcmp(record + 4, "MoonShell2 bookmark file.", 26))
+        return false;
+    const unsigned char *item = record + 48 + 16 * slot;
+    unsigned offset = word(item), line = word(item + 12);
+    if (offset >= size || line > size)
+        return false;
+    if (!preview)
+        return reader_locate(offset);
+    *preview = (BookmarkPreview){line + 1, offset, encoding, true};
+    return true;
+}
+
 static bool fetch(const char *name, unsigned slot, BookmarkPreview *preview)
 {
     char path[128], old[136];
@@ -104,6 +137,8 @@ static bool fetch(const char *name, unsigned slot, BookmarkPreview *preview)
     if (!f && errno == ENOENT) {
         snprintf(old, sizeof(old), "%s.bak", path);
         f = fopen(old, "rb");
+        if (!f && errno == ENOENT)
+            return legacy_mark(name, slot, meta[2], preview);
     }
     if (!f)
         return false;
@@ -131,7 +166,7 @@ static bool fetch(const char *name, unsigned slot, BookmarkPreview *preview)
             (i && offsets[i] <= offsets[i - 1]))
             goto done;
     if (preview) {
-        *preview = (BookmarkPreview){count, offsets[count - 1], (Encoding)data[5]};
+        *preview = (BookmarkPreview){count, offsets[count - 1], (Encoding)data[5], false};
         ok = true;
         goto done;
     }

@@ -2130,8 +2130,8 @@ static void bookmark_slots(bool save)
         skin_panel(wall, BOOK_PREVIEW);
         if (mark->number) {
             char heading[32];
-            snprintf(heading, sizeof heading, "%.12s %u  %s", tr(UI_PAGE), mark->number,
-                     encoding_name(mark->enc));
+            snprintf(heading, sizeof heading, "%.12s %u  %s", mark->classic ? "BKM #" : tr(UI_PAGE),
+                     mark->number, encoding_name(mark->enc));
             header(&top, heading);
             uint16_t ink = skin_ink(INK_READER, false);
             BG_PALETTE[16 + 15] = ink;
@@ -2156,7 +2156,7 @@ static void bookmark_slots(bool save)
             consoleSetCursor(&bottom, 6, 4 + (44 * i + 4) / 8);
             printf("%c %d   ", i == current ? '>' : ' ', i + 1);
             if (marks[i].number)
-                printf("%s %u", tr(UI_PAGE), marks[i].number);
+                printf("%s %u", marks[i].classic ? "BKM #" : tr(UI_PAGE), marks[i].number);
             else
                 printf("---");
         }
