@@ -166,7 +166,7 @@ Press **R** to scan the active card without starting playback. Press it again to
 
 ### Playback tools
 
-In the music list, hold **L** and press **X** for live sound controls. Adjust low, mid, high, balance, mono or the playback A/B swap. Changes last until reset or restart. X resets and B closes the panel. Choose **Pocket lock** with A and hold START for a second to unlock. Reserve shows buffered samples when MP3 read-ahead is active. Refills count fallback decoding and Late counts overdue updates. Neither counter measures audible dropouts directly.
+In the music list, hold **L** and press **X** for live sound controls. Adjust low, mid, high, balance, mono or the playback A/B swap. ReplayGain reads track or album gain on FLAC, Vorbis and Opus. Positive gain requires a matching peak. Enabling it disables gapless staging so the next track can load its own tags. Changes last until reset or restart. X resets and B closes the panel. Choose **Pocket lock** with A and hold START for a second to unlock. Reserve shows buffered samples when MP3 read-ahead is active. Refills count fallback decoding and Late counts overdue updates. Neither counter measures audible dropouts directly.
 
 Press **Y** during video or **L + Y** in the music list to open four bookmarks for the current file. Choose a slot, press X to save or A to jump. B closes the panel. The last saved video and subtitle offsets apply to all slots for that file. Marks live under `/moonshell-next/marks`. Replacing or renaming the file can invalidate them. For a whole-second loop, press Y inside the panel at the start, repeat at the end, then repeat once more to clear. FV seeks to the preceding keyframe.
 

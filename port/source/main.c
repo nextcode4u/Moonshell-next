@@ -1185,6 +1185,8 @@ static void stereo_meters(void)
     }
 }
 
+static unsigned gain_mode;
+static void apply_gain(void) { live_mix.gain = gain_mode ? current.gain[gain_mode - 1] : 0; }
 static bool mixer_open;
 static unsigned mix_row;
 static bool reverse_buttons;
@@ -1193,14 +1195,17 @@ static bool locked;
 static void mixer_panel(unsigned k, unsigned tick)
 {
     LiveMix *m = &live_mix;
-    const char *names[] = {"Low", "Mid", "High", "Balance", "Mono", "Swap A/B", "Pocket lock"};
+    const char *names[] = {"Low",  "Mid",      "High",       "Balance",
+                           "Mono", "Swap A/B", "ReplayGain", "Pocket lock"};
     if (k & KEY_UP)
-        mix_row = (mix_row + 6) % 7;
+        mix_row = (mix_row + 7) % 8;
     if (k & KEY_DOWN)
-        mix_row = (mix_row + 1) % 7;
+        mix_row = (mix_row + 1) % 8;
     if (k & KEY_X) {
         *m = (LiveMix){.meter = true};
         reverse_buttons = false;
+        gain_mode = 0;
+        planned_cursor = -1;
     }
     if (k & (KEY_LEFT | KEY_RIGHT | KEY_A)) {
         if (mix_row < 4) {
@@ -1214,7 +1219,13 @@ static void mixer_panel(unsigned k, unsigned tick)
             m->mono = !m->mono;
         else if (mix_row == 5)
             reverse_buttons = !reverse_buttons;
-        else if (k & KEY_A) {
+        else if (mix_row == 6) {
+            gain_mode = (gain_mode + (k & KEY_LEFT ? 2 : 1)) % 3;
+            if (gain_mode)
+                audio_plan(NULL, -1);
+            planned_cursor = -1;
+            apply_gain();
+        } else if (k & KEY_A) {
             locked = true;
             unlock = 0;
         }
@@ -1240,12 +1251,18 @@ static void mixer_panel(unsigned k, unsigned tick)
     else
         printf(" Reserve %4d / 4096", reserve);
     printf("\n Refills %u   Late %u\n", timing.refills, timing.late);
-    for (unsigned i = 0; i < 7; i++) {
+    for (unsigned i = 0; i < 8; i++) {
         printf(" %c %-12s ", i == mix_row ? '>' : ' ', names[i]);
         if (i < 4)
             printf("%+d", i == 3 ? m->balance : m->band[i]);
+        else if (i == 6)
+            printf("%-7s %s",
+                   gain_mode == 1   ? "Track"
+                   : gain_mode == 2 ? "Album"
+                                    : "Off",
+                   gain_mode && !m->gain ? "no tag" : "      ");
         else
-            printf("%-3s", i == 6 ? "A" : (i == 4 ? m->mono : reverse_buttons) ? "On" : "Off");
+            printf("%-3s", i == 7 ? "A" : (i == 4 ? m->mono : reverse_buttons) ? "On" : "Off");
         putchar('\n');
     }
     for (int i = 0; i < 3; i++) {
@@ -1567,7 +1584,10 @@ static void open_item_at(unsigned image_zoom)
     if (item.kind == MUSIC) {
         skin_draw(wall, false, -1);
         bool mp4 = aac_file(strrchr(item.name, '.'));
+        if (mp4)
+            current = (TrackInfo){0};
         cover = !mp4 && art_show(item.name, wall, &current, !prefs.hide_covers);
+        apply_gain();
         if (!audio_music_open(item.name, restoring)) {
             if (cover)
                 skin_draw(wall, false, -1);
@@ -1709,7 +1729,7 @@ static void queue_input(unsigned k)
 static unsigned planned_order;
 static void plan_music(void)
 {
-    if (cue_count || loop_start >= 0 || !prefs.gapless || !count ||
+    if (gain_mode || cue_count || loop_start >= 0 || !prefs.gapless || !count ||
         (planned_cursor == cursor && planned_order == play_order()))
         return;
     planned_cursor = cursor;
@@ -1735,6 +1755,7 @@ static void joined_song(int next)
     memset(&current, 0, sizeof current);
     skin_draw(wall, false, -1);
     cover = art_show(items[cursor].name, wall, &current, !prefs.hide_covers);
+    apply_gain();
     captions_close();
     timed_text = !cover && !prefs.compact_browser && captions_open(items[cursor].name);
     if (queue)
@@ -4023,6 +4044,8 @@ static void playback_marks(void)
             } else if ((int)now <= loop_start || now >= audio_length()) {
                 loop_start = -1;
                 message = "Invalid end. A cleared";
+                planned_cursor = -1;
+                continue;
             } else
                 loop_end = now;
             planned_cursor = -1;

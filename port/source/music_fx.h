@@ -76,6 +76,7 @@ static inline unsigned ahead_read(Ahead *r, int16_t *dst, unsigned n)
 typedef struct {
     int band[3], balance;
     bool mono, meter;
+    unsigned gain;
     unsigned peak[3];
     int bass[2], body[2];
 } LiveMix;
@@ -84,7 +85,7 @@ typedef struct {
 static inline void mix_pcm(LiveMix *m, int16_t *p, unsigned frames, unsigned rate)
 {
     bool eq = m->band[0] || m->band[1] || m->band[2];
-    if (!eq && !m->balance && !m->mono && !m->meter)
+    if (!eq && !m->balance && !m->mono && !m->meter && !m->gain)
         return;
     int low = 32768u * 1100 / (rate + 1100), high = 32768u * 16000 / (rate + 16000);
     for (unsigned i = 0; i < frames; i++, p += 2) {
@@ -104,6 +105,8 @@ static inline void mix_pcm(LiveMix *m, int16_t *p, unsigned frames, unsigned rat
                 }
                 sample += change / 8;
             }
+            if (m->gain)
+                sample = sample * (int)m->gain / 1024;
             int attenuation = c ? -m->balance : m->balance;
             if (attenuation > 0)
                 sample = sample * (8 - attenuation) / 8;

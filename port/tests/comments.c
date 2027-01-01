@@ -10,6 +10,7 @@ int main(int argc, char **argv)
         assert(!tags_read(argv[i], &t, false) && !strcmp(t.title, "Test") &&
                !strcmp(t.artist, "Abc") && !strcmp(t.album, "Album") && !strcmp(t.genre, "Rock") &&
                !t.bytes);
+        assert(t.gain[0] == 512 && t.gain[1] == 1280);
         unsigned char *pic = tags_read(argv[i], &t, true);
         assert(pic && t.bytes == 4 && !memcmp(pic, "abcd", 4));
         free(pic);

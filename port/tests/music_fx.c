@@ -57,5 +57,8 @@ int main(void)
     stereo[1] = 32767;
     mix_pcm(&mix, stereo, 1, 8000);
     assert(stereo[0] == -32768 && stereo[1] == 32767 && mix.peak[0]);
+    mix = (LiveMix){.gain = 512};
+    mix_pcm(&mix, stereo, 1, 32000);
+    assert(stereo[0] == -16384 && stereo[1] == 16383);
     puts("PASS read-ahead wraparound, sample order, flat bypass, peaks and EQ channel isolation");
 }

@@ -1,6 +1,7 @@
 // Native FLAC and the first two Ogg packets only. No decoder or playback state.
 #include "art.h"
 #include <stdlib.h>
+#include <math.h>
 #include <string.h>
 #include <strings.h>
 typedef unsigned char Byte;
@@ -65,6 +66,37 @@ static unsigned unpack(Byte *p, unsigned n)
     }
     return out;
 }
+// Decode tag numbers once, outside the audio callback. Q10 unity is 1024.
+static bool parse_gain(const Byte *p, unsigned n, double *value, bool db)
+{
+    if (!n || n >= 32 || memchr(p, 0, n))
+        return false;
+    char buf[32], *end;
+    memcpy(buf, p, n);
+    buf[n] = 0;
+    double v = strtod(buf, &end);
+    if (end == buf || !isfinite(v))
+        return false;
+    end += strspn(end, " \t");
+    if (db && !strncasecmp(end, "db", 2))
+        end += 2;
+    if (end[strspn(end, " \t")])
+        return false;
+    if (db ? (v < -40 || v > 20) : (v <= 0 || v > 32))
+        return false;
+    *value = v;
+    return true;
+}
+static unsigned gain_q10(double db, double peak)
+{
+    double scale = pow(10, db / 20);
+    if (peak > 0 && scale * peak > 1)
+        scale = 1 / peak;
+    if (peak == 0 && scale > 1)
+        scale = 1;
+    return (unsigned)(scale * 1024);
+}
+
 static Byte *comments(Byte *p, unsigned n, TrackInfo *t, bool cover)
 {
     if (n < 8 || le(p) > n - 8)
@@ -75,6 +107,10 @@ static Byte *comments(Byte *p, unsigned n, TrackInfo *t, bool cover)
         return NULL;
     const char *tags[] = {"TITLE=", "ARTIST=", "ALBUM=", "GENRE="};
     char *fields[] = {t->title, t->artist, t->album, t->genre};
+    const char *gain_tags[] = {"REPLAYGAIN_TRACK_GAIN=", "REPLAYGAIN_ALBUM_GAIN=",
+                               "REPLAYGAIN_TRACK_PEAK=", "REPLAYGAIN_ALBUM_PEAK="};
+    double values[4] = {0};
+    bool present[4] = {0};
     while (count--) {
         if (n - at < 4)
             return NULL;
@@ -96,12 +132,20 @@ static Byte *comments(Byte *p, unsigned n, TrackInfo *t, bool cover)
                 fields[j][b] = p[at + k + b] < 32 ? ' ' : p[at + k + b];
             fields[j][m] = 0;
         }
+        for (unsigned j = 0; j < 4; j++) {
+            unsigned k = strlen(gain_tags[j]);
+            if (len > k && !strncasecmp((char *)p + at, gain_tags[j], k))
+                present[j] = parse_gain(p + at + k, len - k, &values[j], j < 2);
+        }
         if (cover && len > 23 && !strncasecmp((char *)p + at, "METADATA_BLOCK_PICTURE=", 23)) {
             picture_at = at + 23;
             bytes = len - 23;
         }
         at += len;
     }
+    for (unsigned j = 0; j < 2; j++)
+        if (present[j])
+            t->gain[j] = gain_q10(values[j], present[j + 2] ? values[j + 2] : 0);
     if (!bytes)
         return NULL;
     memmove(p, p + picture_at, bytes);

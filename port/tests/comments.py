@@ -11,7 +11,7 @@ def page(packet,seq):
     return b"OggS"+bytes(10)+struct.pack("<II",1,seq)+bytes(4)+bytes([1,len(packet)])+packet
 
 pic=be(3)+bytes(24)+be(4)+b"abcd"
-tags=[b"TITLE=Test",b"ALBUM=Album",b"artist=Abc",b"Genre=Rock"]
+tags=[b"TITLE=Test",b"ALBUM=Album",b"artist=Abc",b"Genre=Rock",b"REPLAYGAIN_TRACK_GAIN=-6.02 dB",b"REPLAYGAIN_ALBUM_GAIN=6 dB",b"REPLAYGAIN_ALBUM_PEAK=0.80"]
 def block():
     return bytes(4)+struct.pack("<I",len(tags))+b"".join(map(tagged,tags))
 with open("tags.flac","wb") as f:

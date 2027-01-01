@@ -57,7 +57,7 @@ cc -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/capture.c source/ca
 "$dir/capture"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/id3.c source/art.c -o "$dir/id3"
 "$dir/id3"
-cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/comments.c source/art.c source/comments.c -o "$dir/tags"
+cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/comments.c source/art.c source/comments.c -lm -o "$dir/tags"
 (cd "$dir" && python3 "$base/tests/comments.py" && ./tags tags.flac tags.ogg tags.opus)
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/mp3_index.c source/mp3_index.c -o "$dir/mp3"
 "$dir/mp3"
