@@ -8,6 +8,24 @@
 #include <stdlib.h>
 #include <string.h>
 
+enum FilePress classic_press(unsigned *frames, bool pressed, bool held, bool cancel)
+{
+    if (!*frames && !pressed)
+        return PRESS_NONE;
+    if (cancel) {
+        *frames = 0;
+        return PRESS_CANCEL;
+    }
+    if (held) {
+        if (*frames < 40)
+            ++*frames;
+        return PRESS_WAIT;
+    }
+    enum FilePress action = *frames == 40 ? PRESS_OPTIONS : PRESS_OPEN;
+    *frames = 0;
+    return action;
+}
+
 int classic_follow(int scroll, int selection, int length, int pitch)
 {
     if (selection < 0 || selection >= length || pitch <= 0)

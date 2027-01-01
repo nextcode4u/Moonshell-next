@@ -11,6 +11,17 @@
 static uint16_t top[256 * 192], bottom[256 * 192];
 int main(int argc, char **argv)
 {
+    unsigned frames = 0;
+    for (unsigned duration = 1; duration <= 120; duration++) {
+        for (unsigned i = 0; i < duration; i++)
+            assert(classic_press(&frames, !i, true, false) == PRESS_WAIT);
+        assert(classic_press(&frames, false, false, false) ==
+               (duration < 40 ? PRESS_OPEN : PRESS_OPTIONS));
+        assert(classic_press(&frames, false, false, false) == PRESS_NONE);
+        assert(classic_press(&frames, true, true, false) == PRESS_WAIT);
+        assert(classic_press(&frames, false, true, true) == PRESS_CANCEL);
+        assert(classic_press(&frames, false, false, false) == PRESS_NONE);
+    }
     for (int pitch = 18; pitch <= 34; pitch += 16) {
         int offset = 0;
         for (int i = 0; i < 65536; i++) {

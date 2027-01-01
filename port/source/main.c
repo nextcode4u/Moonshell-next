@@ -3105,7 +3105,7 @@ int main(int argc, char **argv)
         }
         draw();
         unsigned second = 0, last_remaining = 0;
-        unsigned sample_tick = 0, select_hold = 0;
+        unsigned sample_tick = 0, select_hold = 0, file_hold = 0;
         CarSupply supply = {0};
         uint64_t idle_since = systemCounterGetTicks();
         for (;;) {
@@ -3197,6 +3197,36 @@ int main(int argc, char **argv)
                 }
             }
             k = filter_idle(k);
+            if (file_hold || (k & KEY_A)) {
+                bool eligible = mode == FOLDER && count && !plugins.children &&
+                                !prefs.compact_browser && !error_visible &&
+                                (items[cursor].kind == TEXT || items[cursor].kind == IMAGE ||
+                                 items[cursor].kind == VIDEO);
+                unsigned before = file_hold;
+                unsigned held = keysHeld();
+                enum FilePress action = classic_press(&file_hold, eligible && k == KEY_A,
+                                                      held & KEY_A, !eligible || (held & ~KEY_A));
+                if (action == PRESS_WAIT) {
+                    if (before != file_hold && file_hold % 5 == 0) {
+                        draw();
+                        int pitch = list_pitch(rows);
+                        skin_hold(sub, 218, cursor * pitch - scroll_y + pitch / 2, file_hold / 5 - 1);
+                    }
+                    continue;
+                }
+                if (action == PRESS_OPTIONS) {
+                    notice = NULL;
+                    draw();
+                    held_item();
+                    idle_since = systemCounterGetTicks();
+                    draw();
+                    continue;
+                }
+                if (action == PRESS_CANCEL && before)
+                    draw();
+                if (action == PRESS_OPEN)
+                    k |= KEY_A;
+            }
             if (mode == FOLDER && !plugins.children) {
                 if ((k & KEY_SELECT) && !(keysHeld() & ~KEY_SELECT))
                     select_hold = 1;

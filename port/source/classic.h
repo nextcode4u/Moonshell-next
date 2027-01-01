@@ -3,6 +3,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+enum FilePress { PRESS_NONE, PRESS_WAIT, PRESS_OPEN, PRESS_OPTIONS, PRESS_CANCEL };
+enum FilePress classic_press(unsigned *frames, bool pressed, bool held, bool cancel);
 int classic_follow(int scroll, int selection, int length, int pitch);
 int classic_hit(int scroll, int y, int length, int pitch);
 int classic_menu_hit(int x, int y);
