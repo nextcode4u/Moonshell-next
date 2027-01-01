@@ -37,6 +37,20 @@ int main(void)
     assert(!storage_request(2, args, &req));
     args[1] = "Music/A.mp3";
     assert(storage_request(2, args, &req) && !req.root && req.media == args[1]);
+    char *play[] = {"sd:/apps/Moon.nds", "--sd", "--play", "sd:/Music/Box Set.m3u8"};
+    assert(storage_request(4, play, &req) && req.action == PLAY_LIST && req.media == play[3]);
+    assert(!storage_request(3, play, &req));
+    play[2] = "--albums";
+    assert(storage_request(3, play, &req) && req.action == OPEN_ALBUMS);
+    play[2] = "--queue";
+    assert(storage_request(3, play, &req) && req.action == OPEN_QUEUE);
+    char shortcut[48], line[256];
+    assert(playlist_shortcut(play[0], play[3], shortcut) && !strcmp(shortcut, "Box Set.argv"));
+    FILE *in = fopen(shortcut, "rb");
+    assert(in && fgets(line, sizeof line, in) && !fclose(in));
+    assert(!strcmp(line, "\"sd:/apps/Moon.nds\" --play \"sd:/Music/Box Set.m3u8\"\n"));
+    assert(playlist_shortcut(play[0], play[3], shortcut) && !strcmp(shortcut, "Box Set-1.argv"));
+    assert(!playlist_shortcut(play[0], "fat:/Music/Other.m3u", shortcut));
     const char *name;
     assert(split_media_path("sd:/a b.mp3", folder, &name) && !strcmp(folder, "sd:/") &&
            !strcmp(name, "a b.mp3"));

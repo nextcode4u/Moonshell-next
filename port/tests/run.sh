@@ -138,7 +138,7 @@ c++ -std=c++11 -I"$gme" -I"$gme/format_Gb" -fsanitize=address -no-pie tests/gb.c
 "$dir/gb"
 echo "PASS Game Boy wave table reset"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/launch.c source/launch.c -o "$dir/launch"
-"$dir/launch"
+(cd "$dir" && ./launch)
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/stable.c source/stable.c source/launch.c -o "$dir/stable"
 "$dir/stable"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/stock_queue.c source/stock_queue.c source/launch.c -o "$dir/stock-queue"

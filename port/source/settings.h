@@ -6,6 +6,7 @@ typedef struct {
     unsigned clock_style, clock_background, clock_delay;
     bool clock_twelve, compact_browser;
     bool boot_check, menu_click, repeat_setup;
+    bool player_home;
     bool history, start_recent, show_hidden, hide_system;
     bool double_rows, hide_empty, hide_archive, hide_readonly, hide_covers;
     bool hide_extensions, hide_nds, hide_sizes, hide_thumbnails, lock_folder;

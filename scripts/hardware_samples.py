@@ -270,6 +270,10 @@ if __name__ == "__main__":
             target.writestr(f"{root.name}/38 Color steps.srt",
                             "1\n00:00:00,000 --> 00:00:04,000\nFirst half\n\n"
                             "2\n00:00:04,000 --> 00:00:08,000\nSecond half\n")
+            target.writestr("Moon tests/Play playlist.argv",
+                            '"sd:/apps/Moonshell-next/moonshell-next.nds" --play "sd:/Moon tests/24 Music.m3u8"\n')
+            target.writestr("Moon tests/01 Left and right.chapters.txt",
+                            "00:00:00 First pair\n00:00:08 Second pair\n00:00:16 Third pair\n")
             target.writestr("apps/Moonshell-next/Channel check.argv",
                             '"sd:/apps/Moonshell-next/moonshell-next.nds" '
                             '"sd:/Moon tests/01 Left and right.wav"\n')

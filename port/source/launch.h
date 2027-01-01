@@ -14,7 +14,10 @@ bool path_from_utf16(const uint16_t *src, char *out);
 typedef struct {
     const char *root;
     const char *media;
+    enum { OPEN_MEDIA, PLAY_LIST, OPEN_QUEUE, OPEN_LISTEN, OPEN_ALBUMS } action;
 } StorageRequest;
 
 // Resolve a drive before loading per-card settings or handling media.
 bool storage_request(int argc, char **argv, StorageRequest *request);
+
+bool playlist_shortcut(const char *player, const char *playlist, char result[48]);

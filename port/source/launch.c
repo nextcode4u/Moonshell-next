@@ -1,4 +1,6 @@
 #include "launch.h"
+#include <errno.h>
+#include <sys/stat.h>
 #include <stdint.h>
 #include <string.h>
 #include <strings.h>
@@ -174,6 +176,19 @@ bool storage_request(int argc, char **argv, StorageRequest *request)
             return true;
         arg = argv[2];
     }
+    if (!strcmp(arg, "--queue") || !strcmp(arg, "--listen") || !strcmp(arg, "--albums")) {
+        request->action = !strcmp(arg, "--queue")    ? OPEN_QUEUE
+                          : !strcmp(arg, "--listen") ? OPEN_LISTEN
+                                                     : OPEN_ALBUMS;
+        return true;
+    }
+    if (!strcmp(arg, "--play")) {
+        int pos = request->root ? 3 : 2;
+        if (pos >= argc || !argv[pos] || !*argv[pos])
+            return false;
+        arg = argv[pos];
+        request->action = PLAY_LIST;
+    }
     if (strchr(arg, ':')) {
         const char *root = !strncasecmp(arg, "sd:/", 4) ? "sd:/"
                          : !strncasecmp(arg, "fat:/", 5) ? "fat:/" : NULL;
@@ -186,4 +201,43 @@ bool storage_request(int argc, char **argv, StorageRequest *request)
     }
     request->media = arg;
     return true;
+}
+
+bool playlist_shortcut(const char *player, const char *playlist, char result[48])
+{
+    if (!player || !playlist || strncasecmp(player, "sd:/", 4) ||
+        strncasecmp(playlist, "sd:/", 4) || strpbrk(player, "\"\r\n") ||
+        strpbrk(playlist, "\"\r\n") || strlen(player) >= MEDIA_PATH ||
+        strlen(playlist) >= MEDIA_PATH)
+        return false;
+    const char *leaf = strrchr(playlist, '/') + 1, *dot = strrchr(leaf, '.');
+    if (!dot || dot == leaf)
+        return false;
+    unsigned n = dot - leaf;
+    if (n > 32) {
+        n = 32;
+        while (n && ((unsigned char)leaf[n] & 192) == 128)
+            n--;
+    }
+    for (unsigned i = 0; i < 100; i++) {
+        if (!i)
+            snprintf(result, 48, "%.*s.argv", (int)n, leaf);
+        else
+            snprintf(result, 48, "%.*s-%u.argv", (int)n, leaf, i);
+        struct stat st;
+        if (!stat(result, &st))
+            continue;
+        if (errno != ENOENT)
+            return false;
+        FILE *f = fopen(result, "wbx");
+        if (!f)
+            return false;
+        int len = fprintf(f, "\"%s\" --play \"%s\"\n", player, playlist);
+        if (fclose(f) || len < 0 || stat(result, &st) || st.st_size != len) {
+            remove(result);
+            return false;
+        }
+        return true;
+    }
+    return false;
 }

@@ -72,6 +72,7 @@ static Names names_pool;
 static char folder_caption[121];
 static bool mixed, active_mix, completed;
 static Pocket session;
+static const char *self_path;
 static unsigned chapter_stop;
 static bool jump_to(unsigned second);
 static bool absolute_item(const char *name, char path[MEDIA_PATH]);
@@ -4484,7 +4485,7 @@ static void listen_home(unsigned page)
             if (msg)
                 label(msg, 29);
             consoleSetCursor(&bottom, 1, 19);
-            printf("L/R Page  A Play  B Close\n X %s\n Y %s    START Albums",
+            printf("L/R Page  A Play  B Close\n X %s\n Y %s    START Albums\n SELECT Startup",
                    page == 1 ? "Remove   Left/right Move" : "Forget",
                    page == 1 ? "Restart" : "Queue");
             redraw = false;
@@ -4496,6 +4497,15 @@ static void listen_home(unsigned page)
             continue;
         redraw = true;
         msg = NULL;
+        if (k & KEY_SELECT) {
+            prefs.player_home = !prefs.player_home;
+            if (!settings_save()) {
+                prefs.player_home = !prefs.player_home;
+                msg = tr(UI_SAVE_ERR);
+            } else
+                msg = prefs.player_home ? "Boot to Listening" : "Boot to browser";
+            continue;
+        }
         if (k & KEY_START) {
             album_shelf(false);
             break;
@@ -5110,10 +5120,12 @@ int main(int argc, char **argv)
     else if (select_storage(&request)) {
         if (!request.media)
             startup_art();
-        if (argc > 0)
+        if (argc > 0) {
+            self_path = argv[0];
             return_target(argv[0]);
+        }
         settings_load();
-        bool direct = request.media != NULL;
+        bool direct = request.media != NULL || request.action != OPEN_MEDIA;
         bool setup = settings_setup_needed(false, false);
         StableLocation location;
         bool imported = setup && !prefs.repeat_setup && stable_load(&prefs, &location);
@@ -5145,9 +5157,25 @@ int main(int argc, char **argv)
         skin_wallpaper(wallpaper_get());
         update_rows();
         bool resumed = !direct && restore_song();
-        if (direct)
-            launch_path(request.media);
-        else if (resumed) {
+        if (direct) {
+            if (request.media) {
+                bool play = request.action == PLAY_LIST && playlist_file(request.media) &&
+                            allowed_library();
+                if (request.action == PLAY_LIST && !play) {
+                    scan(NULL);
+                    notice = tr(UI_BAD_PATH);
+                } else {
+                    launch_path(request.media);
+                    if (play && mode == FOLDER && *playlist_name && count) {
+                        open_item();
+                        folder_session = mode == MUSIC || mode == VIDEO;
+                    }
+                }
+            } else {
+                chdir("/");
+                scan(NULL);
+            }
+        } else if (resumed) {
             // The loaded track stays paused until the user presses A.
         } else if (imported && !plugins.children && *location.folder && !chdir(location.folder))
             scan(location.selection);
@@ -5161,7 +5189,13 @@ int main(int argc, char **argv)
                 notice = result == ALIGN_ERROR ? tr(UI_READ_ERROR) : "chk16bit.bin?";
         }
         keysSetRepeat(plugins.repeat_delay, plugins.repeat_rate);
-        if (!resumed && open_recent_on_start(&prefs, plugins.children, direct)) {
+        if (!resumed && mode == FOLDER && allowed_library() &&
+            (request.action >= OPEN_QUEUE || (!direct && prefs.player_home))) {
+            if (request.action == OPEN_ALBUMS)
+                album_shelf(false);
+            else
+                listen_home(request.action == OPEN_QUEUE ? 1 : 0);
+        } else if (!resumed && open_recent_on_start(&prefs, plugins.children, direct)) {
             draw();
             recents(true);
         }
@@ -5346,6 +5380,23 @@ int main(int argc, char **argv)
                 k = 0;
             else if (mode == MUSIC && !(keysHeld() & (KEY_L | KEY_R)) && !plugins.children)
                 k = music_buttons(k, prefs.music_buttons, KEY_A, KEY_B, KEY_X, KEY_Y);
+            if (mode == FOLDER && allowed_library() && (keysHeld() & KEY_SELECT) && (k & KEY_A) &&
+                count && playlist_file(items[cursor].name)) {
+                static char created[48];
+                char full[MEDIA_PATH];
+                file_hold = select_hold = pending_page = 0;
+                browser_display(false);
+                notice = absolute_item(items[cursor].name, full) &&
+                                 playlist_shortcut(self_path, full, created)
+                             ? created
+                             : "Requires SD launch path";
+                if (notice == created) {
+                    scan(strrchr(full, '/') + 1);
+                    notice = created;
+                }
+                draw();
+                continue;
+            }
             if (mode == FOLDER && !plugins.children && (keysHeld() & KEY_SELECT) &&
                 (k & (KEY_UP | KEY_DOWN | KEY_RIGHT | KEY_LEFT))) {
                 file_hold = select_hold = pending_page = 0;
