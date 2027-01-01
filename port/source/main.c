@@ -3229,41 +3229,73 @@ static void startup_art(void)
 static bool startup_buttons(void)
 {
     const char *sequence = plugins.startup_buttons;
-    if (!*sequence)
+    bool legacy = plugins.legacy_buttons;
+    if (!plugins.invalid_buttons && !*sequence)
         return true;
-    const unsigned masks[] = {KEY_A, KEY_B, KEY_X, KEY_Y, KEY_L, KEY_R};
+    const unsigned masks[] = {KEY_A, KEY_B, KEY_X, KEY_Y, KEY_L, KEY_R, KEY_UP,
+                              KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_START, KEY_SELECT};
+    const char *buttons = legacy ? "ABXYLRUD<>ST" : "ABXYLR";
+    char entry[13] = {0};
     unsigned entered = 0;
     bool wrong = false;
     consoleSelect(&bottom);
     consoleClear();
-    printf("\n %s\n A B X Y L R\n\n\n\n START %s", tr(UI_START_KEYS), tr(UI_EXIT));
+    if (plugins.invalid_buttons)
+        printf("\n moonshl2.ini\n [System] Password\n %s\n START %s", tr(UI_FAILED), tr(UI_EXIT));
+    else if (legacy)
+        printf("\n %s\n B X Y L R D-pad START SELECT\n\n\n\n A %s", tr(UI_START_KEYS), tr(UI_APPLY));
+    else
+        printf("\n %s\n A B X Y L R\n\n\n\n START %s", tr(UI_START_KEYS), tr(UI_EXIT));
+    do {
+        swiWaitForVBlank();
+        scanKeys();
+    } while (keysHeld() & (KEY_A | KEY_B | KEY_X | KEY_Y | KEY_L | KEY_R | KEY_START | KEY_SELECT |
+                           KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT));
     for (;;) {
-        consoleSetCursor(&bottom, 1, 4);
-        for (unsigned i = 0; sequence[i]; i++)
-            putchar(i < entered ? '*' : '_');
-        consoleSetCursor(&bottom, 1, 5);
-        printf("%s", wrong ? tr(UI_FAILED) : "                     ");
+        if (!plugins.invalid_buttons) {
+            consoleSetCursor(&bottom, 1, 4);
+            for (unsigned i = 0; i < 12; i++)
+                putchar(i < entered ? '*' : !legacy && sequence[i] ? '_' : ' ');
+            consoleSetCursor(&bottom, 1, 5);
+            printf("%s", wrong ? tr(UI_FAILED) : "                           ");
+        }
         do {
             swiWaitForVBlank();
             scanKeys();
         } while (!keysDown());
         unsigned k = keysDown();
-        if (k & KEY_START)
+        if (!legacy && (k & KEY_START))
             return false;
-        for (unsigned i = 0; i < 6; i++) {
+        if (plugins.invalid_buttons)
+            continue;
+        if (legacy && k == KEY_A) {
+            entry[entered] = 0;
+            if (!strcmp(entry, sequence))
+                break;
+            wrong = true;
+            entered = 0;
+            continue;
+        }
+        for (unsigned i = 0; buttons[i]; i++) {
             if (k != masks[i])
                 continue;
-            wrong = sequence[entered] != "ABXYLR"[i];
-            entered = wrong ? 0 : entered + 1;
-            if (!sequence[entered]) {
-                do {
-                    swiWaitForVBlank();
-                    scanKeys();
-                } while (keysHeld());
-                return true;
+            if (legacy) {
+                if (entered < 8)
+                    entry[entered++] = buttons[i];
+                wrong = false;
+            } else {
+                wrong = sequence[entered] != buttons[i];
+                entered = wrong ? 0 : entered + 1;
             }
         }
+        if (!legacy && !sequence[entered])
+            break;
     }
+    do {
+        swiWaitForVBlank();
+        scanKeys();
+    } while (keysHeld() & ~KEY_LID);
+    return true;
 }
 
 int main(int argc, char **argv)

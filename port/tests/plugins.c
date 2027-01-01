@@ -2,8 +2,40 @@
 #include "../source/plugins.h"
 #include <assert.h>
 #include <string.h>
+static void buttons(const char *text, const char *expected, bool legacy)
+{
+    FILE *f = tmpfile();
+    assert(f);
+    fputs(text, f);
+    rewind(f);
+    plugins_read(f);
+    fclose(f);
+    assert(plugins.invalid_buttons == (expected == NULL));
+    assert(plugins.legacy_buttons == legacy);
+    if (expected)
+        assert(!strcmp(plugins.startup_buttons, expected));
+}
+static void check_buttons(void)
+{
+    buttons("[system]\r\nPassword=6217\r\n", "UB>X", true);
+    buttons("[SYSTEM]\nPassword=-1985232604\n", "BXYSTUD>", true);
+    buttons("[SYSTEM]\nPassword=2309734692\n", "BXYSTUD>", true);
+    buttons("[System]\nPassword=1193046\n", "UD<>LR", true);
+    buttons("[System]\nPassword=1\n", "U", true);
+    buttons("[System]\nPassword=0\n", "", false);
+    buttons("[System]\nPassword=7\n", NULL, false);
+    buttons("[System]\nPassword=256\n", NULL, false);
+    buttons("[System]\nPassword=4294967297\n", NULL, false);
+    buttons("[System]\nPassword=-2147483649\n", NULL, false);
+    buttons("[System]\nPassword=1a\n", NULL, false);
+    buttons("[System]\nPassword=6217\nStartupButtons=ABXY\n", "ABXY", false);
+    buttons("[System]\nStartupButtons=ABXY\nPassword=6217\n", "ABXY", false);
+    buttons("[Other]\nPassword=6217\n", "", false);
+    puts("PASS SetPassword numeric input, all buttons, zero, malformed input and Next overrides");
+}
 int main(void)
 {
+    check_buttons();
     assert(!plugins.expansion && !plugins.internal_ipk && !plugins.player_choice);
     assert(plugin_extension(".mp4") && !plugin_extension(".3gp"));
     FILE *f = tmpfile();

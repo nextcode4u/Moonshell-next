@@ -1,5 +1,7 @@
 #include "plugins.h"
 #include <stdlib.h>
+#include <stdint.h>
+#include <errno.h>
 #include <string.h>
 #include <strings.h>
 
@@ -50,6 +52,29 @@ static char *trim(char *s)
     return s;
 }
 
+// SetPassword writes a Delphi signed decimal integer. Each nonzero digit
+// in base sixteen denotes one button. The utility reserves A for confirmation.
+static bool legacy_buttons(const char *value, char out[13])
+{
+    errno = 0;
+    char *end;
+    long long number = strtoll(value, &end, 10);
+    if (errno || end == value || *end || number < INT32_MIN || number > (long long)UINT32_MAX)
+        return false;
+    uint32_t code = (uint32_t)number;
+    unsigned n = 0;
+    for (int shift = 28; shift >= 0; shift -= 4) {
+        unsigned key = (code >> shift) & 15;
+        if (!key && !n)
+            continue;
+        if (!key || key == 7 || key > 12)
+            return false;
+        out[n++] = "-UD<>LR-BXYST"[key];
+    }
+    out[n] = 0;
+    return true;
+}
+
 void plugins_read(FILE *f)
 {
     PluginOptions options = plugins;
@@ -67,7 +92,9 @@ void plugins_read(FILE *f)
         PLAYLIST,
         DISK, FLAC
     } section = OTHER;
-    bool explicit_pool = false;
+    bool explicit_pool = false, next_buttons = false;
+    options.legacy_buttons = options.invalid_buttons = false;
+    options.startup_buttons[0] = 0;
     char line[256];
     while (fgets(line, sizeof(line), f)) {
         if (!strchr(line, '\n') && !feof(f)) {
@@ -110,6 +137,15 @@ void plugins_read(FILE *f)
                 options.startup_buttons[0] = 0;
             else if (n >= 4 && n < sizeof options.startup_buttons && strspn(v, "ABXYLR") == n)
                 memcpy(options.startup_buttons, v, n + 1);
+            else
+                continue;
+            next_buttons = true;
+            options.legacy_buttons = options.invalid_buttons = false;
+            continue;
+        }
+        if (section == SYSTEM && !next_buttons && !strcasecmp(key, "Password")) {
+            options.invalid_buttons = !legacy_buttons(v, options.startup_buttons);
+            options.legacy_buttons = !options.invalid_buttons && options.startup_buttons[0];
             continue;
         }
         if (section == M4A && !strcasecmp(key, "ArtWorkBGColor")) {

@@ -8,6 +8,7 @@ typedef struct {
     unsigned repeat_delay, repeat_rate, game_seconds, hes_tracks, midi_voices, midi_volume;
     bool children, folder_player, player_choice, edit_text, slow_disk, manual_order, expansion, internal_ipk;
     char startup_buttons[13];
+    bool legacy_buttons, invalid_buttons;
     unsigned gme_reverb, gme_filter, idle_seconds;
     unsigned midi_tone, midi_drum;
     bool midi_info, midi_events;
