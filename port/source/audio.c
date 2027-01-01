@@ -112,7 +112,7 @@ static Wave wave;
 static struct mad_stream input;
 static struct mad_frame frame;
 static struct mad_synth synth;
-static unsigned char compressed[16384 + MAD_BUFFER_GUARD];
+static unsigned char compressed[MP3_WINDOW + MAD_BUFFER_GUARD];
 static bool movie;
 static unsigned remaining;
 static unsigned pcm_index, first, end, bitrate;
@@ -124,6 +124,17 @@ unsigned rate, volume = 96, output_side;
 bool paused;
 const char *audio_error;
 
+static void feed_mpeg(unsigned bytes)
+{
+    if (bytes < MP3_WINDOW) {
+        final_block = true;
+        memset(compressed + bytes, 0, MAD_BUFFER_GUARD);
+        bytes += MAD_BUFFER_GUARD;
+    }
+    mad_stream_buffer(&input, compressed, bytes);
+    input.error = MAD_ERROR_NONE;
+}
+
 static bool decode(void)
 {
     for (unsigned tries = 0; tries < 512; tries++) {
@@ -131,11 +142,11 @@ static bool decode(void)
             if (final_block)
                 return false;
             unsigned keep = input.next_frame ? input.bufend - input.next_frame : 0;
-            if (keep >= 16384)
+            if (keep >= MP3_WINDOW)
                 return false;
             if (keep)
                 memmove(compressed, input.next_frame, keep);
-            unsigned n = 16384 - keep;
+            unsigned n = MP3_WINDOW - keep;
             if (movie && n > remaining)
                 n = remaining;
             unsigned bytes = keep + fread(compressed + keep, 1, n, file);
@@ -145,13 +156,7 @@ static bool decode(void)
                 audio_error = "Audio read failed";
                 return false;
             }
-            if (bytes < 16384) {
-                final_block = true;
-                memset(compressed + bytes, 0, MAD_BUFFER_GUARD);
-                bytes += MAD_BUFFER_GUARD;
-            }
-            mad_stream_buffer(&input, compressed, bytes);
-            input.error = MAD_ERROR_NONE;
+            feed_mpeg(bytes);
         }
         if (!mad_frame_decode(&frame, &input)) {
             if (rate && frame.header.samplerate != rate) {
@@ -346,7 +351,7 @@ static void start(void)
     running = true;
 }
 
-static bool reset_mpeg(unsigned offset)
+static bool reset_mpeg(unsigned offset, bool align)
 {
     if (mpeg) {
         mad_frame_finish(&frame);
@@ -357,7 +362,14 @@ static bool reset_mpeg(unsigned offset)
     mad_frame_init(&frame);
     mad_synth_init(&synth);
     final_block = false;
-    return !fseek(file, offset, SEEK_SET) && decode();
+    if (align) {
+        unsigned bytes = mp3_seek_window(file, offset, end, rate, compressed);
+        if (!bytes)
+            return false;
+        feed_mpeg(bytes);
+    } else if (fseek(file, offset, SEEK_SET))
+        return false;
+    return decode();
 }
 
 bool audio_open(const char *path)
@@ -461,7 +473,7 @@ bool audio_open(const char *path)
             audio_error = "Invalid MPEG audio";
             goto fail;
         }
-        if (first >= end || !reset_mpeg(first))
+        if (first >= end || !reset_mpeg(first, false))
             goto fail;
         rate = synth.pcm.samplerate;
         bitrate = frame.header.bitrate;
@@ -508,20 +520,10 @@ static bool seek_compressed(unsigned target)
         offset = dpg_mp2_offset(position, rate, bitrate, &skip);
     if (offset >= end - first)
         return false;
-    if (!movie && frame.header.layer == MAD_LAYER_III && offset) {
-        unsigned bytes = end - first - offset;
-        if (bytes > 8192)
-            bytes = 8192;
-        if (fseek(file, first + offset, SEEK_SET) || fread(compressed, 1, bytes, file) != bytes)
-            return false;
-        unsigned aligned = mp3_sync(compressed, bytes, rate);
-        if (aligned == bytes)
-            return false;
-        offset += aligned;
-    }
+    bool align = !movie && frame.header.layer == MAD_LAYER_III && offset;
     if (movie)
         remaining = end - first - offset;
-    if (!reset_mpeg(first + offset))
+    if (!reset_mpeg(first + offset, align))
         return false;
     while (skip && skip >= synth.pcm.length) {
         if (!synth.pcm.length)

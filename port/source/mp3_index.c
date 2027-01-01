@@ -127,3 +127,27 @@ unsigned mp3_sync(const uint8_t *buffer, unsigned size, unsigned rate)
     }
     return size;
 }
+
+unsigned mp3_seek_window(FILE *file, unsigned at, unsigned end, unsigned rate, uint8_t *window)
+{
+    if (at >= end || fseek(file, at, SEEK_SET))
+        return 0;
+    unsigned size = end - at < MP3_PROBE ? end - at : MP3_PROBE;
+    if (fread(window, 1, size, file) != size || ferror(file))
+        return 0;
+    unsigned skip = mp3_sync(window, size, rate);
+    if (skip == size)
+        return 0;
+
+    // Preserve the frame data already fetched while looking for sync. Seeking
+    // backwards to the header would re-read most of this block on a FAT card.
+    unsigned keep = size - skip;
+    if (skip)
+        memmove(window, window + skip, keep);
+    unsigned extra = end - at - size;
+    if (extra > MP3_WINDOW - keep)
+        extra = MP3_WINDOW - keep;
+    if (extra && (fread(window + keep, 1, extra, file) != extra || ferror(file)))
+        return 0;
+    return keep + extra;
+}

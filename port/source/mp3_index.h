@@ -14,3 +14,7 @@ Mp3Index mp3_index(const uint8_t *frame, unsigned size, unsigned available);
 unsigned mp3_offset(const Mp3Index *index, unsigned samples);
 // Return the first verified Layer III header, or size if synchronization fails.
 unsigned mp3_sync(const uint8_t *buffer, unsigned size, unsigned rate);
+
+// Reads an aligned decoder window and leaves the file at the next unread byte.
+enum { MP3_WINDOW = 16384, MP3_PROBE = 8192 };
+unsigned mp3_seek_window(FILE *file, unsigned at, unsigned end, unsigned rate, uint8_t *window);

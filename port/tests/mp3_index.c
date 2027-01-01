@@ -2,8 +2,34 @@
 #include <assert.h>
 #include <string.h>
 
+static void check_window(void)
+{
+    static unsigned char input[2 * MP3_WINDOW], out[MP3_WINDOW];
+    for (unsigned i = 0; i < sizeof input; i++)
+        input[i] = i % 251;
+    for (unsigned i = 0; i < 3; i++)
+        memcpy(input + 512 + i * 384, "\xff\xfb\x94\x64", 4);
+    FILE *f = tmpfile();
+    assert(f && fwrite(input, 1, sizeof input, f) == sizeof input);
+    const unsigned ends[] = {1664, MP3_PROBE, MP3_PROBE + 512, 16895, 16896, sizeof input};
+    for (unsigned i = 0; i < sizeof ends / sizeof ends[0]; i++) {
+        unsigned want = ends[i] - 512;
+        if (want > MP3_WINDOW)
+            want = MP3_WINDOW;
+        assert(mp3_seek_window(f, 17, ends[i], 48000, out) == want);
+        assert(!memcmp(out, input + 512, want) && ftell(f) == 512 + (long)want);
+    }
+    assert(!mp3_seek_window(f, 513, sizeof input, 48000, out));
+    assert(!mp3_seek_window(f, 16, 1663, 48000, out));
+    assert(!mp3_seek_window(f, 0, sizeof input, 44100, out));
+    assert(!mp3_seek_window(f, 0, 0, 48000, out));
+    fclose(f);
+    puts("PASS aligned seek data, next byte, short windows and rejected MPEG frames");
+}
+
 int main(int argc, char **argv)
 {
+    check_window();
     unsigned char tag[48] = "ID3\003\000\000\000\000\000\000ID3\004\000\020";
     FILE *f = tmpfile();
     unsigned at;
