@@ -43,6 +43,7 @@ static bool memo_name(const char *name);
 static const char *tr(Label key) { return translated(prefs.language, key); }
 #include "sleep_timer.h"
 #include "music_keys.h"
+#include "music_resume.h"
 #include "music_scan.h"
 #include "music_search.h"
 #include "captions.h"
@@ -88,7 +89,7 @@ static unsigned cue_tick;
 static TrackInfo current;
 static int selected_row = -2;
 static int planned_cursor = -1;
-static bool folder_session;
+static bool folder_session, restoring;
 static unsigned play_order(void)
 {
     return folder_session ? IN_ORDER : prefs.order;
@@ -1430,7 +1431,7 @@ static void open_item_at(unsigned image_zoom)
         skin_draw(wall, false, -1);
         bool mp4 = aac_file(strrchr(item.name, '.'));
         cover = !mp4 && art_show(item.name, wall, &current, !prefs.hide_covers);
-        if (!audio_open(item.name)) {
+        if (!audio_music_open(item.name, restoring)) {
             if (cover)
                 skin_draw(wall, false, -1);
             cover = false;
@@ -3472,6 +3473,46 @@ static bool startup_buttons(void)
     return true;
 }
 
+static bool checkpoint(void)
+{
+    if (mode != MUSIC || !prefs.resume_music || plugins.children || tracks || audio_error)
+        return true;
+    char path[MEDIA_PATH];
+    const char *name = items[cursor].name;
+    if (!*playlist_name && !absolute_item(name, path))
+        return false;
+    const char *local = strchr(*playlist_name ? name : path, '/');
+    return local && resume_music_store(local, audio_seconds());
+}
+
+static bool restore_song(void)
+{
+    char path[MEDIA_PATH], folder[MEDIA_PATH];
+    unsigned second;
+    const char *name;
+    if (!prefs.resume_music || plugins.children || prefs.lock_folder ||
+        !resume_music_read(path, &second) || !split_media_path(path, folder, &name) ||
+        kind(name) != MUSIC || playlist_file(name) || chdir(folder))
+        return false;
+    scan(name);
+    if (!count || !is_song(cursor) || strcasecmp(items[cursor].name, name))
+        return false;
+    restoring = true;
+    open_item();
+    restoring = false;
+    if (mode != MUSIC)
+        return false;
+    if (second && second < audio_length())
+        audio_seek(second);
+    if (audio_error) {
+        notice = audio_error;
+        back();
+        return false;
+    }
+    resume_music_clear();
+    return true;
+}
+
 static bool select_storage(StorageRequest *request)
 {
     // Ordinary launches keep the SDK's choice and working directory. Only
@@ -3583,21 +3624,24 @@ int main(int argc, char **argv)
         wallpaper_load();
         skin_wallpaper(wallpaper_get());
         update_rows();
+        bool resumed = !direct && restore_song();
         if (direct)
             launch_path(request.media);
-        else if (imported && !plugins.children && *location.folder && !chdir(location.folder))
+        else if (resumed) {
+            // The loaded track stays paused until the user presses A.
+        } else if (imported && !plugins.children && *location.folder && !chdir(location.folder))
             scan(location.selection);
         else {
             chdir("/");
             scan(NULL);
         }
-        if (!direct && !plugins.children && prefs.boot_check && !plugins.disk_off) {
+        if (!direct && !resumed && !plugins.children && prefs.boot_check && !plugins.disk_off) {
             Alignment result = alignment_probe(plugins.disk_skip_half);
             if (result == ALIGN_ERROR || result == ALIGN_MISSING)
                 notice = result == ALIGN_ERROR ? tr(UI_READ_ERROR) : "chk16bit.bin?";
         }
         keysSetRepeat(plugins.repeat_delay, plugins.repeat_rate);
-        if (open_recent_on_start(&prefs, plugins.children, direct)) {
+        if (!resumed && open_recent_on_start(&prefs, plugins.children, direct)) {
             draw();
             recents(true);
         }
@@ -3822,6 +3866,12 @@ int main(int argc, char **argv)
                 if (!menu_exit && mode == FOLDER && !prefs.compact_browser && !plugins.children && !system_menu()) {
                     idle_since = systemCounterGetTicks();
                     skin_draw(wall, false, -1);
+                    draw();
+                    continue;
+                }
+                if (!checkpoint()) {
+                    back();
+                    notice = tr(UI_SAVE_ERR);
                     draw();
                     continue;
                 }

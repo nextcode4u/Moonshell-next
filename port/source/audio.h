@@ -19,3 +19,4 @@ extern unsigned output_side;
 unsigned audio_peak(unsigned channel);
 void audio_plan(const char *path, int id);
 int audio_changed(void);
+bool audio_music_open(const char *path, bool start_paused);

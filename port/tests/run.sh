@@ -32,6 +32,8 @@ cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/music_scan.
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/captions.c source/captions.c -o "$dir/captions"
 (cd "$dir" && ./captions)
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DROOT="recent"' tests/history.c source/history.c -o "$dir/history"
+cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie '-DROOT="session"' tests/music_resume.c source/music_resume.c -o "$dir/resume"
+(cd "$dir" && ./resume)
 (cd "$dir" && ./history)
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/playlist.c source/playlist.c -o "$dir/playlist"
 "$dir/playlist"

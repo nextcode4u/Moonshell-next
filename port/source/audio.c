@@ -430,9 +430,12 @@ static bool reset_mpeg(unsigned offset, bool align)
     return decode();
 }
 
-bool audio_open(const char *path)
+bool audio_open(const char *path) { return audio_music_open(path, false); }
+
+bool audio_music_open(const char *path, bool start_paused)
 {
     audio_close();
+    paused = start_paused;
     audio_error = NULL;
     file = fopen(path, "rb");
     if (!file) {
