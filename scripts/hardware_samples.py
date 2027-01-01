@@ -189,6 +189,10 @@ if __name__ == "__main__":
                     raise ValueError(f"Duplicate hardware sample number {number}")
                 numbers.add(number)
                 target.write(sample, f"{root.name}/{sample.name}")
+            # Keep the WAV and its optional timed display under one sample number.
+            markers = "".join(f"[00:{s:02d}.00]{'Left' if s % 4 == 0 else 'Right'} {s}s\n"
+                              for s in range(0, 24, 2))
+            target.writestr(f"{root.name}/01 Left and right.lrc", markers)
             target.writestr("apps/Moonshell-next/Channel check.argv",
                             '"sd:/apps/Moonshell-next/moonshell-next.nds" '
                             '"sd:/Moon tests/01 Left and right.wav"\n')
