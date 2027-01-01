@@ -984,6 +984,10 @@ static void draw(void)
         playback_controls();
     else if (mode == IMAGE)
         printf("\n A %s\n D-pad %s\n B %s", tr(UI_ZOOM), tr(UI_PAN), tr(UI_BACK));
+    else if (!prefs.compact_browser)
+        printf("\n %s %u  %u%%\n %s\n A  %s\n X/L %s\n Y/R %s\n SELECT %s\n B %s",
+               tr(UI_PAGE), page + 1, reader_percent(), reader_encoding(), tr(UI_TURN),
+               tr(UI_MARK), tr(UI_GOTO), tr(UI_OPTIONS), tr(UI_BACK));
     else if (plugins.children)
         printf("\n %s %u\n %s\n X %s: %s\n Y %s\n SELECT %s\n B %s", tr(UI_PAGE), page + 1,
                tr(UI_TURN), tr(UI_ENCODING), reader_encoding(), tr(UI_MARK), tr(UI_GOTO),
@@ -1008,7 +1012,7 @@ static void draw(void)
         picture_overview(sub);
     if (mode == IMAGE && photo_preview)
         printf("\n\n %s", tr(UI_PREVIEW));
-    if (mode == TEXT)
+    if (mode == TEXT && prefs.compact_browser)
         printf("\n L %s\n R %s", tr(UI_MARK), tr(UI_GOTO));
     if ((mode == TEXT || mode == IMAGE) && notice) {
         printf("\n\n ");
@@ -2239,6 +2243,47 @@ static bool choose_encoding(void)
     }
 }
 
+static void reader_options(void)
+{
+    unsigned selection = 0;
+    selected_row = -2;
+    consoleSelect(&bottom);
+    consoleClear();
+    for (;;) {
+        classic_reader_options(sub, prefs.language, selection);
+        unsigned k;
+        do {
+            swiWaitForVBlank();
+            scanKeys();
+            k = keysDown();
+        } while (!k);
+        if (k & KEY_TOUCH) {
+            touchPosition t;
+            touchRead(&t);
+            int row = classic_reader_hit(t.px, t.py);
+            if (row < 0)
+                continue;
+            selection = row;
+            k = KEY_A;
+        }
+        if (k & (KEY_SELECT | KEY_B))
+            return;
+        if (k & (KEY_UP | KEY_DOWN))
+            selection = (selection + (k & KEY_UP ? 2 : 1)) % 3;
+        if (!(k & KEY_A))
+            continue;
+        if (selection == 0)
+            choose_encoding();
+        else if (selection == 1 && !plugins.children) {
+            consoleSelect(&top);
+            skin_draw(wall, false, -1);
+            notice = edit_copy(items[cursor].name, &rescan, wall);
+            restore_bottom();
+        }
+        return;
+    }
+}
+
 static void show_report(void)
 {
     skin_draw(sub, true, -1);
@@ -3357,6 +3402,9 @@ int main(int argc, char **argv)
                 if ((k == KEY_L || k == KEY_R) && held == k) {
                     pending_page = k;
                     k = 0;
+                } else if ((held & (KEY_L | KEY_R)) == (KEY_L | KEY_R)) {
+                    pending_page = 0;
+                    k &= ~(KEY_L | KEY_R);
                 } else if (k || (held & ~pending_page)) {
                     pending_page = 0;
                 } else if (pending_page && !held) {
@@ -3402,9 +3450,6 @@ int main(int argc, char **argv)
                 if (action == PRESS_WAIT) {
                     if (before != file_hold && file_hold % 5 == 0) {
                         draw();
-                } else if ((held & (KEY_L | KEY_R)) == (KEY_L | KEY_R)) {
-                    pending_page = 0;
-                    k &= ~(KEY_L | KEY_R);
                         int pitch = list_pitch(rows);
                         skin_hold(sub, 218, cursor * pitch - scroll_y + pitch / 2, file_hold / 5 - 1);
                     }
@@ -3690,7 +3735,16 @@ int main(int argc, char **argv)
             } else if (mode == TEXT) {
                 if ((k & KEY_LEFT) && page)
                     page--;
-                if (k & (KEY_L | KEY_R))
+                if (!prefs.compact_browser) {
+                    if (k & (KEY_X | KEY_L))
+                        bookmark_slots(true);
+                    else if (k & (KEY_Y | KEY_R))
+                        bookmark_slots(false);
+                    else if (k & KEY_SELECT)
+                        reader_options();
+                    else if ((k & (KEY_A | KEY_RIGHT)) && more)
+                        page++;
+                } else if (k & (KEY_L | KEY_R))
                     bookmark_slots((k & KEY_L) != 0);
                 else if (k & KEY_A && !plugins.children) {
                     consoleSelect(&top);

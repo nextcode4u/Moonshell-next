@@ -19,8 +19,10 @@ static void pagination(uint16_t *screen)
         for (page = 0; page < 256; page++) {
             assert(pages[page] == (long)(page * 13 * (87 + strlen(newline[fmt]))));
             assert(reader_render(screen, 65535) == READER_OK && more == (page < 255));
+            assert(reader_percent() == (page + 1) * 100 / 256);
         }
         reader_close();
+        assert(!reader_percent());
     }
     FILE *f = fopen("long.txt", "wb");
     assert(f);

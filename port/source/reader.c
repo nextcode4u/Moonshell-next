@@ -500,6 +500,18 @@ static ReaderResult render_at(uint16_t *screen, uint16_t ink, long start, bool p
     return READER_OK;
 }
 
+// Percentage through the end of the visible page. Avoid indexing unread pages.
+unsigned reader_percent(void)
+{
+    if (!file || page >= page_capacity)
+        return 0;
+    if (!more || !length)
+        return 100;
+    if (page + 1 >= page_capacity)
+        return 0;
+    return (uint64_t)pages[page + 1] * 100 / length;
+}
+
 ReaderResult reader_render(uint16_t *screen, uint16_t ink)
 {
     more = false;

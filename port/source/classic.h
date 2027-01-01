@@ -36,3 +36,6 @@ void classic_photo_info(uint16_t *screen, unsigned language, const char *name, c
                         int width, int height, unsigned zoom, unsigned page, unsigned total,
                         bool preview, bool expanded, bool child, bool memo);
 void classic_photo_options(uint16_t *screen, const Preferences *draft, int current, bool failed);
+
+int classic_reader_hit(int x, int y);
+void classic_reader_options(uint16_t *screen, unsigned language, unsigned selection);

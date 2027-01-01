@@ -11,6 +11,14 @@
 static uint16_t top[256 * 192], bottom[256 * 192];
 int main(int argc, char **argv)
 {
+    for (int y = 0; y < 192; y++)
+        for (int x = 0; x < 256; x++) {
+            int row = -1;
+            for (int i = 0; i < 3; i++)
+                if (x >= 8 && x <= 247 && y >= 40 + 40*i && y <= 73 + 40*i)
+                    row = i;
+            assert(classic_reader_hit(x, y) == row);
+        }
     unsigned frames = 0;
     for (unsigned duration = 1; duration <= 120; duration++) {
         for (unsigned i = 0; i < duration; i++)
@@ -49,6 +57,7 @@ int main(int argc, char **argv)
             assert(skin_load(argv[pack]));
         for (int i = 0; i < LANGUAGES; i++) {
             skin_classic_wall(bottom, true);
+            classic_reader_options(bottom, i, i % 3);
             classic_help(top, i, false, "sd:/folder", "long document.txt", NULL);
             classic_time(top, 2026, 12, 28, 23, 59, 59, true, false);
             classic_music(top, i, "file.wav", "", "artist", 60, 120, 32000, 127, true, false, false);

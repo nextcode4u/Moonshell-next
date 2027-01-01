@@ -568,3 +568,24 @@ void classic_photo_options(uint16_t *screen, const Preferences *p, int current, 
         center(screen, x, 172, 122, 0x8000, translated(l, i ? UI_APPLY : UI_BACK_OUT));
     }
 }
+
+int classic_reader_hit(int x, int y)
+{
+    if (x < 8 || x >= 248 || y < 40 || y >= 160 || (y - 40) % 40 >= 34)
+        return -1;
+    return (y - 40) / 40;
+}
+
+void classic_reader_options(uint16_t *screen, unsigned language, unsigned selection)
+{
+    static const Label choices[] = {UI_ENCODING, UI_EDIT, UI_BACK};
+    option_box(screen, 0, 0, 256, 192, 0xf79c);
+    option_box(screen, 0, 0, 256, 24, 0xa928);
+    center(screen, 0, 6, 256, 0xffff, translated(language, UI_READER));
+    for (unsigned i = 0; i < 3; i++) {
+        int y = 40 + i * 40;
+        option_box(screen, 8, y, 240, 34, 0xa928);
+        option_box(screen, 9, y + 1, 238, 32, selection == i ? 0xeeb0 : 0xffff);
+        center(screen, 10, y + 11, 236, 0x8000, translated(language, choices[i]));
+    }
+}
