@@ -680,6 +680,31 @@ unsigned audio_length(void)
     return mpeg ? (uint64_t)(end - first) * 8 / bitrate : wave.bytes / wave.stride / rate;
 }
 
+// Stable records a sample frame for WAV and a decoder byte offset for MP3.
+// Use the same time-to-byte table as manual seeks, including VBR tracks.
+unsigned audio_stock_seconds(unsigned offset)
+{
+    if (standalone_wave && rate)
+        return offset / rate;
+    if (!mpeg || movie || frame.header.layer != MAD_LAYER_III || offset <= first || offset > end)
+        return 0;
+    // The original decoder reports the end of its 8 KiB input window.
+    // Resume at the earlier edge to avoid skipping music still in that window.
+    offset -= first;
+    offset = offset > 8192 ? offset - 8192 : 0;
+    if (!mp3.samples)
+        return bitrate ? (uint64_t)offset * 8 / bitrate : 0;
+    unsigned lo = 0, hi = audio_length();
+    while (lo < hi) {
+        unsigned mid = lo + (hi - lo + 1) / 2;
+        if (mp3_offset(&mp3, mid * rate) <= offset)
+            lo = mid;
+        else
+            hi = mid - 1;
+    }
+    return lo;
+}
+
 static bool seek_compressed(unsigned target)
 {
     unsigned skip = 0;

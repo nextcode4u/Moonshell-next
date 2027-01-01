@@ -229,10 +229,11 @@ void classic_help(uint16_t *dst, unsigned language, bool child, const char *path
     hint(dst, 38, "", translated(language, UI_OPEN));
     hint(dst, 53, "START: ", translated(language, child ? UI_EXIT : UI_SYSTEM_MENU));
     if (!child) {
-        hint(dst, 82, "SELECT: ", translated(language, UI_QUICK));
-        hint(dst, 97, "L + SELECT: ", translated(language, UI_RECENT));
-        hint(dst, 112, "R + SELECT: ", translated(language, UI_APPS));
-        hint(dst, 125, "SELECT + Y: ", translated(language, UI_SEARCH));
+        hint(dst, 68, "SELECT: ", translated(language, UI_QUICK));
+        hint(dst, 82, "L + SELECT: ", translated(language, UI_RECENT));
+        hint(dst, 96, "R + SELECT: ", translated(language, UI_APPS));
+        hint(dst, 110, "SELECT + X: ", "2.10 resume.pls");
+        hint(dst, 124, "SELECT + Y: ", translated(language, UI_SEARCH));
         hint(dst, 139, "X: ", translated(language, UI_HIDDEN));
         hint(dst, 152, "Y: ", translated(language, UI_SYSTEM));
     }

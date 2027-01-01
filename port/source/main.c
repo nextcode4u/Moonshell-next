@@ -11,6 +11,7 @@
 #include "hidden.h"
 #include "listing.h"
 #include "playlist.h"
+#include "stock_queue.h"
 #include "capture.h"
 #include <unistd.h>
 #include <errno.h>
@@ -3110,6 +3111,9 @@ static struct {
     bool active;
     unsigned sorting;
     unsigned displayed;
+    StockQueue stock;
+    FILE *record;
+    int selected;
 } library;
 
 static bool music_add(const char *path, unsigned bytes)
@@ -3154,6 +3158,61 @@ static void play_list_shortcut(bool whole_card)
     notice = tr(UI_NONE);
 }
 
+static void begin_stock_queue(void)
+{
+    if (*playlist_name || library.active || folder_locked())
+        return;
+    FILE *f = fopen("/moonshl2/internal/resume.pls", "rb");
+    if (!stock_begin(&library.stock, f)) {
+        if (f)
+            fclose(f);
+        notice = tr(UI_NONE);
+        return;
+    }
+    library.record = f;
+    library.active = true;
+    library.selected = -1;
+    strcpy(library.root, "resume.pls");
+    notice = tr(UI_SCAN);
+}
+
+static enum ScanResult stock_step(void)
+{
+    char path[MEDIA_PATH];
+    int state = stock_next(&library.stock, path);
+    if (state <= 0)
+        return state < 0 ? SCAN_FAILED : SCAN_OK;
+    struct stat st;
+    if (kind(path) != MUSIC || playlist_file(path) || stat(path, &st) || !S_ISREG(st.st_mode) ||
+        st.st_size <= 0)
+        return SCAN_BUSY;
+    if (library.selected < 0 && !strcasecmp(library.stock.current, path))
+        library.selected = library.count;
+    return list_append(&library.list, &library.count, &library.capacity, &library.pool, path, MUSIC,
+                       st.st_size)
+               ? SCAN_BUSY
+               : SCAN_LIMIT;
+}
+
+static void load_stock_song(void)
+{
+    if (library.selected < 0)
+        return;
+    cursor = library.selected;
+    restoring = true;
+    open_item();
+    restoring = false;
+    if (mode != MUSIC)
+        return;
+    unsigned second = audio_stock_seconds(library.stock.position);
+    if (second && second < audio_length())
+        audio_seek(second);
+    if (audio_error) {
+        notice = audio_error;
+        back();
+    }
+}
+
 // Keep the current browser alive until a complete card list is ready.
 static bool library_tick(unsigned k)
 {
@@ -3165,7 +3224,9 @@ static bool library_tick(unsigned k)
     enum ScanResult result = SCAN_BUSY;
     uint64_t start = systemCounterGetTicks();
     for (int i = 0; !cancel && i < (library.sorting ? 96 : 12) && result == SCAN_BUSY; i++) {
-        if (library.sorting) {
+        if (library.record) {
+            result = stock_step();
+        } else if (library.sorting) {
             music_heap_finish(library.list, library.sorting);
             if (--library.sorting == 1)
                 result = SCAN_OK;
@@ -3190,7 +3251,11 @@ static bool library_tick(unsigned k)
         }
         return false;
     }
-    music_cancel();
+    bool stock = library.record != NULL;
+    if (stock)
+        fclose(library.record);
+    else
+        music_cancel();
     if (!cancel && result == SCAN_OK && library.count) {
         snprintf(playlist_name, sizeof playlist_name, "%s", count ? items[cursor].name : ".");
         thumb_reset();
@@ -3205,7 +3270,10 @@ static bool library_tick(unsigned k)
         selected_row = -2;
         folder_tail(folder_caption, library.root);
         notice = NULL;
-        play_list_shortcut(false);
+        if (stock)
+            load_stock_song();
+        else
+            play_list_shortcut(false);
     } else {
         names_clear(&library.pool);
         free(library.list);
@@ -3812,11 +3880,15 @@ int main(int argc, char **argv)
                 }
             }
             k = filter_idle(k);
-            if (mode == FOLDER && !plugins.children && (k & KEY_Y) && (keysHeld() & KEY_SELECT)) {
+            if (mode == FOLDER && !plugins.children && (k & (KEY_X | KEY_Y)) &&
+                (keysHeld() & KEY_SELECT)) {
                 file_hold = select_hold = pending_page = 0;
                 browser_display(false);
                 notice = NULL;
-                search_music();
+                if (k & KEY_X)
+                    begin_stock_queue();
+                else
+                    search_music();
                 idle_since = systemCounterGetTicks();
                 draw();
                 continue;
