@@ -232,7 +232,8 @@ void classic_help(uint16_t *dst, unsigned language, bool child, const char *path
         hint(dst, 82, "SELECT: ", translated(language, UI_QUICK));
         hint(dst, 97, "L + SELECT: ", translated(language, UI_RECENT));
         hint(dst, 112, "R + SELECT: ", translated(language, UI_APPS));
-        hint(dst, 137, "X: ", translated(language, UI_HIDDEN));
+        hint(dst, 125, "SELECT + Y: ", translated(language, UI_SEARCH));
+        hint(dst, 139, "X: ", translated(language, UI_HIDDEN));
         hint(dst, 152, "Y: ", translated(language, UI_SYSTEM));
     }
     if (notice)

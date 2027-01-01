@@ -1,4 +1,5 @@
 #include "../source/music_scan.h"
+#include "../source/music_search.h"
 #include "../source/folder.h"
 #include "../source/hidden.h"
 #include <assert.h>
@@ -65,6 +66,10 @@ static bool visit(const char *path, unsigned bytes)
 }
 int main(void)
 {
+    assert(music_matches("/Music/Album 02/Track.mp3", "  TRACK  album   "));
+    assert(music_matches("/Music/日本語.wav", "日本 wav"));
+    assert(!music_matches("Test.opus", "test mix"));
+    assert(music_matches("Test.opus", ""));
     FILE *rules = tmpfile();
     assert(rules);
     fputs("/Secret\n", rules);

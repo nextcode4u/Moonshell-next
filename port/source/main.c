@@ -44,6 +44,7 @@ static const char *tr(Label key) { return translated(prefs.language, key); }
 #include "sleep_timer.h"
 #include "music_keys.h"
 #include "music_scan.h"
+#include "music_search.h"
 #include "captions.h"
 #include <nds/system_counter.h>
 #include "reader.h"
@@ -3181,6 +3182,90 @@ static bool library_tick(unsigned k)
     return !cancel || (k & KEY_B);
 }
 
+static void search_music(void)
+{
+    uint16_t *hits = malloc((count ? count : 1) * sizeof(*hits));
+    if (!hits) {
+        notice = tr(UI_FULL);
+        return;
+    }
+    skin_draw(wall, false, -1);
+    classic_dim(wall);
+    videoSetModeSub(MODE_0_2D);
+    int chosen = -1;
+    if (keyboardDemoInit()) {
+        keyboardShow();
+        char query[25] = {0};
+        int at = 0, n = 0, row = 0, len = 0;
+        bool dirty = true;
+        for (;;) {
+            if (at < count) {
+                int end = at + 96 < count ? at + 96 : count;
+                for (; at < end; at++)
+                    if (is_song(at) && music_matches(items[at].name, query))
+                        hits[n++] = at;
+                if (at == count || at % 768 == 0)
+                    dirty = true;
+            }
+            if (dirty) {
+                header(&top, tr(UI_SEARCH));
+                printf(" >%s_\n %d / %d%s", query, n, count, at < count ? " ..." : "");
+                for (int i = row / 7 * 7; i < n && i < row / 7 * 7 + 7; i++) {
+                    consoleSetCursor(&top, 1, 5 + 2 * (i % 7));
+                    consoleSetColor(&top, row == i ? CONSOLE_YELLOW : CONSOLE_WHITE);
+                    putchar(i == row ? '>' : ' ');
+                    label(display_name(items[hits[i]].name), 28);
+                }
+                consoleSetColor(&top, CONSOLE_WHITE);
+                consoleSetCursor(&top, 1, 20);
+                printf("A %s   B %s\n X %s", tr(UI_PLAY), tr(UI_BACK), tr(UI_CLEAR));
+                dirty = false;
+            }
+            swiWaitForVBlank();
+            scanKeys();
+            int key = keyboardUpdate();
+            unsigned k =
+                keysDown() | (keysDownRepeat() & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT));
+            if (k & KEY_B)
+                break;
+            if ((k & KEY_A || key == '\n') && n) {
+                chosen = hits[row];
+                break;
+            }
+            if (k & KEY_X)
+                len = 0;
+            else if (key == DVK_BACKSPACE && len)
+                len--;
+            else if (key >= 32 && key < 127 && len < 24)
+                query[len++] = key;
+            else {
+                if (!n || !(k & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)))
+                    continue;
+                row += k & KEY_UP ? -1 : k & KEY_DOWN ? 1 : k & KEY_LEFT ? -7 : 7;
+                if (row < 0)
+                    row = 0;
+                if (row >= n)
+                    row = n - 1;
+                dirty = true;
+                continue;
+            }
+            query[len] = 0;
+            at = n = row = 0;
+            dirty = true;
+        }
+        keyboardHide();
+        keyboardExit();
+    }
+    free(hits);
+    restore_bottom();
+    skin_draw(wall, false, -1);
+    selected_row = -2;
+    if (chosen >= 0) {
+        cursor = chosen;
+        open_item();
+    }
+}
+
 static void browser(unsigned keys)
 {
     if (plugins.children)
@@ -3647,6 +3732,15 @@ int main(int argc, char **argv)
                 }
             }
             k = filter_idle(k);
+            if (mode == FOLDER && !plugins.children && (k & KEY_Y) && (keysHeld() & KEY_SELECT)) {
+                file_hold = select_hold = pending_page = 0;
+                browser_display(false);
+                notice = NULL;
+                search_music();
+                idle_since = systemCounterGetTicks();
+                draw();
+                continue;
+            }
             if (file_hold || (k & KEY_A)) {
                 bool eligible = mode == FOLDER && count && !plugins.children &&
                                 !prefs.compact_browser && !error_visible &&
