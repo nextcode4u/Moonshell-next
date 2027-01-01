@@ -593,6 +593,14 @@ bool skin_classic_row(uint16_t *dst, int y, unsigned kind, bool large, bool sele
         unsigned c = dst[sample * 256 + x];
         light += (c & 31) + 2 * ((c >> 5) & 31) + ((c >> 10) & 31);
     }
+    // Midtone gradients can cross the threshold between adjacent rows.
+    // Prefer the skin's high-contrast selection color in that narrow band.
+    if (selected && light >= 11 * 54 && light <= 11 * 70) {
+        unsigned ink = active.text[INK_SELECTED];
+        unsigned brightness = (ink & 31) + 2 * ((ink >> 5) & 31) + ((ink >> 10) & 31);
+        if (ink && (brightness < 24 || brightness > 100))
+            return brightness < 24;
+    }
     return light > 11 * 62;
 }
 
