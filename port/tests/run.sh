@@ -143,6 +143,8 @@ cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/stock_queue
 "$dir/stock-queue"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/groups.c source/groups.c source/listing.c -o "$dir/groups"
 "$dir/groups"
+cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie -DROOT=\".\" tests/pocket.c source/pocket.c source/mix.c -o "$dir/pocket"
+(cd "$dir" && ./pocket)
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/mix.c source/mix.c source/playlist.c -o "$dir/mix"
 (cd "$dir" && ./mix)
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/pcm.c source/wave.c -o "$dir/pcm"
