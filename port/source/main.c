@@ -171,7 +171,7 @@ static enum Kind kind(const char *path)
         return MUSIC;
     if (!strcasecmp(e, ".skn"))
         return SKIN;
-    if (!strcasecmp(e, ".dpg"))
+    if (!strcasecmp(e, ".dpg") || !strcasecmp(e, ".fv"))
         return VIDEO;
     if (plugin_extension(e) || tracker_file(e) || !strcasecmp(e, ".mid") ||
         !strcasecmp(e, ".midi") || game_extension(e) || !strcasecmp(e, ".wma") || !strcasecmp(e, ".asf") ||
@@ -1428,7 +1428,7 @@ static void open_item_at(unsigned image_zoom)
     if (item.kind == VIDEO) {
         if (!movie_open(item.name)) {
             restore_top();
-            notice = "Invalid DPG";
+            notice = tr(UI_BAD_VIDEO);
             return;
         }
         if (!audio_open(item.name)) {

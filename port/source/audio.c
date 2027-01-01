@@ -3,6 +3,8 @@
 #include <string.h>
 #include <strings.h>
 #include "audio.h"
+#include "fv.h"
+static bool fast_video;
 #include "car.h"
 #include "settings.h"
 #include "music_fx.h"
@@ -375,6 +377,11 @@ int audio_changed(void)
 
 static unsigned buffered(int16_t *dst, unsigned count)
 {
+    if (fast_video) {
+        unsigned n = fv_audio(file, dst, count);
+        position += n;
+        return n;
+    }
     if (standalone_wave)
         return wave_continue(&chain, &file, &wave, &position, dst, count);
     if (opus) {
@@ -429,8 +436,9 @@ static mm_word fill(mm_word count, mm_addr buffer, mm_stream_formats format)
         if (got < count) {
             eof = true;
             if (ferror(file) ||
-                (!wma && !container_audio && !tracker && !midi && !game && !mpeg &&
-                 position < ((vorbis || flac || opus || tta) ? decoded_frames : wave.bytes / wave.stride)))
+                (!fast_video && !wma && !container_audio && !tracker && !midi && !game && !mpeg &&
+                 position <
+                     ((vorbis || flac || opus || tta) ? decoded_frames : wave.bytes / wave.stride)))
                 audio_error = "Audio read failed";
         }
     }
@@ -493,6 +501,7 @@ void audio_close(void)
     if (file)
         fclose(file);
     file = NULL;
+    fast_video = false;
     running = mpeg = movie = paused = eof = final_block = false;
     rate = position = drained = pcm_index = seek_floor = 0;
     mp3 = (Mp3Index){0};
@@ -555,7 +564,13 @@ bool audio_music_open(const char *path, bool start_paused)
         return false;
     }
     const char *ext = strrchr(path, '.');
-    if (aac_file(ext)) {
+    if (ext && !strcasecmp(ext, ".fv")) {
+        if (!fv_length())
+            goto fail;
+        movie = fast_video = true;
+        rate = FV_RATE;
+        decoded_frames = fv_length();
+    } else if (aac_file(ext)) {
         if (!aac_open(file, &rate)) {
             audio_error = "Requires AAC-LC audio";
             goto fail;
@@ -679,6 +694,8 @@ unsigned audio_length(void)
         return midi_length();
     if (game)
         return game_seconds;
+    if (fast_video)
+        return ((uint64_t)decoded_frames + rate - 1) / rate;
     if (vorbis || flac || opus || tta || wma)
         return decoded_frames / rate;
     if (trim.length)
@@ -761,17 +778,20 @@ void audio_seek(int seconds)
     effects = (MusicFX){0};
     position = (unsigned)target * rate;
     seek_floor = position;
-    bool ok = container_audio ? aac_seek(target)
-              : tracker       ? tracker_seek(target)
-              : midi          ? midi_seek(target)
-              : game          ? !gme_seek(game, target * 1000L)
-              : wma           ? wma_seek(position)
-              : opus          ? opus_track_seek(position)
-              : tta           ? tta_seek(position)
-              : flac          ? flac_jump(position)
-              : vorbis        ? !ov_pcm_seek(&ogg, position)
-              : mpeg          ? seek_compressed(target)
-                              : !fseek(file, wave.start + position * wave.stride, SEEK_SET);
+    bool ok = fast_video        ? fv_seek(file, target, &position)
+              : container_audio ? aac_seek(target)
+              : tracker         ? tracker_seek(target)
+              : midi            ? midi_seek(target)
+              : game            ? !gme_seek(game, target * 1000L)
+              : wma             ? wma_seek(position)
+              : opus            ? opus_track_seek(position)
+              : tta             ? tta_seek(position)
+              : flac            ? flac_jump(position)
+              : vorbis          ? !ov_pcm_seek(&ogg, position)
+              : mpeg            ? seek_compressed(target)
+                                : !fseek(file, wave.start + position * wave.stride, SEEK_SET);
+    if (fast_video)
+        seek_floor = position;
     if (!ok) {
         audio_error = "Seek failed";
         eof = true;

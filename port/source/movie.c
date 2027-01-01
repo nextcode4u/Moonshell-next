@@ -2,6 +2,9 @@
 #include <stdio.h>
 #include <string.h>
 #include "movie.h"
+#include "fv.h"
+#include <strings.h>
+static bool fast;
 #include "dpg_clock.h"
 #include "performance.h"
 #include "dpg_index.h"
@@ -74,6 +77,9 @@ static void present(const mpeg2_info_t *info)
 
 void movie_close(void)
 {
+    if (fast)
+        fv_close();
+    fast = false;
     if (codec)
         mpeg2_close(codec);
     mpeg2_malloc_hooks(NULL, NULL);
@@ -94,6 +100,13 @@ bool movie_open(const char *path)
     file = fopen(path, "rb");
     if (!file)
         return false;
+    const char *ext = strrchr(path, '.');
+    if (ext && !strcasecmp(ext, ".fv")) {
+        if (!fv_open(file))
+            goto fail;
+        fast = true;
+        goto display;
+    }
     if (fseek(file, 0, SEEK_END))
         goto fail;
     long size = ftell(file);
@@ -125,6 +138,7 @@ bool movie_open(const char *path)
     codec = mpeg2_init();
     if (!codec)
         goto fail;
+display:
     videoSetMode(MODE_5_2D);
     bgHide(0);
     screen = bgGetGfxPtr(bgInit(2, BgType_Bmp16, BgSize_B16_256x256, 0, 0));
@@ -206,6 +220,8 @@ static bool advance(unsigned target, bool seeking)
 
 bool movie_update(unsigned milliseconds)
 {
+    if (fast)
+        return fv_draw(file, milliseconds, screen, &timing.pictures, &timing.skipped);
     unsigned target = dpg_frame(milliseconds, fps);
     if (target >= frames)
         target = frames - 1;
@@ -220,6 +236,10 @@ static bool seek_poll(void)
 
 bool movie_seek(int seconds)
 {
+    if (fast) {
+        audio_seek(seconds);
+        return !audio_error && movie_update(audio_milliseconds());
+    }
     int target = (int)audio_seconds() + seconds;
     int length = audio_length();
     if (target >= length)
