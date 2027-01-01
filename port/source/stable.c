@@ -1,4 +1,5 @@
 #include "stable.h"
+#include "order.h"
 #include <string.h>
 #include <strings.h>
 
@@ -50,6 +51,9 @@ static void import_controls(Preferences *p, const unsigned char *data)
         p->movie = video < 64 ? (video * 127 + 32) / 64 : 127;
     if (data[538] <= 1)
         p->clock_twelve = !data[538];
+    static const unsigned play_modes[] = {REPEAT_ONE, REPEAT_ALL, SHUFFLE};
+    if (data[1585] < 3)
+        p->order = play_modes[data[1585]];
     if (data[1586] <= 1)
         p->lock_folder = data[1586];
     if (data[1587] <= 1)

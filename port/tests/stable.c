@@ -1,4 +1,5 @@
 #include "../source/stable.h"
+#include "../source/order.h"
 #include <assert.h>
 #include <string.h>
 
@@ -43,8 +44,10 @@ int main(int argc, char **argv)
     data[1594] = 2;
     data[1596] = 30;
     data[1613] = data[1616] = 1;
+    data[1585] = 2;
     p.music = 67;
     assert(read_state(2048, "101") && p.double_rows && p.language == 2 && p.music == 67);
+    assert(p.order == SHUFFLE);
     assert(p.movie == 64 && p.menu_click && p.boot_check && p.lock_folder);
     assert(!p.clock_twelve && p.clock_style == 1 && p.clock_background == 2 && p.clock_delay == 30);
     assert(p.hide_sizes && p.hide_extensions && p.hide_nds && p.hide_covers && p.hide_thumbnails);
