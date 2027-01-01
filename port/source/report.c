@@ -15,15 +15,16 @@ bool report_save(const Report *r, char name[16])
     if (mkdir(ROOT, 0777) && errno != EEXIST)
         return false;
     const StreamStats *s = &r->playback;
-    char text[384];
-    int n = snprintf(text, sizeof text,
-                     "mode=%s\nmin_heap_bytes=%u\nstack_sample_bytes=%u\n"
-                     "scan_ms=%u\nentries=%u\nname_blocks=%u\n"
-                     "audio_budget_ms=%u\nmax_gap_ms=%u\nlate=%u\nintervals=%u\n"
-                     "ahead_refills=%u\nframes=%u\nskipped=%u\nmax_lag_frames=%u\n",
-                     r->dsi ? "DSi" : "DS", r->heap_bytes, r->stack_bytes, r->folder_ms, r->files,
-                     r->chunks, r->budget_ms, r->gap_ms, s->late, s->count, s->refills, s->pictures,
-                     s->skipped, s->max_lag);
+    char text[512];
+    int n = snprintf(
+        text, sizeof text,
+        "mode=%s\nmin_heap_bytes=%u\nstack_sample_bytes=%u\n"
+        "scan_ms=%u\nentries=%u\nname_blocks=%u\n"
+        "audio_budget_ms=%u\nmax_gap_ms=%u\nlate=%u\nintervals=%u\n"
+        "ahead_refills=%u\nahead_short_frames=%u\nframes=%u\nskipped=%u\nmax_lag_frames=%u\n",
+        r->dsi ? "DSi" : "DS", r->heap_bytes, r->stack_bytes, r->folder_ms, r->files, r->chunks,
+        r->budget_ms, r->gap_ms, s->late, s->count, s->refills, s->missing, s->pictures, s->skipped,
+        s->max_lag);
     if (n < 0 || (size_t)n >= sizeof text)
         return false;
     for (unsigned i = 1; i <= 999; i++) {

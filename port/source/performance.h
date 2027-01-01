@@ -3,7 +3,8 @@
 #include <stdbool.h>
 typedef struct {
     uint64_t previous, longest, budget;
-    unsigned late, count, refills;
+    unsigned late, count, refills, missing;
+    bool primed;
     unsigned pictures, skipped, max_lag;
     bool armed;
 } StreamStats;
@@ -24,6 +25,19 @@ static inline void sample_stream(StreamStats *stats, uint64_t tick, bool paused)
     }
     stats->previous = tick;
     stats->armed = true;
+}
+
+// Count a read-ahead shortage only after the decoder has supplied audio.
+// Maxmod may still meet its deadline by decoding the balance synchronously.
+static inline void sample_reserve(StreamStats *s, unsigned wanted, unsigned supplied, bool ending)
+{
+    if (s->primed && supplied < wanted && !ending) {
+        s->refills++;
+        unsigned shortfall = wanted - supplied;
+        s->missing = shortfall > UINT32_MAX - s->missing ? UINT32_MAX : s->missing + shortfall;
+    }
+    if (supplied)
+        s->primed = true;
 }
 
 static inline bool light_refresh(const StreamStats *s, bool slow_disk, bool force_full)

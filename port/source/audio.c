@@ -389,8 +389,8 @@ static unsigned buffered(int16_t *dst, unsigned count)
     if (standalone_wave)
         return wave_continue(&chain, &file, &wave, &position, dst, count);
     unsigned n = ahead ? ahead_read(ahead, dst, count) : 0;
-    if (ahead && n < count && ahead->head && !final_block)
-        timing.refills++;
+    if (ahead)
+        sample_reserve(&timing, count, n, final_block || (trim.length && !trim_left));
     if (n < count)
         n += read_pcm(dst + 2 * n, count - n);
     position += n;
@@ -742,7 +742,7 @@ void audio_seek(int seconds)
         target = 0;
     eof = false;
     drained = 0;
-    timing.armed = false;
+    timing.armed = timing.primed = false;
     if (ahead)
         ahead->head = ahead->used = 0;
     effects = (MusicFX){0};

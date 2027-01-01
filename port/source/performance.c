@@ -58,6 +58,8 @@ void performance_view(PrintConsole *screen)
                milliseconds(timing.budget), ui(UI_GAP), milliseconds(timing.longest), ui(UI_LATE),
                timing.late, timing.count);
         printf(" %s\n", ui(UI_CHECK_LATE));
+        if (timing.refills)
+            printf(" PCM: %u / %u\n", timing.refills, timing.missing);
     } else
         printf(" %s\n", ui(UI_FIRST));
     if (timing.pictures)
