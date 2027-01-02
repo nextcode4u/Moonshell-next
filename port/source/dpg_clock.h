@@ -19,6 +19,15 @@ static inline uint32_t dpg_frame(uint32_t ms, unsigned fps256)
     return (uint64_t)ms * fps256 / 256000;
 }
 
+// Continue decoding predictive frames even when the screen cannot keep up.
+// Preserve every on-time picture and keep a bounded display cadence while late.
+static inline int dpg_show(unsigned index, unsigned lag)
+{
+    if (!lag)
+        return 1;
+    return index % (lag <= 2 ? 2 : 4) == 0;
+}
+
 // Seek from a complete Layer II frame. Constant-size frames have no padding
 // ambiguity. Decode one frame of filter history before the target when possible.
 static inline unsigned dpg_mp2_offset(unsigned samples, unsigned rate, unsigned bitrate,

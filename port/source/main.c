@@ -5575,9 +5575,13 @@ int main(int argc, char **argv)
         CarSupply supply = {0};
         uint64_t idle_since = systemCounterGetTicks();
         for (;;) {
-            swiWaitForVBlank();
-            if (mode == VIDEO)
-                movie_vblank();
+            // A skipped reference picture needs no display refresh. Poll input
+            // and service sound before advancing the next overdue picture.
+            if (mode != VIDEO || paused || !movie_catching_up()) {
+                swiWaitForVBlank();
+                if (mode == VIDEO)
+                    movie_vblank();
+            }
             scanKeys();
             if (sample_tick % 60 == 0)
                 file_clock();

@@ -4,6 +4,12 @@
 #include <stdio.h>
 int main(void)
 {
+    for (unsigned lag = 0; lag < 100; lag++) {
+        unsigned shown = 0;
+        for (unsigned frame = 0; frame < 120; frame++)
+            shown += dpg_show(frame, lag);
+        assert(shown == (lag == 0 ? 120 : lag <= 2 ? 60 : 30));
+    }
     for (unsigned h = 0; h < 24; h++) {
         assert(clock_hour(h, false) == h);
         assert(clock_hour(h, true) == (h % 12 ? h % 12 : 12));

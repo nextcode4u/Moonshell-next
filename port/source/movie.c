@@ -62,7 +62,8 @@ static u16 *pages[2];
 static int video_bg = -1;
 static uint8_t saved_bank_b;
 static unsigned back_page;
-static bool ready;
+static bool ready, catching_up;
+bool movie_catching_up(void) { return video_bg >= 0 && catching_up && !ready; }
 
 // Present only complete pictures at the start of VBlank. The decoder can
 // spend multiple scanouts on a frame without exposing its intermediate writes.
@@ -76,7 +77,7 @@ void movie_vblank(void)
     ready = false;
 }
 
-static void present(const mpeg2_info_t *info)
+static __attribute__((section(".itcm.movie"), noinline)) void present(const mpeg2_info_t *info)
 {
     ready = true;
     stack_sample();
@@ -189,7 +190,7 @@ display:
     pages[1] = pages[0] + 256 * 256;
     dmaFillHalfWords(0, pages[0], 256 * 192 * 2);
     dmaFillHalfWords(0, pages[1], 256 * 192 * 2);
-    ready = false;
+    ready = catching_up = false;
     back_page = 1;
     screen = pages[1];
     return true;
@@ -248,7 +249,7 @@ static bool advance(unsigned target, bool seeking)
                     unsigned lag = target - index_frame;
                     if (lag > timing.max_lag)
                         timing.max_lag = lag;
-                    if (lag <= 1 || !(index_frame % 4))
+                    if (dpg_show(index_frame, lag))
                         present(info);
                     else
                         timing.skipped++;
@@ -292,7 +293,12 @@ static bool decode_picture(unsigned milliseconds)
     unsigned target = dpg_frame(milliseconds, fps);
     if (target >= frames)
         target = frames - 1;
-    return advance(target, false);
+    // If there was no new picture for scanout, the main loop can service
+    // input and audio immediately instead of waiting another display period.
+    unsigned previous = index_frame;
+    bool ok = advance(target, false);
+    catching_up = ok && index_frame > previous && index_frame <= target;
+    return ok;
 }
 
 bool movie_update(unsigned milliseconds)
