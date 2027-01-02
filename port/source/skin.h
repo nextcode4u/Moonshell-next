@@ -35,6 +35,11 @@ bool skin_playing(uint16_t *dst, unsigned row, bool large);
 void skin_press(int y);
 void skin_scroll(uint16_t *dst, int count, int rows, int cursor);
 int scroll_target(int cursor, int count, int rows, int y);
+typedef struct {
+    unsigned seconds, total, volume;
+    bool paused;
+} TransportState;
+void skin_transport_update(uint16_t *dst, const TransportState *old, const TransportState *now);
 bool skin_transport_ready(void);
 void skin_transport(uint16_t *dst, unsigned seconds, unsigned total, unsigned volume, bool paused);
 enum SkinInk {

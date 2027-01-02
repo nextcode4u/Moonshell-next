@@ -27,6 +27,20 @@ int main(int argc, char **argv)
         }
     }
     assert(skin_music_ready() && skin_transport_ready());
+    static uint16_t reference[256 * 192];
+    TransportState last = {0};
+    skin_transport(screen, 0, 0, 0, false);
+    const TransportState steps[] = {
+        {1, 3600, 0, false}, {2, 3600, 0, false}, {1, 24, 96, false},    {2, 24, 96, false},
+        {2, 24, 96, true},   {2, 24, 127, true},  {24, 24, 127, false},  {23, 24, 36, false},
+        {0, 24, 0, true},    {1, 256, 1, true},   {255, 256, 126, true}, {120, 256, 45, false}};
+    for (unsigned i = 0; i < sizeof steps / sizeof *steps; i++) {
+        TransportState now = steps[i];
+        skin_transport_update(screen, &last, &now);
+        skin_transport(reference, now.seconds, now.total, now.volume, now.paused);
+        assert(!memcmp(reference, screen, sizeof reference));
+        last = now;
+    }
     for (int selected = 0; selected <= 1; selected++) {
         skin_draw(screen, true, -1);
         skin_music(screen, selected);

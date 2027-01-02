@@ -984,23 +984,8 @@ bool skin_transport_ready(void)
     return true;
 }
 
-// Top 48 pixels are the seek bar. The panel below follows the original
-// movie player's 64-pixel controls and vertical volume scale.
-void skin_transport(uint16_t *dst, unsigned seconds, unsigned total, unsigned volume, bool paused)
+static void transport_volume(uint16_t *dst, unsigned volume)
 {
-    if (!skin_transport_ready())
-        return;
-    unsigned x = total ? (uint64_t)(seconds > total ? total : seconds) * 256 / total : 0;
-    for (int y = 0; y < 48; y++) {
-        memcpy(dst + y * 256, active.part[SEEK_ON].data + 8 + y * 512, x * 2);
-        memcpy(dst + y * 256 + x, active.part[SEEK_OFF].data + 8 + y * 512 + x * 2, (256 - x) * 2);
-    }
-    memcpy(dst + 48 * 256, active.part[MP_BG].data + 8, 256 * 144 * 2);
-    part(GRIP, dst, x < 7 ? 0 : x > 249 ? 242 : x - 7, 0);
-    part(PREV, dst, 8, 48);
-    part(paused ? PLAY : PAUSE, dst, 72, 48);
-    part(NEXT, dst, 136, 48);
-    part(STOP, dst, 80, 112);
     // Blend both states against the same background before compositing.
     unsigned filled = (volume > 127 ? 127 : volume) * 96 / 127;
     part(VOL_OFF, dst, 208, 56);
@@ -1010,6 +995,60 @@ void skin_transport(uint16_t *dst, unsigned seconds, unsigned total, unsigned vo
         uint16_t *temp = dst + 56 * 256 + 208;
         // Only draw rows below the current level.
         draw_layer_from(&active.part[VOL_ON], temp, 0, 0, 32, 96, 96 - filled, 96);
+    }
+}
+
+static unsigned transport_x(unsigned seconds, unsigned total)
+{
+    return total ? (uint64_t)(seconds > total ? total : seconds) * 256 / total : 0;
+}
+static unsigned grip_x(unsigned x) { return x < 7 ? 0 : x > 249 ? 242 : x - 7; }
+
+// Restore both the old grip and the new grip's backing before alpha blending.
+static void transport_bar(uint16_t *dst, unsigned x, unsigned first, unsigned end)
+{
+    for (unsigned y = 0; y < 48; y++) {
+        unsigned split = x < first ? first : x > end ? end : x;
+        if (split > first)
+            memcpy(dst + y * 256 + first, active.part[SEEK_ON].data + 8 + y * 512 + first * 2,
+                   (split - first) * 2);
+        if (end > split)
+            memcpy(dst + y * 256 + split, active.part[SEEK_OFF].data + 8 + y * 512 + split * 2,
+                   (end - split) * 2);
+    }
+    part(GRIP, dst, grip_x(x), 0);
+}
+void skin_transport(uint16_t *dst, unsigned seconds, unsigned total, unsigned volume, bool paused)
+{
+    if (!skin_transport_ready())
+        return;
+    transport_bar(dst, transport_x(seconds, total), 0, 256);
+    memcpy(dst + 48 * 256, active.part[MP_BG].data + 8, 256 * 144 * 2);
+    part(PREV, dst, 8, 48);
+    part(paused ? PLAY : PAUSE, dst, 72, 48);
+    part(NEXT, dst, 136, 48);
+    part(STOP, dst, 80, 112);
+    transport_volume(dst, volume);
+}
+static void transport_restore(uint16_t *dst, unsigned x, unsigned y, unsigned w, unsigned h)
+{
+    for (unsigned i = y; i < y + h; i++)
+        memcpy(dst + i * 256 + x, active.part[MP_BG].data + 8 + (i - 48) * 512 + 2 * x, w * 2);
+}
+void skin_transport_update(uint16_t *dst, const TransportState *old, const TransportState *now)
+{
+    if (!skin_transport_ready())
+        return;
+    unsigned a = transport_x(old->seconds, old->total), b = transport_x(now->seconds, now->total);
+    if (a != b)
+        transport_bar(dst, b, grip_x(a < b ? a : b), grip_x(a > b ? a : b) + 14);
+    if (old->paused != now->paused) {
+        transport_restore(dst, 72, 48, 64, 64);
+        part(now->paused ? PLAY : PAUSE, dst, 72, 48);
+    }
+    if (old->volume != now->volume) {
+        transport_restore(dst, 208, 56, 32, 96);
+        transport_volume(dst, now->volume);
     }
 }
 

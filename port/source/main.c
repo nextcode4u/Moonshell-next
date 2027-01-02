@@ -455,37 +455,10 @@ static bool subtitles;
 static int loop_start = -1, loop_end = -1;
 static unsigned video_message_frames;
 static char video_message[60];
-static void video_overlay(void)
-{
-    const char *caption = video_message_frames ? video_message : subtitles ? subtitle_text() : NULL;
-    if (!caption)
-        return;
-    consoleSelect(&bottom);
-    for (int y = 20; y <= 22; y++) {
-        consoleSetCursor(&bottom, 0, y);
-        printf("                                ");
-    }
-    classic_subtitle(sub, caption);
-}
-
 static void playback_controls(void)
 {
-    unsigned sec = audio_seconds(), total = audio_length();
-    if (mode == VIDEO && skin_transport_ready()) {
-        consoleClear();
-        skin_transport(sub, sec, total, volume, paused);
-        control_box(4, 161, 248, 30, 0xaca4);
-        consoleSetCursor(&bottom, 1, 21);
-        printf("%02u:%02u / %02u:%02u   Vol %3u", sec / 60, sec % 60, total / 60, total % 60,
-               volume);
-        consoleSetCursor(&bottom, 1, 22);
-        if (stop_timer.choice)
-            printf("SELECT %-12s %02u:%02u", tr(UI_TIMER), remaining_seconds() / 60,
-                   remaining_seconds() % 60);
-        else
-            printf("SELECT %-12s %s", tr(UI_TIMER), tr(UI_OFF));
-        return;
-    }
+    unsigned sec = mode == VIDEO ? audio_milliseconds() / 1000 : audio_seconds(),
+             total = audio_length();
     playback_progress(sec, total);
     if (mode == MUSIC) {
         consoleSetCursor(&bottom, 1, 0);
@@ -534,6 +507,84 @@ static void playback_controls(void)
         printf("SELECT %-12s %02u:%02u", tr(UI_TIMER), left / 60, left % 60);
     } else
         printf("SELECT %-12s %s", tr(UI_TIMER), tr(UI_OFF));
+}
+
+// The movie owns the lower screen until a modal dialog or a new item
+// invalidates selected_row. Leave static controls and text in VRAM.
+enum { MOVIE_PANEL = -5 };
+static void video_panel(void)
+{
+    static TransportState old;
+    static unsigned timer, choice;
+    static const char *shown;
+    static uint16_t footer[31 * 256];
+    bool init = selected_row != MOVIE_PANEL;
+    bool classic = skin_transport_ready();
+    TransportState now = {audio_milliseconds() / 1000, audio_length(), volume, paused};
+    unsigned left = stop_timer.choice ? remaining_seconds() : 0;
+    const char *caption = video_message_frames ? video_message : subtitles ? subtitle_text() : NULL;
+    bool time_changed =
+        init || old.seconds != now.seconds || old.total != now.total || old.volume != now.volume;
+    if (init) {
+        selected_row = MOVIE_PANEL;
+        shown = NULL;
+        if (classic) {
+            consoleSelect(&bottom);
+            consoleClear();
+            skin_transport(sub, now.seconds, now.total, volume, paused);
+            control_box(4, 161, 248, 30, 0xaca4);
+        } else {
+            skin_draw(sub, true, -1);
+            header(&bottom, tr(UI_CONTROLS));
+            playback_controls();
+        }
+    } else {
+        consoleSelect(&bottom);
+        if (classic)
+            skin_transport_update(sub, &old, &now);
+        else {
+            if (time_changed)
+                playback_progress(now.seconds, now.total);
+            if (old.paused != paused) {
+                const char *title = tr(paused ? UI_PLAY : UI_PAUSE);
+                for (unsigned i = 11; i < 21; i++)
+                    bottom.fontBgMap[9 * 32 + i] = 0;
+                consoleSetCursor(&bottom, (126 - 4 * label_cells(title)) / 8, 9);
+                printf("%s", title);
+            }
+        }
+    }
+    bool restore = shown && !caption;
+    if (restore)
+        memcpy(sub + 161 * 256, footer, sizeof footer);
+    if (!caption) {
+        if (classic && (time_changed || restore)) {
+            consoleSetCursor(&bottom, 1, 21);
+            printf("%02u:%02u / %02u:%02u   Vol %3u", now.seconds / 60, now.seconds % 60,
+                   now.total / 60, now.total % 60, volume);
+        }
+        if (init || restore || choice != stop_timer.choice || timer != left) {
+            consoleSetCursor(&bottom, 1, 22);
+            if (stop_timer.choice)
+                printf("SELECT %-12s %02u:%02u", tr(UI_TIMER), left / 60, left % 60);
+            else
+                printf("SELECT %-12s %-5s", tr(UI_TIMER), tr(UI_OFF));
+        }
+    } else if (caption != shown || caption == video_message) {
+        if (!shown) {
+            memcpy(footer, sub + 161 * 256, sizeof footer);
+            // The fallback clock is above the subtitle area. Clear only the
+            // footer rows that can overlap the cue.
+            for (unsigned row = classic ? 21 : 22; row <= 22; row++)
+                for (unsigned x = 0; x < 32; x++)
+                    bottom.fontBgMap[row * 32 + x] = 0;
+        }
+        classic_subtitle(sub, caption);
+    }
+    shown = caption;
+    old = now;
+    timer = left;
+    choice = stop_timer.choice;
 }
 
 // Touch coordinates share the same card and progress bounds as the renderer.
@@ -858,6 +909,10 @@ static void draw(void)
         queue_dirty = false;
         return;
     }
+    if (mode == VIDEO) {
+        video_panel();
+        return;
+    }
     if (mode == MUSIC || mode == FOLDER) {
         header(&top, mode == MUSIC ? tr(UI_NOW) : "Moonshell-next");
         static bool painted;
@@ -1041,10 +1096,8 @@ static void draw(void)
                 label(caption, 23);
         }
         skin_scroll(sub, length, rows, selection);
-    } else if (mode == MUSIC || mode == VIDEO) {
+    } else if (mode == MUSIC) {
         playback_controls();
-        if (mode == VIDEO)
-            video_overlay();
     } else if (mode == IMAGE)
         printf("\n A %s\n D-pad %s\n B %s", tr(UI_ZOOM), tr(UI_PAN), tr(UI_BACK));
     else if (!prefs.compact_browser)
@@ -1441,6 +1494,7 @@ static void back(void)
         cover = false;
     }
     if (mode == VIDEO) {
+        selected_row = -2;
         subtitle_close();
         prefs.movie = volume;
     }
@@ -1778,6 +1832,8 @@ static void open_item_at(unsigned image_zoom)
     loop_start = loop_end = -1;
     chapter_stop = 0;
     mode = item.kind;
+    if (mode == VIDEO)
+        selected_row = -2;
     if (mode == MUSIC || mode == VIDEO)
         playing_length = audio_length();
     if (active_mix && (mode == MUSIC || mode == VIDEO))
@@ -5912,7 +5968,10 @@ int main(int argc, char **argv)
                     draw();
                     continue;
                 }
-                if (!queue && left != last_remaining) {
+                if (mode == VIDEO && left != last_remaining) {
+                    last_remaining = left;
+                    video_panel();
+                } else if (!queue && left != last_remaining) {
                     last_remaining = left;
                     consoleSelect(&bottom);
                     consoleSetCursor(&bottom, 1, 22);
@@ -6001,9 +6060,10 @@ int main(int argc, char **argv)
             if (mode == VIDEO) {
                 bool expired = video_message_frames && !--video_message_frames;
                 bool changed = subtitle_update((int64_t)audio_milliseconds() - subtitle_delay);
-                if (expired || (subtitles && changed) || second != audio_seconds()) {
-                    second = audio_seconds();
-                    draw();
+                unsigned elapsed = audio_milliseconds() / 1000;
+                if (expired || (subtitles && changed) || second != elapsed) {
+                    second = elapsed;
+                    video_panel();
                 }
             }
             if (mode == MUSIC && !(sample_tick % 4))
