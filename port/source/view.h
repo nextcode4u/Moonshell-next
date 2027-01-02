@@ -1,4 +1,6 @@
 #pragma once
+#include "issue.h"
+extern MediaIssue picture_issue;
 #include <stdbool.h>
 bool picture_expanded(void);
 bool picture_open(const char *path, unsigned zoom);

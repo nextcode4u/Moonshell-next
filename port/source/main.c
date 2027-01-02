@@ -386,7 +386,7 @@ static void open_playlist(const char *name)
             !S_ISREG(st.st_mode) || st.st_size <= 0)
             continue;
         if (state.cue && cue_count >= 99) {
-            notice = tr(UI_FULL);
+            notice = problem(ISSUE_CUE);
             break;
         }
         if (!append_item(path, type, st.st_size))
@@ -399,7 +399,7 @@ static void open_playlist(const char *name)
         char original[MEDIA_PATH];
         strcpy(original, playlist_name);
         scan(original);
-        notice = tr(result == -2 ? UI_CANCEL : result < 0 ? UI_READ_ERROR : UI_NONE);
+        notice = problem(result == -2 ? ISSUE_CANCEL : result < 0 ? ISSUE_READ : ISSUE_PLAYLIST);
     } else {
         total_entries = count;
         folder_profile(start, count, names_pool.blocks);
@@ -1528,7 +1528,7 @@ static void back(void)
     if (mode == MUSIC || mode == VIDEO)
         audio_close();
     if ((mode == MUSIC || mode == VIDEO) && !pocket_store(&session))
-        notice = tr(UI_SAVE_ERR);
+        notice = problem(ISSUE_QUEUE);
     if (mode != FOLDER && prefs.history && count) {
         char cwd[MEDIA_PATH], path[MEDIA_PATH];
         const char *root = getcwd(cwd, sizeof cwd) ? strchr(cwd, '/') : NULL;
@@ -1846,13 +1846,13 @@ static void open_item_at(unsigned image_zoom)
         }
     }
     if (item.kind == IMAGE && !picture_open(item.name, image_zoom)) {
-        notice = tr(UI_BAD_PHOTO);
+        notice = problem(picture_issue);
         return;
     }
     if (item.kind == IMAGE && picture_index)
         notice = skipped_page(0);
     if (item.kind == TEXT && !reader_open(item.name)) {
-        notice = tr(UI_BAD_TEXT);
+        notice = problem(reader_issue);
         return;
     }
     heap_sample();
@@ -2067,7 +2067,7 @@ static void live_queue_input(unsigned keys, unsigned tick)
             else {
                 if (live_order)
                     pocket_mark(&session, session.index, audio_seconds());
-                message = pocket_store(&session) ? "Saved" : tr(UI_SAVE_ERR);
+                message = pocket_store(&session) ? "Saved" : issue_text(ISSUE_QUEUE, prefs.language);
             }
         }
     }
@@ -2549,7 +2549,7 @@ static void held_item(void)
     selected_row = -2;
     if (kind == TEXT) {
         if (!reader_open(items[cursor].name)) {
-            notice = tr(UI_BAD_TEXT);
+            notice = problem(reader_issue);
             return;
         }
         if (!choose_encoding()) {
@@ -3341,7 +3341,7 @@ static void wallpaper_prompt(bool reset)
             bool saved = reset ? wallpaper_set(NULL) : picture_wallpaper(layout, pastel);
             wallpaper_progress(NULL);
             skin_wallpaper(wallpaper_get());
-            notice = tr(saved ? UI_SAVED : UI_FAILED);
+            notice = saved ? tr(UI_SAVED_OK) : problem(ISSUE_WALL);
             return;
         }
     }
@@ -3543,7 +3543,7 @@ static bool system_menu(void)
             prefs.double_rows = large = !large;
             update_rows();
             if (!settings_save())
-                notice = tr(UI_FAILED);
+                notice = problem(ISSUE_SETTINGS);
         } else if (selected == 2)
             options();
         else if (selected == 3) {
@@ -3634,13 +3634,17 @@ static bool quick_menu(void)
     }
 }
 
+static const char *capture_error(int code, MediaIssue fallback)
+{
+    return problem(code == ENOSPC ? ISSUE_SPACE : code == EROFS ? ISSUE_LOCKED : fallback);
+}
 static const char *capture_browser(void)
 {
     static char path[64];
     const char *folder = "/moonshell-next/screenshots";
     if ((mkdir("/moonshell-next", 0777) && errno != EEXIST) ||
         (mkdir(folder, 0777) && errno != EEXIST))
-        return tr(UI_FAILED);
+        return capture_error(errno, ISSUE_DIRECTORY);
     static unsigned next = 1;
     CaptureLayer layers[] = {{wall, top.fontBgMap, top.fontBgGfx, BG_PALETTE},
                              {sub, bottom.fontBgMap, bottom.fontBgGfx, BG_PALETTE_SUB}};
@@ -3650,16 +3654,20 @@ static const char *capture_browser(void)
         if (!out) {
             if (errno == EEXIST)
                 continue;
-            return tr(UI_FAILED);
+            return capture_error(errno, ISSUE_CAPTURE);
         }
+        errno = 0;
         bool ok = capture_write(out, layers);
+        int code = ok ? 0 : errno;
         if (fclose(out) || !ok) {
+            if (!code)
+                code = errno;
             remove(path);
-            return tr(UI_FAILED);
+            return capture_error(code, ISSUE_CAPTURE);
         }
         return strrchr(path, '/') + 1;
     }
-    return tr(UI_FULL);
+    return problem(ISSUE_SLOTS);
 }
 
 static struct {
@@ -3898,7 +3906,7 @@ static void edit_mix(void)
                     message = saved;
                     naming = false;
                 } else
-                    message = tr(UI_SAVE_ERR);
+                    message = issue_text(ISSUE_EXPORT, prefs.language);
             } else if (key == DVK_BACKSPACE && len)
                 name[--len] = 0;
             else if (key >= 32 && key < 127 && len < 24) {
@@ -4239,7 +4247,7 @@ static void search_music(void)
     if (session.changed) {
         active_mix = false;
         if (!pocket_store(&session))
-            notice = tr(UI_SAVE_ERR);
+            notice = problem(ISSUE_QUEUE);
     }
     restore_bottom();
     skin_draw(wall, false, -1);
@@ -4663,7 +4671,7 @@ finish:
     skin_draw(wall, false, -1);
     selected_row = -2;
     if (!pocket_store(&session))
-        notice = tr(UI_SAVE_ERR);
+        notice = problem(ISSUE_QUEUE);
     if (*chosen)
         launch_path(chosen);
 }
@@ -4881,7 +4889,7 @@ static void listen_home(unsigned page)
             prefs.player_home = !prefs.player_home;
             if (!settings_save()) {
                 prefs.player_home = !prefs.player_home;
-                msg = tr(UI_SAVE_ERR);
+                msg = issue_text(ISSUE_SETTINGS, prefs.language);
             } else
                 msg = prefs.player_home ? "Boot to Listening" : "Boot to browser";
             continue;
@@ -4939,7 +4947,7 @@ static void listen_home(unsigned page)
                 msg = tr(UI_FULL);
         } else if ((k & KEY_A) || (page == 1 && (k & KEY_Y))) {
             if (!pocket_store(&session)) {
-                msg = tr(UI_SAVE_ERR);
+                msg = issue_text(ISSUE_QUEUE, prefs.language);
                 continue;
             }
             if (page == 1) {
@@ -4967,7 +4975,7 @@ static void listen_home(unsigned page)
     }
     free(undo);
     if (!pocket_store(&session))
-        notice = tr(UI_SAVE_ERR);
+        notice = problem(ISSUE_QUEUE);
     if (mode == FOLDER) {
         skin_draw(wall, false, -1);
         selected_row = -2;
@@ -5333,7 +5341,7 @@ static void playback_marks(void)
                 m = copy;
                 message = "Saved";
             } else
-                message = tr(UI_SAVE_ERR);
+                message = issue_text(ISSUE_MARK, prefs.language);
             continue;
         }
         if (key & (KEY_UP | KEY_DOWN))
@@ -5349,7 +5357,7 @@ static void playback_marks(void)
                 m = copy;
                 message = "Saved";
             } else
-                message = "Save failed";
+                message = issue_text(ISSUE_MARK, prefs.language);
         } else if (key & KEY_Y) {
             if (loop_end >= 0)
                 loop_start = loop_end = -1;
@@ -5846,7 +5854,7 @@ int main(int argc, char **argv)
                 else if (!add_item(cursor, k & KEY_UP))
                     notice = "Select a playable file";
                 else if (!pocket_store(&session))
-                    notice = tr(UI_SAVE_ERR);
+                    notice = problem(ISSUE_QUEUE);
                 else
                     notice = k & KEY_UP ? "Play next" : "Added to queue";
                 idle_since = systemCounterGetTicks();
@@ -5975,7 +5983,7 @@ int main(int argc, char **argv)
                 }
                 if (!checkpoint()) {
                     back();
-                    notice = tr(UI_SAVE_ERR);
+                    notice = problem(ISSUE_RESUME);
                     draw();
                     continue;
                 }
@@ -5983,7 +5991,7 @@ int main(int argc, char **argv)
                 if (plugins.debug_log) {
                     char filename[16];
                     if (!performance_save(filename)) {
-                        notice = tr(UI_FAILED);
+                        notice = problem(ISSUE_REPORT);
                         draw();
                         plugins.debug_log = false;
                         continue;

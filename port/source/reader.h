@@ -1,4 +1,6 @@
 #pragma once
+#include "issue.h"
+extern MediaIssue reader_issue;
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdint.h>

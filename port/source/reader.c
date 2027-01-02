@@ -362,17 +362,29 @@ bool label_bitmap(uint16_t *screen, unsigned x, unsigned y, unsigned height, uns
     return true;
 }
 
+MediaIssue reader_issue;
 bool reader_open(const char *name)
 {
+    reader_issue = ISSUE_TEXT;
     file = fopen(name, "rb");
     if (!file)
         return false;
-    if (fseek(file, 0, SEEK_END) || (length = ftell(file)) < 0 || !reader_reserve(1)) {
+    reader_issue = ISSUE_READ;
+    if (fseek(file, 0, SEEK_END) || (length = ftell(file)) < 0 || fseek(file, 0, SEEK_SET)) {
         reader_close();
         return false;
     }
-    rewind(file);
+    if (!reader_reserve(1)) {
+        reader_issue = ISSUE_MEMORY;
+        reader_close();
+        return false;
+    }
     int a = fgetc(file), b = fgetc(file), c = fgetc(file);
+    if (ferror(file)) {
+        reader_close();
+        return false;
+    }
+    reader_issue = ISSUE_NONE;
     detected = UTF8;
     bom = 0;
     if (a == 255 && b == 254) {

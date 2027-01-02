@@ -9,7 +9,8 @@ int main(void)
     for (int i = 0; i < 100; i++)
         fprintf(f, "line %d\n", i);
     fclose(f);
-    assert(reader_open(name));
+    assert(!reader_open("missing-file.txt") && reader_issue == ISSUE_TEXT);
+    assert(reader_open(name) && reader_issue == ISSUE_NONE);
     page = 1;
     pages[1] = 150;
     assert(bookmark_save(name));

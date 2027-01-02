@@ -163,12 +163,15 @@ void picture_draw(unsigned zoom, int dx, int dy)
     }
 }
 
+MediaIssue picture_issue;
 bool picture_open(const char *path, unsigned zoom)
 {
     int channels;
+    picture_issue = ISSUE_READ;
     FILE *f = fopen(path, "rb");
     if (!f)
         return false;
+    picture_issue = ISSUE_IMAGE;
     Photo info = photo_info(f);
     rewind(f);
     pixels = NULL;
@@ -176,14 +179,17 @@ bool picture_open(const char *path, unsigned zoom)
     picture_count = 0;
     const char *ext = strrchr(path, '.');
     if (ext && !strcasecmp(ext, ".ipk")) {
+        picture_issue = ISSUE_IPK;
         picture_count = gallery_count(f);
         if (picture_count)
             pixels = gallery_find(f, picture_count, &picture_index, 1, &width, &height, &body);
-    } else if (stbi_info_from_file(f, &width, &height, &channels) && width > 0 && height > 0 &&
-               width <= 2048 && height <= 2048 &&
-               width * height <= (isDSiMode() ? 1500000 : 262144)) {
-        rewind(f);
-        pixels = stbi_load_from_file(f, &width, &height, &channels, 3);
+    } else if (stbi_info_from_file(f, &width, &height, &channels) && width > 0 && height > 0) {
+        if (width > 2048 || height > 2048 || width * height > (isDSiMode() ? 1500000 : 262144))
+            picture_issue = ISSUE_RESIZE;
+        else {
+            rewind(f);
+            pixels = stbi_load_from_file(f, &width, &height, &channels, 3);
+        }
     }
     expand_body();
     photo_preview = !pixels || (picture_count && !body);
@@ -193,6 +199,10 @@ bool picture_open(const char *path, unsigned zoom)
         pixels = jpeg_preview(f, &width, &height);
     if (!pixels && ext && !strcasecmp(ext, ".bmp"))
         pixels = bmp_preview(f, &width, &height);
+    if (pixels)
+        picture_issue = ISSUE_NONE;
+    else if (ferror(f))
+        picture_issue = ISSUE_READ;
     if (pixels && picture_count)
         archive = f;
     else
