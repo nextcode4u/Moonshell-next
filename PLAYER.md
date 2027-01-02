@@ -175,13 +175,27 @@ Enable history under **L + SELECT → X** to see up to five unfinished tracks an
 
 In Queue, press **A** to play from the selected occurrence. Use **Left/Right** to reorder, **X** to remove and **Y** to undo the last removal. Otherwise Y starts the track from the beginning. The queue plays in order. Stop normally before powering off. The two generations of `listen0.bin` and `listen1.bin` in `/moonshell-next/` store the queue, position and recent listening information. Queue persistence works with history disabled. Disabling history hides earlier activity. Clearing history is separate.
 
+### Edit Up Next while listening
+
+Press **Y** on the music controls to see the track list. Highlight a playable track and use the following combinations.
+
+| Hold | Press | Action |
+|---|---|---|
+| R | A | Play the selection after the current track |
+| R | B | Append the selection to Up Next |
+| L | SELECT | View Up Next without adding a track |
+
+Adding a track keeps the current song playing and switches to queue order. An existing copy of the current song is reused when possible. The first transition after an edit may have a gap. CUE chapters and multi-song game music are excluded from live additions.
+
+In Up Next, press **Up/Down** to select a row. **Left/Right** moves an upcoming track and **X** removes it. The asterisk marks the current song. **B** returns to the browser list while playback continues. To save immediately, press **A** to pause and **Y** to save. Otherwise changes are written on a normal stop or track change. If you opened a queue unrelated to the playing song, first use R + A or R + B in the music list.
+
 ### Albums and recently added music
 
 Press **START** in Listening Home or tap Albums. The scan checks the current card, respects file filters and reads tags only for new or changed entries. Press **B** to cancel. The album cache is `/moonshell-next/albums.idx`. A missing cache can be rebuilt. The timestamp and file size identify changes, so replace the cache if a tag editor preserved both.
 
 - **A** opens an album or plays a track. **Y** queues the highlighted album or song.
 - **L/R** switches between albums and recently added tracks. New means first discovered by this index. The initial list follows scan order.
-- Albums group by title, with folder names as a fallback. Identical titles may be combined. The index is bounded at 1,800 tracks in DS mode and 12,000 in DSi mode. Available memory may lower this limit. An incomplete scan does not replace a complete cache.
+- Albums group by title, album artist and year when available. The track artist is used when album artist is missing. Set a consistent album artist and year on compilation tracks to keep them together. Untagged albums fall back to folder names. The first scan after upgrading refreshes older album labels. The index is bounded at 1,800 tracks in DS mode and 12,000 in DSi mode. Available memory may lower this limit. An incomplete scan does not replace a complete cache.
 
 ### Listening shortcuts
 

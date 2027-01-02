@@ -187,3 +187,10 @@ Use the included samples without external player associations. Record DS and DSi
 4. Try R + SELECT during playback. Check LRC scrolling and all three spectrum styles, then START to blank the screens. Test volume and unlock after a lid cycle.
 5. From Gloam run `Moon tests/Play playlist.argv`. Inspect files 43–47 with SELECT + B. The inspector reads headers and cannot guarantee continuous playback.
 6. Save a report after files 29 and 46. Compare packet loading, Opus decoding and total stream update peaks separately. Include audible interruptions and the longest observed drift.
+
+### Live queue and library refresh
+
+- While a music track plays, use R + A to skip ahead in the running order, then R + B from the music list to append a track. Let the current song finish. Verify the expected track starts. Reopen Up Next with L + SELECT and check the selected occurrence of any duplicate.
+- Move or remove a future track. Pause and save with Y. After restarting, check the order, the paused position and the original files.
+- Compare same-title albums by different artists, compilations with one album artist and releases with different years. Check that another scan reuses the cached entries.
+- Run mono and stereo Opus separately from WebM. Note audible problems and save a report after each test. Late-update counters do not directly count audible gaps.
