@@ -3,7 +3,8 @@
 #include <stdio.h>
 #include <stdint.h>
 typedef struct {
-    char title[128], artist[128], album[128], genre[128];
+    char title[128], artist[128], album[128], genre[128], album_artist[128];
+    unsigned short year;
     long offset;
     unsigned bytes;
     unsigned gain[2];
@@ -27,3 +28,6 @@ static inline unsigned tag_number(const unsigned char *s, unsigned n)
 }
 
 bool art_tile(const char *path, uint16_t *dst, unsigned x, unsigned y);
+
+enum { ALBUM_LABEL = 288 };
+void album_label(const TrackInfo *tags, char out[ALBUM_LABEL]);

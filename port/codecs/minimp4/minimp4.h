@@ -409,6 +409,7 @@ typedef struct MP4D_demux_tag
     {
         unsigned char *title;
         unsigned char *artist;
+        unsigned char *album_artist;
         unsigned char *album;
         unsigned char *year;
         unsigned char *comment;
@@ -3404,6 +3405,9 @@ broken_android_meta_hack:
             }
             break;
         case BOX_calb: ptag = &mp4->tag.album;   break;
+        case 0x61415254:
+            ptag = &mp4->tag.album_artist;
+            break; // aART
         case BOX_cART: ptag = &mp4->tag.artist;  break;
         case BOX_cnam: ptag = &mp4->tag.title;   break;
         case BOX_cday: ptag = &mp4->tag.year;    break;
@@ -4042,6 +4046,7 @@ void MP4D_close(MP4D_demux_t *mp4)
     FREE(mp4->track);
 #if MP4D_INFO_SUPPORTED
     FREE(mp4->tag.title);
+    FREE(mp4->tag.album_artist);
     FREE(mp4->tag.artist);
     FREE(mp4->tag.album);
     FREE(mp4->tag.year);

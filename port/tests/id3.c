@@ -5,7 +5,7 @@
 int main(void)
 {
     char dest[32];
-    assert(art_path("song.mp3", "jacket.bmp", dest, sizeof dest) && !strcmp(dest,"jacket.bmp"));
+    assert(art_path("song.mp3", "jacket.bmp", dest, sizeof dest) && !strcmp(dest, "jacket.bmp"));
     assert(art_path("/a/sub/song.mp3", "cover.jpg", dest, sizeof dest));
     assert(!strcmp(dest, "/a/sub/cover.jpg"));
     assert(!art_path("/a/sub/song.mp3", "cover.jpg", dest, strlen(dest)));
@@ -20,6 +20,17 @@ int main(void)
     assert(info.bytes == 3 && info.offset == 40);
     id3_scan(f, &info, false);
     assert(!info.bytes && !strcmp(info.title, "Hi"));
+    fclose(f);
+    unsigned char release[] = "ID3\002\0\0\0\0\0\036"
+                              "TAL\0\0\005\0HitsTP2\0\0\002\0ATYE\0\0\005\0"
+                              "2026";
+    release[9] = sizeof release - 11;
+    f = tmpfile();
+    assert(f && fwrite(release, 1, sizeof release - 1, f) == sizeof release - 1);
+    id3_scan(f, &info, false);
+    char label[ALBUM_LABEL];
+    album_label(&info, label);
+    assert(!strcmp(label, "Hits / A (2026)"));
     fclose(f);
     for (int v = 3; v <= 4; v++) {
         unsigned char ext[48] = {'I', 'D', '3', v, 0, 64};

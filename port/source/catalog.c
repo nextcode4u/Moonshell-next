@@ -11,7 +11,7 @@
 #define DATA ROOT "/albums.idx"
 #define OLD ROOT "/albums.old"
 #define TEMP ROOT "/albums.new"
-enum { MAGIC = 0x31434d4e };
+enum { OLD_MAGIC = 0x31434d4e, MAGIC = 0x32434d4e };
 static unsigned hash(const char *s)
 {
     unsigned x = 2166136261u;
@@ -55,12 +55,14 @@ static Song *find(Catalog *c, const char *path)
 static bool load(Catalog *c, FILE *f)
 {
     uint32_t h[3];
-    if (fread(h, 4, 3, f) != 3 || h[0] != MAGIC || h[1] > c->limit)
+    if (fread(h, 4, 3, f) != 3 || (h[0] != MAGIC && h[0] != OLD_MAGIC) || h[1] > c->limit)
         return false;
     c->serial = h[2];
+    if (h[0] == OLD_MAGIC)
+        c->dirty = true;
     for (unsigned i = 0; i < h[1]; i++) {
         uint32_t a[7];
-        char path[MEDIA_PATH], album[256];
+        char path[MEDIA_PATH], album[ALBUM_LABEL];
         if (fread(a, 4, 7, f) != 7 || !a[0] || a[0] >= sizeof path || !a[1] ||
             a[1] >= sizeof album || a[4] > c->serial || fread(path, 1, a[0], f) != a[0] ||
             fread(album, 1, a[1], f) != a[1])
@@ -72,7 +74,7 @@ static bool load(Catalog *c, FILE *f)
         Song *s = find(c, path);
         if (!s || s->album)
             return false;
-        s->size = a[2];
+        s->size = h[0] == OLD_MAGIC ? 0 : a[2];
         s->stamp = a[3];
         s->added = a[4];
         s->order = a[5];
@@ -127,9 +129,9 @@ bool catalog_visit(Catalog *c, const char *path, unsigned bytes)
     static TrackInfo tags;
     tags_read(path, &tags, false);
     c->parsed++;
-    char album[256];
+    char album[ALBUM_LABEL];
     if (tags.album[0])
-        snprintf(album, sizeof album, "%s", tags.album);
+        album_label(&tags, album);
     else {
         const char *end = strrchr(path, '/'), *s = end;
         if (s)
@@ -157,7 +159,7 @@ static bool owned(const char *path)
     if (!f)
         return errno == ENOENT;
     uint32_t magic;
-    bool ok = fread(&magic, 4, 1, f) && magic == MAGIC;
+    bool ok = fread(&magic, 4, 1, f) && (magic == MAGIC || magic == OLD_MAGIC);
     return !fclose(f) && ok;
 }
 bool catalog_finish(Catalog *c, bool persist)

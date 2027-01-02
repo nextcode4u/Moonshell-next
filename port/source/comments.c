@@ -107,8 +107,8 @@ static Byte *comments(Byte *p, unsigned n, TrackInfo *t, bool cover)
     at += 4;
     if (count > 4096)
         return NULL;
-    const char *tags[] = {"TITLE=", "ARTIST=", "ALBUM=", "GENRE="};
-    char *fields[] = {t->title, t->artist, t->album, t->genre};
+    const char *tags[] = {"TITLE=", "ARTIST=", "ALBUM=", "GENRE=", "ALBUMARTIST=", "ALBUM ARTIST="};
+    char *fields[] = {t->title, t->artist, t->album, t->genre, t->album_artist, t->album_artist};
     const char *gain_tags[] = {"REPLAYGAIN_TRACK_GAIN=", "REPLAYGAIN_ALBUM_GAIN=",
                                "REPLAYGAIN_TRACK_PEAK=", "REPLAYGAIN_ALBUM_PEAK="};
     double values[4] = {0};
@@ -120,7 +120,7 @@ static Byte *comments(Byte *p, unsigned n, TrackInfo *t, bool cover)
         at += 4;
         if (len > n - at)
             return NULL;
-        for (unsigned j = 0; j < 4; j++) {
+        for (unsigned j = 0; j < sizeof tags / sizeof tags[0]; j++) {
             unsigned k = strlen(tags[j]);
             if (len <= k || *fields[j] || strncasecmp((char *)p + at, tags[j], k))
                 continue;
@@ -138,6 +138,12 @@ static Byte *comments(Byte *p, unsigned n, TrackInfo *t, bool cover)
             unsigned k = strlen(gain_tags[j]);
             if (len > k && !strncasecmp((char *)p + at, gain_tags[j], k))
                 present[j] = parse_gain(p + at + k, len - k, &values[j], j < 2);
+        }
+        if (len >= 9 && (!strncasecmp((char *)p + at, "DATE=", 5) ||
+                         !strncasecmp((char *)p + at, "YEAR=", 5))) {
+            unsigned value = tag_number(p + at + 5, 4);
+            if (value >= 1000)
+                t->year = value;
         }
         if (len > 12 && !strncasecmp((char *)p + at, "TRACKNUMBER=", 12))
             t->number = tag_number(p + at + 12, len - 12);

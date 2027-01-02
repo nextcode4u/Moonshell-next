@@ -120,7 +120,11 @@ void id3_scan(FILE *f, TrackInfo *info, bool read_cover)
         bool genre = !(v22 ? memcmp(head, "TCO", 3) : memcmp(head, "TCON", 4));
         bool disc = !(v22 ? memcmp(head, "TPA", 3) : memcmp(head, "TPOS", 4));
         bool number = !(v22 ? memcmp(head, "TRK", 3) : memcmp(head, "TRCK", 4));
-        if ((disc || number || art || title || artist || album || genre) && (v22 || !head[9])) {
+        bool group = !(v22 ? memcmp(head, "TP2", 3) : memcmp(head, "TPE2", 4));
+        bool year =
+            v22 ? !memcmp(head, "TYE", 3) : (!memcmp(head, "TDRC", 4) || !memcmp(head, "TYER", 4));
+        if ((group || year || disc || number || art || title || artist || album || genre) &&
+            (v22 || !head[9])) {
             unsigned char prefix[512];
             unsigned n = len > sizeof(prefix) ? sizeof(prefix) : len;
             long pos = ftell(f);
@@ -128,11 +132,15 @@ void id3_scan(FILE *f, TrackInfo *info, bool read_cover)
                 return;
             if (art)
                 picture_frame(info, prefix, n, len, pos, v22);
-            else if (disc || number) {
+            else if (group)
+                text_frame(info->album_artist, prefix, n);
+            else if (year || disc || number) {
                 char text[128] = {0};
                 text_frame(text, prefix, n);
                 unsigned value = tag_number((const unsigned char *)text, strlen(text));
-                if (disc)
+                if (year)
+                    info->year = value >= 1000 && value <= 9999 ? value : 0;
+                else if (disc)
                     info->disc = value;
                 else
                     info->number = value;
@@ -161,4 +169,16 @@ bool art_path(const char *track, const char *leaf, char *out, size_t capacity)
     memcpy(out, track, prefix);
     strcpy(out + prefix, leaf);
     return true;
+}
+
+void album_label(const TrackInfo *t, char out[ALBUM_LABEL])
+{
+    const char *artist = *t->album_artist ? t->album_artist : t->artist;
+    if (!*t->album) {
+        *out = 0;
+        return;
+    }
+    int n = snprintf(out, ALBUM_LABEL, "%s%s%s", t->album, *artist ? " / " : "", artist);
+    if (t->year && n > 0 && n < ALBUM_LABEL)
+        snprintf(out + n, ALBUM_LABEL - n, " (%u)", t->year);
 }

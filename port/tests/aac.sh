@@ -11,7 +11,7 @@ cd "$dir"
 ffmpeg -v error -f lavfi -i 'anullsrc=r=32000:cl=stereo:d=3' -c:a aac raw.m4a
 ffmpeg -v error -f lavfi -i 'color=blue:size=24x24:d=1' -frames:v 1 -threads 1 test.png
 ffmpeg -v error -i raw.m4a -i test.png -map 0:a -map 1:v -c copy -disposition:v attached_pic \
-    -metadata title='Test title' -metadata artist='Audio test' tag.m4a
+    -metadata title='Test title' -metadata artist='Audio test' -metadata album_artist='Various' -metadata date=1997 tag.m4a
 ffmpeg -v error -f lavfi -i 'anullsrc=r=44100:cl=mono:d=3' -c:a aac -movflags +faststart mono.mp4
 head -c 32 tag.m4a > reject.m4a
 ffmpeg -v error -f lavfi -i testsrc2=size=160x120:rate=10:duration=3 -i raw.m4a -c:a copy -c:v mjpeg -threads 1 motion.mp4

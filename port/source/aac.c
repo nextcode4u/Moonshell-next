@@ -233,6 +233,13 @@ void aac_metadata(TrackInfo *out)
         snprintf(out->title, sizeof(out->title), "%s", aac.demux.tag.title);
     if (aac.demux.tag.artist)
         snprintf(out->artist, sizeof(out->artist), "%s", aac.demux.tag.artist);
+    if (aac.demux.tag.album_artist)
+        snprintf(out->album_artist, sizeof out->album_artist, "%s", aac.demux.tag.album_artist);
+    if (aac.demux.tag.year) {
+        unsigned value = tag_number(aac.demux.tag.year, 4);
+        if (value >= 1000)
+            out->year = value;
+    }
     if (aac.demux.tag.genre)
         snprintf(out->genre, sizeof out->genre, "%s", aac.demux.tag.genre);
     if (aac.demux.tag.album)

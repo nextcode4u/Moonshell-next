@@ -75,6 +75,7 @@ int main(int argc, char **argv)
         aac_metadata(&info);
         if (strstr(argv[i], "tag")) {
             assert(!strcmp(info.title, "Test title") && !strcmp(info.artist, "Audio test"));
+            assert(info.year == 1997 && !strcmp(info.album_artist, "Various"));
             assert(info.offset > 0 && info.bytes);
         }
         bool err = false;

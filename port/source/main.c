@@ -3922,8 +3922,11 @@ static void search_music(void)
                         read = true;
                         static TrackInfo tags;
                         tags_read(value, &tags, false);
+                        static char album[ALBUM_LABEL];
+                        if (field == 2)
+                            album_label(&tags, album);
                         value = field == 1   ? tags.artist
-                                : field == 2 ? tags.album
+                                : field == 2 ? album
                                 : field == 3 ? tags.genre
                                              : tags.title;
                         if (grouping)
