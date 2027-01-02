@@ -18,7 +18,7 @@ static struct {
     unsigned width, height, scale, fps, frames, hz, channels, start, end, samples, streams;
     Cursor audio, video;
     bool failed, xvid, mp3;
-    unsigned bps, pad, slot;
+    unsigned bps, pad;
 } a;
 static unsigned le16(const uint8_t *p) { return p[0] + 256 * p[1]; }
 static unsigned le32(const uint8_t *p) { return le16(p) + 65536u * le16(p + 2); }
@@ -272,7 +272,6 @@ bool avi_seek(FILE *f, unsigned sample)
     if (a.mp3 || sample < a.audio.number)
         a.audio = (Cursor){.next = a.start};
     a.video = (Cursor){.next = a.start};
-    a.slot = 0;
     if (a.mp3) {
         unsigned bytes = (uint64_t)sample * a.bps / a.hz;
         return avi_bytes(f, NULL, bytes) == bytes;
@@ -287,8 +286,6 @@ bool avi_draw(FILE *f, unsigned ms, uint16_t *dst, unsigned *pictures, unsigned 
 {
     if (a.failed)
         return false;
-    if (a.fps > VIDEO_DRAW_FPS * a.scale && !video_due(&a.slot, ms))
-        return true;
     uint64_t frame = (uint64_t)ms * a.fps / (1000 * a.scale);
     unsigned target = frame < a.frames ? (unsigned)frame : a.frames - 1;
     if (target < a.video.number)
@@ -369,9 +366,15 @@ bool mjpeg_draw(FILE *f, unsigned offset, unsigned n, unsigned width, unsigned h
         return false;
     uint8_t *src = malloc(n), *rgb = NULL;
     int w, h, ch;
-    if (src && read_at(f, offset, src, n) && src[0] == 255 && src[1] == 216 &&
-        stbi_info_from_memory(src, n, &w, &h, &ch) && w == (int)width && h == (int)height)
-        rgb = stbi_load_from_memory(src, n, &w, &h, &ch, 3);
+    if (src && read_at(f, offset, src, n) && src[0] == 255 && src[1] == 216) {
+        if (jpeg_frame420(src, n, dst, width, height)) {
+            free(src);
+            (*pictures)++;
+            return true;
+        }
+        if (stbi_info_from_memory(src, n, &w, &h, &ch) && w == (int)width && h == (int)height)
+            rgb = stbi_load_from_memory(src, n, &w, &h, &ch, 3);
+    }
     free(src);
     if (!rgb)
         return false;

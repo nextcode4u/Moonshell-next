@@ -22,3 +22,9 @@ ffmpeg -v error -y -i "$dir/overlimit.avi" -c copy "$dir/overlimit.mkv"
 "$dir/avi" "$dir/overlimit.mkv"
 ffmpeg -v error -y -f lavfi -i testsrc2=s=160x112:r=30:d=10 -f lavfi -i sine=f=406:r=24000:d=10 -c:v libvpx -g 10 -auto-alt-ref 0 -b:v 112k -threads 1 -c:a libopus -b:a 40k "$dir/fast30.webm"
 "$dir/avi" "$dir/fast30.webm"
+cc -std=c11 -O1 -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie tests/jpeg_frame.c -o "$dir/jpeg-frame"
+for size in 96x64 160x120 256x192 155x111; do
+    ffmpeg -v error -y -f lavfi -i "testsrc=size=$size" -frames:v 1 -threads 1 -pix_fmt yuvj420p "$dir/frame-$size.jpg"
+done
+ffmpeg -v error -y -f lavfi -i testsrc=size=128x96 -frames:v 1 -threads 1 -pix_fmt yuvj444p "$dir/frame-444.jpg"
+"$dir/jpeg-frame" "$dir"/frame-*.jpg

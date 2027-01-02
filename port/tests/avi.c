@@ -4,6 +4,7 @@
 #define STBI_NO_LINEAR
 #include "../stb/stb_image.h"
 #include "../source/avi.h"
+#include "../source/jpeg_frame.h"
 #include "../source/mkv.h"
 #include <assert.h>
 #include <string.h>
@@ -53,21 +54,21 @@ int main(int argc, char **argv)
             assert(mkv ? mkv_draw(f, ms, screen, &shown, &dropped)
                        : avi_draw(f, ms, screen, &shown, &dropped));
         }
-        assert(shown == 30 && dropped >= 85 && dropped <= 87);
+        assert(shown == 120 && !dropped);
         assert(mkv ? mkv_seek(0) : avi_seek(f, 0));
         assert(mkv ? mkv_draw(f, 0, screen, &shown, &dropped)
                    : avi_draw(f, 0, screen, &shown, &dropped));
-        assert(shown == 31);
+        assert(shown == 121);
         assert(mkv ? mkv_seek(0) : avi_seek(f, 0));
         assert(mkv ? mkv_draw(f, 1, screen, &shown, &dropped)
                    : avi_draw(f, 1, screen, &shown, &dropped));
-        assert(shown == 32);
+        assert(shown == 122);
         if (mkv)
             mkv_close();
         else
             avi_close();
         fclose(f);
-        puts("PASS 60 fps MJPEG, 30 presentations in two seconds and same-slot seek");
+        puts("PASS 60 fps MJPEG, 120 presentations in two seconds and repeated seek");
         return 0;
     }
     if (strstr(argv[1], "xvid.avi")) {

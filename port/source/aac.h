@@ -12,7 +12,7 @@ bool aac_seek(unsigned seconds);
 void aac_metadata(TrackInfo *out);
 typedef struct {
     unsigned number, width, height, offset, bytes, track, key;
-    bool avc, high_rate;
+    bool avc;
 } MovieSample;
 bool aac_picture(unsigned ms, MovieSample *out);
 const void *aac_parameter(unsigned track, bool pps, int *size);

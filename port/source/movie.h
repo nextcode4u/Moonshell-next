@@ -8,5 +8,5 @@ bool movie_update(unsigned milliseconds);
 void movie_close(void);
 bool movie_seek(int seconds);
 void movie_vblank(void);
-bool movie_catching_up(void);
+bool movie_wait_for_refresh(void);
 void movie_footer(uint16_t *panel, bool restore);

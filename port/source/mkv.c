@@ -27,8 +27,7 @@ typedef struct {
 } Track;
 static struct {
     Track video, audio;
-    bool vp8, opus, initialized, high_rate;
-    unsigned slot;
+    bool vp8, opus, initialized;
     vpx_codec_ctx_t context;
     OpusDecoder *decoder;
     unsigned skip, padding, decoded, ready, used;
@@ -252,8 +251,6 @@ static bool cluster(FILE *f, Element c)
                 if (ms < prev + 1000 / VIDEO_INPUT_FPS ||
                     ms - m.video.packets[0].at < m.video.count * 1000 / VIDEO_INPUT_FPS)
                     return false;
-                if (ms < prev + 1000 / VIDEO_DRAW_FPS)
-                    m.high_rate = true;
             }
             if (p.size > 98304 || (!m.video.count && ms > 80) || !append(&m.video, p))
                 return false;
@@ -381,7 +378,7 @@ bool mkv_seek(unsigned frame)
         m.decoded = locate(&m.audio, frame + m.skip > 1920 ? frame + m.skip - 1920 : 0);
     }
     m.pos = frame;
-    m.last = m.slot = 0;
+    m.last = 0;
     return true;
 }
 unsigned mkv_read(FILE *f, int16_t *dst, unsigned frames)
@@ -445,8 +442,6 @@ unsigned mkv_read(FILE *f, int16_t *dst, unsigned frames)
 }
 bool mkv_draw(FILE *f, unsigned ms, uint16_t *dst, unsigned *pictures, unsigned *skipped)
 {
-    if (m.high_rate && !video_due(&m.slot, ms))
-        return true;
     unsigned i = locate(&m.video, ms);
     if (i + 1 == m.last)
         return true;

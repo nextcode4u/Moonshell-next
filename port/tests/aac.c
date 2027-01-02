@@ -52,16 +52,16 @@ int main(int argc, char **argv)
         MovieSample jpg;
         if (strstr(argv[i], "fast30")) {
             assert(media.advice && !strcmp(media.advice, "Auto frame skip"));
-            assert(aac_picture(1000, &jpg) && jpg.high_rate && jpg.number == 30);
+            assert(aac_picture(1000, &jpg) && jpg.number == 30);
             FILE *v = fopen(argv[i], "rb");
             static uint16_t screen[49152];
             unsigned shown = 0, skipped = 0;
             assert(v);
-            for (unsigned ms = 0; ms < 3000; ms += 67) {
+            for (unsigned ms = 0; ms < 3000; ms += 10) {
                 assert(aac_picture(ms, &jpg) && jpg.avc);
                 assert(avc_draw(v, &jpg, screen, &shown, &skipped));
             }
-            assert(shown - skipped == 45 && skipped);
+            assert(shown == 90 && !skipped);
             avc_close();
             fclose(v);
         } else if (strstr(argv[i], "baseline")) {

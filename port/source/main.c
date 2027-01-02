@@ -5630,11 +5630,10 @@ int main(int argc, char **argv)
         for (;;) {
             // A skipped reference picture needs no display refresh. Poll input
             // and service sound before advancing the next overdue picture.
-            if (mode != VIDEO || paused || !movie_catching_up()) {
+            if (mode != VIDEO || paused || movie_wait_for_refresh())
                 swiWaitForVBlank();
-                if (mode == VIDEO)
-                    movie_vblank();
-            }
+            if (mode == VIDEO)
+                movie_vblank();
             scanKeys();
             if (sample_tick % 60 == 0)
                 file_clock();

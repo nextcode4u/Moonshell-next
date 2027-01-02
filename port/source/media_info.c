@@ -134,7 +134,7 @@ check:
              (m->width > 256 || m->height > 192))
         m->advice = "Over 256x192";
     else if (!m->advice && m->video && strcmp(m->video, "FVDS") && strcmp(m->video, "MPEG") &&
-             m->fps10 > 10 * VIDEO_DRAW_FPS && m->channels <= 2)
+             m->fps10 > 10 * VIDEO_GUIDE_FPS && m->channels <= 2)
         m->advice = m->fps10 > 10 * VIDEO_INPUT_FPS ? "Over 60 fps" : "Auto frame skip";
     else if (m->channels > 2)
         m->advice = "Only mono and stereo";

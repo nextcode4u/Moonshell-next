@@ -24,6 +24,7 @@
 #define STBI_MAX_DIMENSIONS 8192
 #include "../stb/stb_image.h"
 #include "jpeg_preview.h"
+#include "jpeg_frame.h"
 
 static unsigned char *pixels;
 static int width, height, bg, left, top;

@@ -286,9 +286,7 @@ bool aac_picture(unsigned ms, MovieSample *out)
                              size,
                              i,
                              avc ? MP4D_nearest_sync_frame(&aac.demux, i, lo) : lo,
-                             avc,
-                             (uint64_t)(t->duration_lo / t->sample_count) * VIDEO_DRAW_FPS <
-                                 t->timescale};
+                             avc};
         return true;
     }
     return false;
