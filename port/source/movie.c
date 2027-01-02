@@ -284,6 +284,10 @@ static bool advance(unsigned target, bool seeking)
         }
         case STATE_SLICE:
         case STATE_END:
+            // The MPEG pipeline may decode two pictures before the first
+            // page flip. Refill between them and before the initial conversion.
+            if (!index_frame && !seeking && !paused && !movie_service())
+                return false;
             if (info->display_fbuf && info->sequence) {
                 if (seeking) {
                     if (index_frame == target)
