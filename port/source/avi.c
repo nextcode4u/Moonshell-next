@@ -292,7 +292,8 @@ bool avi_draw(FILE *f, unsigned ms, uint16_t *dst, unsigned *pictures, unsigned 
         return true;
 #ifdef MOONSHELL_NEXT
     if (a.xvid) {
-        if (!a.video.number && target) {
+        bool restarting = !a.video.number;
+        if (restarting && target) {
             // Refresh the VOL header before decoding from the previous I picture.
             if (!xv_open(a.height) || !next_packet(f, &a.video, false))
                 return false;
@@ -303,7 +304,7 @@ bool avi_draw(FILE *f, unsigned ms, uint16_t *dst, unsigned *pictures, unsigned 
         }
         // When far behind, jump to the newest independent frame if available.
         // Otherwise keep all reference pictures, omitting their RGB conversion.
-        if (target > a.video.number && (a.video.number == 1 || target >= a.video.number + 5)) {
+        if (target > a.video.number && (restarting || target >= a.video.number + 2)) {
             unsigned prior_number = a.video.number;
             Cursor scan = a.video;
             while (scan.number <= target) {
@@ -326,6 +327,11 @@ bool avi_draw(FILE *f, unsigned ms, uint16_t *dst, unsigned *pictures, unsigned 
             }
             *dropped += a.video.number - prior_number;
         }
+        // A reference one frame behind can still be displayed instead of
+        // throwing it away. Limit that allowance to 50 ms and seek exactly.
+        if (!restarting && a.fps >= 20 * a.scale && target > a.video.number &&
+            target + 1 < a.frames)
+            target--;
         while (a.video.number <= target) {
             if (!next_packet(f, &a.video, false))
                 return false;
