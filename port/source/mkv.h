@@ -1,4 +1,6 @@
 #pragma once
+#include <stdbool.h>
+extern bool mkv_cancelled;
 #include "launch.h"
 bool mkv_open(FILE *f);
 void mkv_close(void);

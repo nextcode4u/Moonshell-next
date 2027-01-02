@@ -10,6 +10,7 @@
 #include "mkv.h"
 #include "aac.h"
 #include "avc.h"
+MediaIssue movie_issue;
 static bool fast, avi, mp4, mkv;
 static unsigned next_jpeg;
 #include "dpg_clock.h"
@@ -134,6 +135,7 @@ void movie_close(void)
 bool movie_open(const char *path)
 {
     uint32_t h[9];
+    movie_issue = ISSUE_READ;
     file = fopen(path, "rb");
     if (!file)
         return false;
@@ -144,18 +146,23 @@ bool movie_open(const char *path)
         goto display;
     }
     if (ext && (!strcasecmp(ext,".mkv")||!strcasecmp(ext,".webm"))) {
-        if (!mkv_open(file))
+        if (!mkv_open(file)) {
+            movie_issue = mkv_cancelled ? ISSUE_CANCEL : ISSUE_MKV;
             goto fail;
+        }
         mkv = true;
         goto display;
     }
     if (ext && !strcasecmp(ext, ".avi")) {
-        if (!avi_open(file))
+        if (!avi_open(file)) {
+            movie_issue = avi_issue;
             goto fail;
+        }
         avi = true;
         goto display;
     }
     if (ext && !strcasecmp(ext, ".fv")) {
+        movie_issue = ISSUE_FV;
         if (!fv_open(file))
             goto fail;
         fast = true;
@@ -165,6 +172,7 @@ bool movie_open(const char *path)
         goto fail;
     long size = ftell(file);
     rewind(file);
+    movie_issue = ISSUE_DPG;
     if (size < 36 || fread(h, 1, sizeof(h), file) != sizeof(h) || h[0] < 0x30475044 ||
         h[0] > 0x34475044 || (h[0] & 0xffffff) != 0x475044 || !h[1] || !h[2] || h[2] > 60 * 256 ||
         h[5] < 36 || !h[6] || h[5] > size || h[6] > size - h[5] || h[7] < h[5] + h[6] ||
@@ -186,6 +194,7 @@ bool movie_open(const char *path)
     flushed = false;
     left = h[8];
     index_frame = 0;
+    movie_issue = ISSUE_MEMORY;
     mpeg2_malloc_hooks(movie_alloc, movie_free);
     if (setjmp(oom))
         goto fail;
@@ -193,6 +202,7 @@ bool movie_open(const char *path)
     if (!codec)
         goto fail;
 display:
+    movie_issue = ISSUE_NONE;
     videoSetMode(MODE_5_2D);
     bgHide(0);
     saved_bank_b = VRAM_B_CR;
@@ -207,6 +217,8 @@ display:
     screen = pages[1];
     return true;
 fail:
+    if (ferror(file))
+        movie_issue = ISSUE_READ;
     movie_close();
     return false;
 }
@@ -217,6 +229,7 @@ static bool advance(unsigned target, bool seeking)
         return true;
     if (setjmp(oom)) {
         codec = NULL;
+        movie_issue = ISSUE_MEMORY;
         return false;
     }
     const mpeg2_info_t *info = mpeg2_info(codec);
@@ -244,10 +257,17 @@ static bool advance(unsigned target, bool seeking)
         case STATE_SEQUENCE:
         case STATE_SEQUENCE_REPEATED: {
             const mpeg2_sequence_t *s = info->sequence;
-            if (!s || !s->width || !s->height || s->width > 256 || s->height > 192 ||
+            if (s && (s->width > 256 || s->height > 192)) {
+                movie_issue = ISSUE_SIZE;
+                return false;
+            }
+            if (s && (s->chroma_width * 2 != s->width || s->chroma_height * 2 != s->height)) {
+                movie_issue = ISSUE_CHROMA;
+                return false;
+            }
+            if (!s || !s->width || !s->height ||
                 !s->picture_width || !s->picture_height || s->picture_width > s->width ||
-                s->picture_height > s->height || s->chroma_width * 2 != s->width ||
-                s->chroma_height * 2 != s->height)
+                s->picture_height > s->height)
                 return false;
             break;
         }
@@ -316,7 +336,11 @@ static bool decode_picture(unsigned milliseconds)
 bool movie_update(unsigned milliseconds)
 {
     unsigned pictures = timing.pictures, drops = timing.skipped;
+    movie_issue = ISSUE_NONE;
     bool ok = decode_picture(milliseconds);
+    if (!ok && movie_issue == ISSUE_NONE)
+        movie_issue = ferror(file) ? ISSUE_READ : avi ? ISSUE_AVI_FRAME : mkv ? ISSUE_MKV_FRAME
+                      : fast ? ISSUE_FV_FRAME : mp4 ? ISSUE_MP4_FRAME : ISSUE_DPG_FRAME;
     // DPG marks ready in present(), including while stepping through a seek.
     // FV can reconstruct a reference without copying it to the display.
     if (ok && timing.pictures != pictures &&

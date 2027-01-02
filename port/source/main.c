@@ -7,6 +7,7 @@
 #include <strings.h>
 #include <string.h>
 #include "folder.h"
+#include "issue_text.h"
 #include "filters.h"
 #include "hidden.h"
 #include "listing.h"
@@ -128,6 +129,13 @@ static void restore_top(void)
     skin_draw(wall, false, -1);
 }
 static const char *notice;
+static const char *issue_notice;
+static const char *problem(MediaIssue id)
+{
+    const char *text = issue_text(id, prefs.language);
+    issue_notice = id == ISSUE_CANCEL ? NULL : text;
+    return text;
+}
 static const char *skipped_page(unsigned index)
 {
     static char detail[96];
@@ -755,7 +763,7 @@ static bool show_file_error(void)
                                    UI_BAD_PHOTO, UI_BAD_TEXT, UI_BAD_SKIN, UI_FULL, UI_FAILED};
     if (!notice)
         return false;
-    bool error = false;
+    bool error = notice == issue_notice;
     for (unsigned i = 0; i < sizeof errors / sizeof *errors; i++)
         if (notice == tr(errors[i]))
             error = true;
@@ -1787,7 +1795,7 @@ static void open_item_at(unsigned image_zoom)
     if (item.kind == VIDEO) {
         if (!movie_open(item.name)) {
             restore_top();
-            notice = tr(UI_BAD_VIDEO);
+            notice = problem(movie_issue);
             return;
         }
         subtitles = subtitle_open(item.name);
@@ -6010,7 +6018,7 @@ int main(int argc, char **argv)
                 if (!playing || ((!paused || !timing.pictures) &&
                                  !movie_update(clock > 0 ? (unsigned)clock : 0))) {
                     completed = !playing && !audio_error;
-                    notice = playing ? tr(UI_BAD_VIDEO) : audio_error;
+                    notice = playing && !audio_error ? problem(movie_issue) : audio_error;
                     if (!chapter_stop && !playing && !audio_error && mixed && play_order() != ONCE)
                         skip(1, false);
                     else

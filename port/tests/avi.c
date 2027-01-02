@@ -8,13 +8,41 @@
 #include <assert.h>
 #include <string.h>
 static uint16_t screen[49152];
+static void bad_header(FILE *f, const char *chunk, unsigned field, unsigned value,
+                       MediaIssue expected)
+{
+    unsigned char buf[4096];
+    rewind(f);
+    assert(fread(buf, 1, sizeof buf, f) == sizeof buf);
+    unsigned i = 0;
+    while (i + 64 < sizeof buf && memcmp(buf + i, chunk, 4))
+        i++;
+    assert(i + 64 < sizeof buf);
+    long offset = i + 8 + field;
+    assert(!fseek(f, offset, SEEK_SET));
+    for (unsigned j = 0; j < 4; j++)
+        assert(fputc((value >> (8 * j)) & 255, f) != EOF);
+    rewind(f);
+    assert(!avi_open(f) && avi_issue == expected);
+    avi_close();
+    assert(avi_issue == expected);
+    assert(!fseek(f, offset, SEEK_SET) && fwrite(buf + offset, 1, 4, f) == 4);
+    rewind(f);
+}
 int main(int argc, char **argv)
 {
     unsigned shown = 0, dropped = 0;
     assert(argc == 2);
-    FILE *f = fopen(argv[1], "rb");
+    FILE *f = fopen(argv[1], strstr(argv[1], "xvid.avi") ? "r+b" : "rb");
     if (strstr(argv[1], "xvid.avi")) {
-        assert(f && avi_open(f) && avi_mp3() && avi_rate() == 32000);
+        assert(f);
+        bad_header(f, "strh", 24, 99999999, ISSUE_RATE);
+        bad_header(f, "strh", 0, 0, ISSUE_ORDER);
+        bad_header(f, "strf", 4, 160, ISSUE_XWIDTH);
+        bad_header(f, "strf", 8, 145, ISSUE_XHEIGHT);
+        bad_header(f, "strf", 16, 0, ISSUE_CODEC);
+        bad_header(f, "RIFF", 0, 0, ISSUE_AVI);
+        assert(avi_open(f) && avi_issue == ISSUE_NONE && avi_mp3() && avi_rate() == 32000);
         FILE *ref = fopen("reference.mp3", "rb");
         assert(ref);
         unsigned char a[901], b[901];

@@ -41,6 +41,12 @@ static bool chunk(FILE *f, unsigned *next, unsigned end, Chunk *c)
     *next = c->pos + c->size + (c->size & 1);
     return *next <= end;
 }
+MediaIssue avi_issue;
+static bool reject(MediaIssue issue)
+{
+    avi_issue = issue;
+    return false;
+}
 static bool streams(FILE *f, unsigned at, unsigned end)
 {
     Chunk c;
@@ -55,7 +61,7 @@ static bool streams(FILE *f, unsigned at, unsigned end)
         if (memcmp(b, "strl", 4))
             continue;
         if (a.streams >= 2)
-            return false;
+            return reject(ISSUE_TRACKS);
         bool audio = a.streams++, header = false, format = false;
         unsigned sub = c.pos + 4, limit = c.pos + c.size;
         while (sub < limit) {
@@ -63,17 +69,20 @@ static bool streams(FILE *f, unsigned at, unsigned end)
             if (!chunk(f, &sub, limit, &s))
                 return false;
             if (!memcmp(s.tag, "strh", 4)) {
-                if (header || s.size < 48 || !read_at(f, s.pos, b, 48) ||
-                    memcmp(b, audio ? "auds" : "vids", 4) || le32(b + 28))
+                if (header || s.size < 48 || !read_at(f, s.pos, b, 48) || le32(b + 28))
                     return false;
+                if (memcmp(b, audio ? "auds" : "vids", 4))
+                    return reject(audio ? ISSUE_SOUND : ISSUE_ORDER);
                 header = true;
                 if (!audio) {
                     a.scale = le32(b + 20);
                     a.fps = le32(b + 24);
                     a.frames = le32(b + 32);
-                    if (!a.scale || a.scale > 1000000 || a.fps < a.scale || a.fps > 15 * a.scale ||
+                    if (!a.scale || a.scale > 1000000 ||
                         !a.frames || a.frames > 1000000)
                         return false;
+                    if (a.fps < a.scale || a.fps > 15 * a.scale)
+                        return reject(ISSUE_RATE);
                 }
             } else if (!memcmp(s.tag, "strf", 4)) {
                 unsigned need = audio ? 16 : 40;
@@ -83,29 +92,35 @@ static bool streams(FILE *f, unsigned at, unsigned end)
                 if (audio) {
                     a.hz = le32(b + 4);
                     a.channels = le16(b + 2);
-                    if (le16(b) == 0x55 && a.hz >= 8000 && a.hz <= 48000 && a.channels &&
-                        a.channels <= 2) {
+                    if (!a.channels || a.channels > 2)
+                        return reject(ISSUE_CHANNEL);
+                    if (a.hz < 8000 || a.hz > 48000)
+                        return reject(ISSUE_HZ);
+                    if (le16(b) == 0x55) {
                         a.bps = le32(b + 8);
                         a.mp3 = true;
                         if (!a.bps || a.bps > 64000)
-                            return false;
+                            return reject(ISSUE_MP3);
                         continue;
                     }
-                    if (le16(b) != 1 || le16(b + 14) != 16 || !a.channels || a.channels > 2 ||
-                        le16(b + 12) != 2 * a.channels || a.hz < 8000 || a.hz > 48000)
-                        return false;
+                    if (le16(b) != 1 || le16(b + 14) != 16 ||
+                        le16(b + 12) != 2 * a.channels)
+                        return reject(ISSUE_SOUND);
                 } else {
                     a.width = le32(b + 4);
                     a.height = le32(b + 8);
                     if (!memcmp(b + 16, "XVID", 4) || !memcmp(b + 16, "xvid", 4)) {
-                        if (a.width != 256 || !a.height || a.height > 192 || a.height % 16)
-                            return false;
+                        if (a.width != 256)
+                            return reject(ISSUE_XWIDTH);
+                        if (!a.height || a.height > 192 || a.height % 16)
+                            return reject(ISSUE_XHEIGHT);
                         a.xvid = true;
                         continue;
                     }
-                    if (memcmp(b + 16, "MJPG", 4) || !a.width || !a.height || a.width > 256 ||
-                        a.height > 192)
-                        return false;
+                    if (memcmp(b + 16, "MJPG", 4))
+                        return reject(ISSUE_CODEC);
+                    if (!a.width || !a.height || a.width > 256 || a.height > 192)
+                        return reject(ISSUE_SIZE);
                 }
             }
         }
@@ -128,6 +143,7 @@ unsigned avi_length(void) { return a.samples; }
 bool avi_open(FILE *f)
 {
     avi_close();
+    avi_issue = ISSUE_AVI;
     if (fseek(f, 0, SEEK_END))
         return false;
     long bytes = ftell(f);
@@ -163,8 +179,9 @@ bool avi_open(FILE *f)
         return false;
 #ifdef MOONSHELL_NEXT
     if (a.xvid && !xv_open(a.height))
-        return false;
+        return reject(ISSUE_XVID);
 #endif
+    avi_issue = ISSUE_NONE;
     a.samples = n;
     return true;
 }

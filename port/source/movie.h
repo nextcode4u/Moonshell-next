@@ -1,4 +1,6 @@
 #pragma once
+#include "issue.h"
+extern MediaIssue movie_issue;
 #include <stdbool.h>
 #include <stdint.h>
 bool movie_open(const char *path);

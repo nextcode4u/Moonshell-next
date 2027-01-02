@@ -60,11 +60,14 @@ static bool vint(FILE *f, unsigned end, bool id, uint64_t *out)
     *out = x;
     return true;
 }
+bool mkv_cancelled;
 static bool element(FILE *f, unsigned *at, unsigned end, Element *e)
 {
 #ifdef MOONSHELL_NEXT
-    if (!(REG_KEYINPUT & KEY_B))
+    if (!(REG_KEYINPUT & KEY_B)) {
+        mkv_cancelled = true;
         return false;
+    }
 #endif
     uint64_t id, n;
     if (fseek(f, *at, SEEK_SET) || !vint(f, end, true, &id) || !vint(f, end, false, &n))
@@ -334,6 +337,7 @@ void mkv_close(void)
 bool mkv_open(FILE *f)
 {
     mkv_close();
+    mkv_cancelled = false;
     if (fseek(f, 0, SEEK_END))
         return false;
     long bytes = ftell(f);

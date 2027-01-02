@@ -1,4 +1,6 @@
 #pragma once
+#include "issue.h"
+extern MediaIssue avi_issue;
 #include "launch.h"
 bool avi_open(FILE *f);
 void avi_close(void);
