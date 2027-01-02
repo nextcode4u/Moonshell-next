@@ -1,4 +1,5 @@
 #include "xvid_video.h"
+#include "avi.h"
 #include "../codecs/xvid/xvid.h"
 #include <stdlib.h>
 #include <string.h>
@@ -35,8 +36,7 @@ bool xv_open(unsigned height)
 }
 bool xv_frame(FILE *f, unsigned offset, unsigned size, uint16_t *screen)
 {
-    if (!handle || size < 5 || size > 65536 || fseek(f, offset, SEEK_SET) ||
-        fread(buffer, 1, size, f) != size)
+    if (!handle || size < 5 || size > 65536 || !avi_read_at(f, offset, buffer, size))
         return false;
     memset(buffer + size, 0, 256);
     // Only a single I or P picture per packet. B-frames require reordering.

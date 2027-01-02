@@ -96,6 +96,21 @@ int main(int argc, char **argv)
         bad_header(f, "strf", 16, 0, ISSUE_CODEC);
         bad_header(f, "RIFF", 0, 0, ISSUE_AVI);
         assert(avi_open(f) && avi_issue == ISSUE_NONE && avi_mp3() && avi_rate() == 32000);
+        // Alternate between the two AVI handles and force both page eviction
+        // and reads spanning multiple page boundaries.
+        FILE *second = fopen(argv[1], "rb");
+        assert(second);
+        static unsigned char expected[35000], actual[35000];
+        const unsigned offsets[] = {16381, 49150, 16400, 16383, 65533, 16381};
+        for (unsigned i = 0; i < sizeof offsets / sizeof offsets[0]; i++) {
+            unsigned at = offsets[i];
+            unsigned size = i == 0 ? sizeof actual : 512;
+            assert(!fseek(second, at, SEEK_SET));
+            assert(fread(expected, 1, size, second) == size);
+            assert(avi_read_at(i % 2 ? f : second, at, actual, size));
+            assert(!memcmp(actual, expected, size));
+        }
+        fclose(second);
         FILE *ref = fopen("reference.mp3", "rb");
         assert(ref);
         unsigned char a[901], b[901];

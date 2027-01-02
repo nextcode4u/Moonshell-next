@@ -14,7 +14,14 @@
 typedef struct {
     unsigned next, number, left;
 } Cursor;
+enum { AVI_PAGE = 16384 };
+typedef struct {
+    unsigned start, size;
+    uint8_t data[AVI_PAGE];
+} AviPage;
 static struct {
+    AviPage *pages;
+    unsigned recent;
     unsigned width, height, scale, fps, frames, hz, channels, start, end, samples, streams;
     Cursor audio, video;
     bool failed, xvid, mp3;
@@ -26,6 +33,42 @@ static bool read_at(FILE *f, unsigned at, void *buf, unsigned size)
 {
     return !fseek(f, at, SEEK_SET) && fread(buf, 1, size, f) == size;
 }
+// The two FILE handles refer to the same AVI. Keep the current and
+// previous interleaved pages so audio refills don't evict the next picture.
+bool avi_read_at(FILE *f, unsigned at, void *buf, unsigned size)
+{
+    if (!a.pages || at < a.start || at >= a.end || size > a.end - at)
+        return read_at(f, at, buf, size);
+    uint8_t *out = buf;
+    while (size) {
+        unsigned base = at & ~(AVI_PAGE - 1u);
+        unsigned index = a.recent;
+        AviPage *page = &a.pages[index];
+        if (!page->size || page->start != base) {
+            index ^= 1;
+            page = &a.pages[index];
+            if (!page->size || page->start != base) {
+                unsigned n = a.end - base;
+                if (n > AVI_PAGE)
+                    n = AVI_PAGE;
+                page->size = 0;
+                if (!read_at(f, base, page->data, n))
+                    return read_at(f, at, out, size);
+                page->start = base;
+                page->size = n;
+            }
+        }
+        a.recent = index;
+        unsigned n = page->size - (at - base);
+        if (n > size)
+            n = size;
+        memcpy(out, page->data + (at - base), n);
+        out += n;
+        at += n;
+        size -= n;
+    }
+    return true;
+}
 typedef struct {
     uint8_t tag[4];
     unsigned pos, size;
@@ -33,7 +76,7 @@ typedef struct {
 static bool chunk(FILE *f, unsigned *next, unsigned end, Chunk *c)
 {
     uint8_t h[8];
-    if (*next > end || end - *next < 8 || !read_at(f, *next, h, 8))
+    if (*next > end || end - *next < 8 || !avi_read_at(f, *next, h, 8))
         return false;
     memcpy(c->tag, h, 4);
     c->pos = *next + 8;
@@ -137,6 +180,7 @@ void avi_close(void)
     if (a.xvid)
         xv_close();
 #endif
+    free(a.pages);
     memset(&a, 0, sizeof a);
 }
 bool avi_mp3(void) { return a.mp3; }
@@ -184,6 +228,8 @@ bool avi_open(FILE *f)
         return reject(ISSUE_XVID);
 #endif
     avi_issue = ISSUE_NONE;
+    if (a.xvid)
+        a.pages = calloc(2, sizeof(AviPage));
     a.samples = n;
     return true;
 }
@@ -217,7 +263,7 @@ unsigned avi_bytes(FILE *f, uint8_t *dst, unsigned count)
         if (n > a.audio.left)
             n = a.audio.left;
         if (dst) {
-            if (!read_at(f, a.audio.next - a.audio.left - a.pad, dst, n))
+            if (!avi_read_at(f, a.audio.next - a.audio.left - a.pad, dst, n))
                 break;
             dst += n;
         }
@@ -235,7 +281,7 @@ static bool advance_audio(FILE *f, int16_t *dst, unsigned count)
         if (n > count)
             n = count;
         if (dst) {
-            if (!read_at(f, a.audio.next - a.audio.left, dst, n * stride))
+            if (!avi_read_at(f, a.audio.next - a.audio.left, dst, n * stride))
                 return false;
             if (a.channels == 1)
                 for (unsigned i = n; i > 0; i--) {
@@ -316,7 +362,7 @@ bool avi_draw(FILE *f, unsigned ms, uint16_t *dst, unsigned *pictures, unsigned 
                 unsigned len = scan.left;
                 uint8_t h[256];
                 unsigned bytes = len < sizeof h ? len : sizeof h;
-                if (bytes && !read_at(f, scan.next - len - (len & 1), h, bytes))
+                if (bytes && !avi_read_at(f, scan.next - len - (len & 1), h, bytes))
                     return false;
                 for (unsigned i = 0; i + 4 < bytes; i++)
                     if (!memcmp(h + i, "\0\0\1\xb6", 4) && h[i + 4] < 64) {
