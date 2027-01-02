@@ -5576,6 +5576,8 @@ int main(int argc, char **argv)
         uint64_t idle_since = systemCounterGetTicks();
         for (;;) {
             swiWaitForVBlank();
+            if (mode == VIDEO)
+                movie_vblank();
             scanKeys();
             if (sample_tick % 60 == 0)
                 file_clock();

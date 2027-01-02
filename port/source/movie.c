@@ -57,11 +57,29 @@ static unsigned left, fps, frames, index_frame;
 static bool flushed;
 static unsigned char buffer[8192];
 static u16 *screen;
+static u16 *pages[2];
+static int video_bg = -1;
+static uint8_t saved_bank_b;
+static unsigned back_page;
+static bool ready;
+
+// Present only complete pictures at the start of VBlank. The decoder can
+// spend multiple scanouts on a frame without exposing its intermediate writes.
+void movie_vblank(void)
+{
+    if (video_bg < 0 || !ready)
+        return;
+    bgSetMapBase(video_bg, back_page * 8);
+    back_page ^= 1;
+    screen = pages[back_page];
+    ready = false;
+}
 
 static int clamp(int n) { return n < 0 ? 0 : n > 255 ? 31 : n >> 3; }
 
 static void present(const mpeg2_info_t *info)
 {
+    ready = true;
     stack_sample();
     const mpeg2_sequence_t *seq = info->sequence;
     unsigned w = seq->picture_width, h = seq->picture_height;
@@ -83,6 +101,12 @@ static void present(const mpeg2_info_t *info)
 
 void movie_close(void)
 {
+    if (video_bg >= 0) {
+        bgHide(video_bg);
+        VRAM_B_CR = saved_bank_b;
+        video_bg = -1;
+        ready = false;
+    }
     if (fast)
         fv_close();
     avc_close();
@@ -170,8 +194,16 @@ bool movie_open(const char *path)
 display:
     videoSetMode(MODE_5_2D);
     bgHide(0);
-    screen = bgGetGfxPtr(bgInit(2, BgType_Bmp16, BgSize_B16_256x256, 0, 0));
-    dmaFillHalfWords(0, screen, 256 * 192 * 2);
+    saved_bank_b = VRAM_B_CR;
+    vramSetBankB(VRAM_B_MAIN_BG_0x06020000);
+    video_bg = bgInit(2, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
+    pages[0] = bgGetGfxPtr(video_bg);
+    pages[1] = pages[0] + 256 * 256;
+    dmaFillHalfWords(0, pages[0], 256 * 192 * 2);
+    dmaFillHalfWords(0, pages[1], 256 * 192 * 2);
+    ready = false;
+    back_page = 1;
+    screen = pages[1];
     return true;
 fail:
     movie_close();
@@ -248,7 +280,7 @@ static bool advance(unsigned target, bool seeking)
     return true;
 }
 
-bool movie_update(unsigned milliseconds)
+static bool decode_picture(unsigned milliseconds)
 {
     if (mp4) {
         MovieSample j;
@@ -273,6 +305,18 @@ bool movie_update(unsigned milliseconds)
     if (target >= frames)
         target = frames - 1;
     return advance(target, false);
+}
+
+bool movie_update(unsigned milliseconds)
+{
+    unsigned pictures = timing.pictures, drops = timing.skipped;
+    bool ok = decode_picture(milliseconds);
+    // DPG marks ready in present(), including while stepping through a seek.
+    // FV can reconstruct a reference without copying it to the display.
+    if (ok && timing.pictures != pictures &&
+        (mp4 || mkv || avi || (fast && drops == timing.skipped)))
+        ready = true;
+    return ok;
 }
 
 bool movie_service(void)
