@@ -930,7 +930,12 @@ bool audio_update(void)
     METER(update_us, before);
     if (ahead && !paused && !eof && !audio_error && !final_block)
         ahead_fill(ahead, read_pcm);
-    return drained < stream.buffer_length;
+    return !audio_finished();
+}
+
+bool audio_finished(void)
+{
+    return drained >= stream.buffer_length;
 }
 
 unsigned audio_milliseconds(void)

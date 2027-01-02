@@ -6049,6 +6049,10 @@ int main(int argc, char **argv)
                 int64_t clock = (int64_t)audio_milliseconds() - video_delay;
                 if (!playing || ((!paused || !timing.pictures) &&
                                  !movie_update(clock > 0 ? (unsigned)clock : 0))) {
+                    // Catch-up decoding can drain the remaining audio inside
+                    // movie_service after the initial update succeeded.
+                    if (playing && audio_finished())
+                        playing = false;
                     completed = !playing && !audio_error;
                     notice = playing && !audio_error && movie_issue != ISSUE_CANCEL
                                  ? problem(movie_issue) : audio_error;

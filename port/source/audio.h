@@ -3,6 +3,7 @@
 bool audio_open(const char *path);
 void audio_close(void);
 bool audio_update(void);
+bool audio_finished(void);
 void audio_pause(void);
 void audio_seek(int seconds);
 void audio_volume(int delta);
