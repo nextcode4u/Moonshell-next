@@ -76,7 +76,7 @@ bool movie_wait_for_refresh(void)
     return line < 192 || line >= 260;
 }
 
-// Present only complete pictures at the start of VBlank. The decoder can
+// Present only complete pictures during VBlank. The decoder can
 // spend multiple scanouts on a frame without exposing its intermediate writes.
 void movie_vblank(void)
 {

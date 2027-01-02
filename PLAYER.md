@@ -313,7 +313,7 @@ With a compatible skin, the music buttons run from previous, pause or resume, ne
 | WebM | VP8, one visible picture per block | Opus |
 | MKV | VP8 or MJPEG | Opus or little-endian 16-bit PCM |
 
-Use constant frame rate and at most 256×192. AVI, MP4, MKV and WebM can try sources up to 60 fps. Above 15 fps, the player follows the audio clock and shows up to 15 pictures per second. It skips extra MJPEG pictures and decodes reference pictures where needed. For smoother playback on an original DS, try 10–12 fps and frequent keyframes. Higher rates can still cause stutter or audio gaps.
+Use constant frame rate and at most 256×192. AVI, MP4, MKV and WebM can try sources up to 60 fps. The player follows the audio clock and displays as many frames as the console can decode. When playback falls behind, it skips extra MJPEG pictures and keeps the reference pictures needed by other codecs. For smoother playback on an original DS, try 10–12 fps and frequent keyframes. Higher rates can still cause stutter or audio gaps.
 
 Try 160×112 for H.264 and VP8. Use DSi mode for VP8. DS-mode tests missed audio deadlines even at 160×112. AVI needs one RIFF with video first. For MPEG-4 Part 2, try 10–12 fps and disable B-frames. Recognized tags include XVID, FMP4, DIVX, DX50 and MP4V. The tag alone does not guarantee compatibility. MP3 seeking uses the declared byte rate and can be approximate. MKV and WebM use two unlaced tracks, millisecond timestamps and an in-memory index limited to 16,384 packets per track. Hold B to cancel indexing. VP9, AV1, H.264 Main/High and B-frame Xvid are unsupported.
 

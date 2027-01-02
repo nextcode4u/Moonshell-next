@@ -80,7 +80,7 @@ Allow 24 MiB extra on the card. Run it twice on each console.
 2. Tap halfway along the seek bar, then near the beginning and finally near the end. Pause, seek five seconds and resume. Check that playback ends in the same folder with the file selected.
 3. After each run, open **Options → START**. Record the longest service gap, late gaps, skipped draws and peak lag. These counters measure scheduling and drawing. Use the left/right signal to judge sound alignment.
 
-Press X on the playback checks screen to save the counters before starting another file. Keep each report with the console, card and test number.
+Press X on the playback checks screen to save the counters before starting another file. For a full run without pausing or seeking, divide `presented` by the clip duration in seconds to estimate displayed fps. This counts video page flips. Frame and skip counters vary by codec. Keep each report with the console, card and test number.
 
 Try the same controls with your own MoonShell skin and without it. Check both row sizes, drag the right edge to each end, open Clock, then tap to return. Test the song list with Y and return with B.
 
