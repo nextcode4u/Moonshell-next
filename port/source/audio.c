@@ -47,12 +47,18 @@ static bool open_game(FILE *f, const char *ext)
     if (fseek(f, 0, SEEK_END))
         return false;
     long size = ftell(f);
-    if (size < 16 || size > (isDSiMode() ? 2 * 1024 * 1024 : 512 * 1024))
+    if (size < 16)
         return false;
+    if (size > (isDSiMode() ? 2 * 1024 * 1024 : 512 * 1024)) {
+        audio_error = isDSiMode() ? "Game music limit is 2 MiB" : "Game music limit is 512 KiB";
+        return false;
+    }
     rewind(f);
     void *data = malloc(size);
-    if (!data)
+    if (!data) {
+        audio_error = "Not enough memory";
         return false;
+    }
     bool ok = fread(data, 1, size, f) == (size_t)size;
     if (ok)
         ok = game_stream(&data, &size, isDSiMode() ? 2097152 : 524288);
@@ -610,8 +616,10 @@ bool audio_music_open(const char *path, bool start_paused)
         decoded_frames = avi_length();
         if (avi_mp3()) {
             reset_decoder();
-            if (!decode() || frame.header.layer != MAD_LAYER_III)
+            if (!decode() || frame.header.layer != MAD_LAYER_III) {
+                audio_error = "Check AVI MP3 audio";
                 goto fail;
+            }
         }
     } else if (ext && !strcasecmp(ext, ".fv")) {
         if (!fv_length())
@@ -645,8 +653,11 @@ bool audio_music_open(const char *path, bool start_paused)
         midi = true;
         rate = MIDI_RATE;
     } else if (game_extension(ext)) {
-        if (!open_game(file, ext))
+        if (!open_game(file, ext)) {
+            if (!audio_error)
+                audio_error = "Cannot decode game music";
             goto fail;
+        }
     } else if (ext && (!strcasecmp(ext, ".wma") || !strcasecmp(ext, ".asf"))) {
         if (!wma_open(file, &rate, &decoded_frames)) {
             audio_error = "Unsupported WMA stream";
@@ -667,23 +678,31 @@ bool audio_music_open(const char *path, bool start_paused)
         }
         tta = true;
     } else if (ext && !strcasecmp(ext, ".flac")) {
-        if (!flac_begin(file, plugins.accurate_flac, &rate, &decoded_frames))
+        if (!flac_begin(file, plugins.accurate_flac, &rate, &decoded_frames)) {
+            audio_error = "Cannot decode FLAC stream";
             goto fail;
+        }
         flac = true;
     } else if (ext && !strcasecmp(ext, ".ogg")) {
-        if (fseek(file, 0, SEEK_END) || !open_ogg(0, ftell(file)))
+        if (fseek(file, 0, SEEK_END) || !open_ogg(0, ftell(file))) {
+            audio_error = "Check Ogg Vorbis stream";
             goto fail;
+        }
     } else if (pcm_extension(ext)) {
-        if (!wave_open(file, &wave))
+        if (!wave_open(file, &wave)) {
+            audio_error = "Check PCM format or header";
             goto fail;
+        }
         standalone_wave = true;
         rate = wave.rate;
     } else {
         if (fseek(file, 0, SEEK_END))
             goto fail;
         long size = ftell(file);
-        if (size < 10)
+        if (size < 10) {
+            audio_error = "Audio file too short";
             goto fail;
+        }
         end = size;
         first = 0;
         if (ext && !strcasecmp(ext, ".dpg")) {
@@ -699,15 +718,19 @@ bool audio_music_open(const char *path, bool start_paused)
             if (remaining < 4 || fseek(file, first, SEEK_SET) || fread(magic, 1, 4, file) != 4)
                 goto fail;
             if (!memcmp(magic, "RIFF", 4)) {
-                if (!wave_open_range(file, &wave, first, remaining))
+                if (!wave_open_range(file, &wave, first, remaining)) {
+                    audio_error = "Check DPG PCM audio";
                     goto fail;
+                }
                 rate = wave.rate;
                 start();
                 return true;
             }
             if (!memcmp(magic, "OggS", 4)) {
-                if (!open_ogg(first, remaining))
+                if (!open_ogg(first, remaining)) {
+                    audio_error = "Check DPG Vorbis audio";
                     goto fail;
+                }
                 start();
                 return true;
             }
@@ -715,8 +738,13 @@ bool audio_music_open(const char *path, bool start_paused)
             audio_error = "Invalid MPEG audio";
             goto fail;
         }
-        if (first >= end || !reset_mpeg(first, false))
+        if (first >= end || !reset_mpeg(first, false)) {
+            if (movie)
+                audio_error = "Check DPG MPEG audio";
+            else if (!audio_error)
+                audio_error = "Invalid MPEG audio";
             goto fail;
+        }
         rate = synth.pcm.samplerate;
         bitrate = frame.header.bitrate;
         if (!movie && frame.header.layer == MAD_LAYER_III && input.this_frame == compressed &&
@@ -726,12 +754,16 @@ bool audio_music_open(const char *path, bool start_paused)
             trim = mp3_trim(compressed, input.next_frame - compressed, &mp3);
             trim_left = trim.length;
         }
-        if (!bitrate || rate < 8000 || rate > 48000)
+        if (!bitrate || rate < 8000 || rate > 48000) {
+            audio_error = !bitrate ? "Missing MPEG bitrate" : "MPEG audio needs 8-48 kHz";
             goto fail;
+        }
     }
     start();
     return true;
 fail:
+    if (file && ferror(file))
+        audio_error = "Audio read failed";
     audio_close();
     if (!audio_error)
         audio_error = "Unsupported or damaged audio";
