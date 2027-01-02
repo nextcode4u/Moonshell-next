@@ -23,7 +23,7 @@ static char *copy_path(const char *s)
         strcpy(p, s);
     return p;
 }
-void pocket_forget(Pocket *p, unsigned row)
+static void drop(Pocket *p, unsigned row)
 {
     if (row >= p->count)
         return;
@@ -33,11 +33,18 @@ void pocket_forget(Pocket *p, unsigned row)
     p->recent[p->count] = (Played){0};
     p->changed = true;
 }
+void pocket_forget(Pocket *p, unsigned row)
+{
+    if (row < p->count) {
+        drop(p, row);
+        p->forget_pending = true;
+    }
+}
 void pocket_free(Pocket *p)
 {
     mix_clear(&p->queue);
     while (p->count)
-        pocket_forget(p, p->count - 1);
+        drop(p, p->count - 1);
     *p = (Pocket){0};
 }
 static bool media(const char *path, struct stat *st)
@@ -68,12 +75,12 @@ bool pocket_record(Pocket *p, const char *path, unsigned second, unsigned length
         Played *old = p->recent + row;
         if (old->bytes == item.bytes && old->stamp == item.stamp)
             item.plays = old->plays;
-        pocket_forget(p, row);
+        drop(p, row);
     }
     if ((finished || second >= 10) && item.plays != UINT32_MAX)
         item.plays++;
     if (p->count == PLAYS)
-        pocket_forget(p, PLAYS - 1);
+        drop(p, PLAYS - 1);
     memmove(p->recent + 1, p->recent, p->count * sizeof(Played));
     p->recent[0] = item;
     p->count++;
@@ -132,11 +139,19 @@ bool pocket_append(Pocket *p, const char *cwd, const char *name, bool next)
 typedef struct {
     FILE *file;
     uint32_t sum;
-    bool write;
+    bool write, verify;
 } Stream;
 static bool io(Stream *s, void *data, unsigned n)
 {
-    if ((s->write ? fwrite(data, 1, n, s->file) : fread(data, 1, n, s->file)) != n)
+    if (s->verify) {
+        unsigned char buf[128];
+        for (unsigned i = 0; i < n;) {
+            unsigned part = n - i > sizeof buf ? sizeof buf : n - i;
+            if (fread(buf, 1, part, s->file) != part || memcmp(buf, (uint8_t *)data + i, part))
+                return false;
+            i += part;
+        }
+    } else if ((s->write ? fwrite(data, 1, n, s->file) : fread(data, 1, n, s->file)) != n)
         return false;
     for (unsigned i = 0; i < n; i++)
         s->sum = (s->sum ^ ((uint8_t *)data)[i]) * 16777619u;
@@ -187,7 +202,7 @@ static bool transfer(Stream *s, Pocket *p, uint32_t generation)
             return false;
     }
     uint32_t check = s->sum;
-    if (s->write)
+    if (s->write && !s->verify)
         return fwrite(&check, 4, 1, s->file) == 1;
     return fread(&check, 4, 1, s->file) == 1 && check == s->sum && fgetc(s->file) == EOF &&
            !ferror(s->file);
@@ -211,7 +226,7 @@ static bool restore(Pocket *p, unsigned slot, uint32_t gen)
     FILE *f = fopen(files[slot], "rb");
     if (!f)
         return false;
-    Stream s = {f, 2166136261u, false};
+    Stream s = {f, 2166136261u, false, false};
     bool ok = transfer(&s, p, gen);
     if (fclose(f) || !ok) {
         pocket_free(p);
@@ -249,7 +264,7 @@ bool pocket_load(Pocket *p)
     }
     return false;
 }
-bool pocket_store(Pocket *p)
+static bool write_slot(Pocket *p)
 {
     if (!p->changed)
         return true;
@@ -263,22 +278,40 @@ bool pocket_store(Pocket *p)
     FILE *f = fopen(files[slot], known ? "wb" : "wbx");
     if (!f)
         return false;
-    Stream s = {f, 2166136261u, true};
+    Stream s = {f, 2166136261u, true, false};
     bool ok = transfer(&s, p, current + 1);
     if (fclose(f) || !ok)
         return false;
-    Pocket *temp = calloc(1, sizeof *temp);
-    if (!temp)
+    // Verify directly against the live queue, without allocating a second
+    // copy of every path while the decoder owns the rest of the heap.
+    f = fopen(files[slot], "rb");
+    if (!f)
         return false;
-    ok = restore(temp, slot, current + 1);
-    pocket_free(temp);
-    free(temp);
+    Stream check = {f, 2166136261u, true, true};
+    ok = transfer(&check, p, current + 1);
+    if (fclose(f))
+        ok = false;
     if (ok) {
         active = slot;
         current++;
         p->changed = false;
     }
     return ok;
+}
+
+bool pocket_store(Pocket *p)
+{
+    if (!write_slot(p))
+        return false;
+    if (p->forget_pending) {
+        // Replace the fallback too, so recovery cannot revive forgotten
+        // entries. Ordinary saves still write only once.
+        p->changed = true;
+        if (!write_slot(p))
+            return false;
+        p->forget_pending = false;
+    }
+    return true;
 }
 
 bool pocket_enqueue_live(Pocket *p, const char *folder, const char *playing, int occurrence,

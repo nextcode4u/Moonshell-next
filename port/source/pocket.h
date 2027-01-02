@@ -10,7 +10,7 @@ typedef struct {
     unsigned index, second, bytes, stamp;
     Played recent[PLAYS];
     unsigned count;
-    bool changed;
+    bool changed, forget_pending;
 } Pocket;
 void pocket_free(Pocket *p);
 bool pocket_load(Pocket *p);

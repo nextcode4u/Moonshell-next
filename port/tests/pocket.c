@@ -60,6 +60,12 @@ int main(void)
     assert(!pocket_append(&p, "sd:/Songs", "../bad", false));
     assert(pocket_append(&p, "sd:/Songs", "B.wav", false));
     assert(!pocket_store(&p));
+    assert(!remove("listen1.bin"));
+    assert(pocket_record(&p, file, 15, 90, false) && pocket_store(&p));
+    pocket_forget(&p, 0);
+    assert(pocket_store(&p) && !p.forget_pending);
+    assert(!remove("listen1.bin"));
+    assert(pocket_load(&p) && !p.count && p.queue.count == 4);
     pocket_free(&p);
     puts("PASS queue generations, duplicate reorder, saved position, stale files and fallback");
 }
