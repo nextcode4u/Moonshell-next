@@ -5,7 +5,7 @@ typedef struct {
     uint64_t previous, longest, budget;
     unsigned late, count, refills, missing;
     bool primed;
-    unsigned pictures, skipped, max_lag;
+    unsigned pictures, skipped, max_lag, presented;
     unsigned opus_us, packet_us, update_us;
     bool armed;
 } StreamStats;

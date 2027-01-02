@@ -75,6 +75,7 @@ void movie_vblank(void)
     if (video_bg < 0 || !ready)
         return;
     bgSetMapBase(video_bg, back_page * 8);
+    timing.presented++;
     back_page ^= 1;
     screen = pages[back_page];
     ready = false;
