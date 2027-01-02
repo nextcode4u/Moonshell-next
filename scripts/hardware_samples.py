@@ -1,5 +1,6 @@
 """Create disposable signal tests. No ROMs, recordings or device data required."""
 import argparse
+import re
 from pathlib import Path
 import struct
 import subprocess
@@ -155,6 +156,23 @@ def samples(root, long_test=False):
         header = struct.pack("<4s11I", b"DPG4", 240, 10 * 256, 32000, 0,
                              offset, len(pcm), offset + len(pcm), len(v), 0, 0, 3)
         (root / "12 Preview and PCM.dpg").write_bytes(header + preview + pcm + v)
+        # DPG4 reads its presentation rate from the wrapper. Use a known
+        # MPEG-1 rate and index actual sequence starts for forward/reverse seeks.
+        for number, fps in [(48, 15), (49, 24)]:
+            motion = Path(tmp) / f"motion-{fps}.m1v"
+            ffmpeg("-f", "lavfi", "-i", "testsrc2=s=256x192:r=24", "-frames:v", 24 * fps,
+                   "-an", "-threads", 1, "-c:v", "mpeg1video", "-bf", 0, "-g", fps,
+                   "-b:v", "320k", "-f", "mpeg1video", motion)
+            stream = motion.read_bytes()
+            starts = [m.start() for m in re.finditer(b"\x00\x00\x01\xb3", stream)]
+            if not starts or starts[0] != 0 or stream.count(b"\0\0\1\0") != 24 * fps:
+                raise ValueError("Unexpected DPG4 picture or sequence header")
+            table = b"".join(struct.pack("<II", stream[:pos].count(b"\0\0\1\0"), pos)
+                             for pos in starts)
+            header = struct.pack("<4s11I", b"DPG4", 24 * fps, fps * 256, 32000, 0,
+                                 offset, len(a), offset + len(a), len(stream),
+                                 offset + len(a) + len(stream), len(table), 3)
+            (root / f"{number} Motion {fps}.dpg").write_bytes(header + preview + a + stream + table)
         if long_test:
             # 36 s spans exactly 1000 stereo MP2 frames and nine pulse cycles.
             # Repeat elementary streams, keeping the DPG clock continuous.

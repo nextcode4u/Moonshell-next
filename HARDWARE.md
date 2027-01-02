@@ -194,3 +194,9 @@ Use the included samples without external player associations. Record DS and DSi
 - Move or remove a future track. Pause and save with Y. After restarting, check the order, the paused position and the original files.
 - Compare same-title albums by different artists, compilations with one album artist and releases with different years. Check that another scan reuses the cached entries.
 - Run mono and stereo Opus separately from WebM. Note audible problems and save a report after each test. Late-update counters do not directly count audible gaps.
+
+### DPG4 motion and control stability
+
+Play **48 Motion 15** and **49 Motion 24** with the same skin, card and volume. Each runs for 24 seconds with stereo MP2. Try one run without touching the controls. Watch the button strip and timer at each second boundary. The grip should advance without clearing the buttons. Check the same controls while paused, after seeking forward and backward, and after returning to the browser.
+
+Compare dropped pictures and peak lag in Playback checks. The 24 fps file is a stress test, especially on an original DS. Record which console and storage device you used. A skipped picture and an audible dropout are different observations.
