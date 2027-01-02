@@ -2,6 +2,7 @@
 // Indexed Matroska and WebM. Single video and audio tracks without lacing.
 // Element IDs and SimpleBlock layout from https://www.matroska.org/technical/elements.html
 #include "mkv.h"
+#include "video_rate.h"
 #ifdef MOONSHELL_NEXT
 #include <nds.h>
 #endif
@@ -26,7 +27,8 @@ typedef struct {
 } Track;
 static struct {
     Track video, audio;
-    bool vp8, opus, initialized;
+    bool vp8, opus, initialized, high_rate;
+    unsigned slot;
     vpx_codec_ctx_t context;
     OpusDecoder *decoder;
     unsigned skip, padding, decoded, ready, used;
@@ -244,9 +246,16 @@ static bool cluster(FILE *f, Element c)
             return false;
         Packet p = {e.start + 4, e.end - e.start - 4, (unsigned)ms, (b[3] & 128) != 0};
         if (id && id == m.video.number) {
-            if (p.size > 98304 || (!m.video.count && ms > 80) ||
-                (m.video.count && ms < m.video.packets[m.video.count - 1].at + 66) ||
-                !append(&m.video, p))
+            if (m.video.count) {
+                // Millisecond timestamps round 60 fps intervals to 16 or 17 ms.
+                unsigned prev = m.video.packets[m.video.count - 1].at;
+                if (ms < prev + 1000 / VIDEO_INPUT_FPS ||
+                    ms - m.video.packets[0].at < m.video.count * 1000 / VIDEO_INPUT_FPS)
+                    return false;
+                if (ms < prev + 1000 / VIDEO_DRAW_FPS)
+                    m.high_rate = true;
+            }
+            if (p.size > 98304 || (!m.video.count && ms > 80) || !append(&m.video, p))
                 return false;
         } else if (id && id == m.audio.number) {
             if (m.opus) {
@@ -372,7 +381,7 @@ bool mkv_seek(unsigned frame)
         m.decoded = locate(&m.audio, frame + m.skip > 1920 ? frame + m.skip - 1920 : 0);
     }
     m.pos = frame;
-    m.last = 0;
+    m.last = m.slot = 0;
     return true;
 }
 unsigned mkv_read(FILE *f, int16_t *dst, unsigned frames)
@@ -436,6 +445,8 @@ unsigned mkv_read(FILE *f, int16_t *dst, unsigned frames)
 }
 bool mkv_draw(FILE *f, unsigned ms, uint16_t *dst, unsigned *pictures, unsigned *skipped)
 {
+    if (m.high_rate && !video_due(&m.slot, ms))
+        return true;
     unsigned i = locate(&m.video, ms);
     if (i + 1 == m.last)
         return true;
@@ -457,6 +468,8 @@ bool mkv_draw(FILE *f, unsigned ms, uint16_t *dst, unsigned *pictures, unsigned 
             while (k > m.last && !m.video.packets[k].key)
                 k--;
             if (k > m.last) {
+                // Include pictures bypassed by a keyframe jump in the frame total.
+                *pictures += k - m.last;
                 *skipped += k - m.last;
                 m.last = k;
             }

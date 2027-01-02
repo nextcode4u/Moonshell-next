@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "movie.h"
+#include "video_rate.h"
 #include "planar.h"
 #include "video_service.h"
 #include "fv.h"
@@ -12,7 +13,8 @@
 #include "avc.h"
 MediaIssue movie_issue;
 static bool fast, avi, mp4, mkv;
-static unsigned next_jpeg;
+static unsigned next_jpeg, mp4_slot;
+static bool mp4_high_rate;
 #include "dpg_clock.h"
 #include "performance.h"
 #include "dpg_index.h"
@@ -142,7 +144,8 @@ bool movie_open(const char *path)
     const char *ext = strrchr(path, '.');
     if (aac_file(ext)) {
         mp4 = true;
-        next_jpeg = 0;
+        next_jpeg = mp4_slot = 0;
+        mp4_high_rate = false;
         goto display;
     }
     if (ext && (!strcasecmp(ext,".mkv")||!strcasecmp(ext,".webm"))) {
@@ -304,9 +307,15 @@ static bool advance(unsigned target, bool seeking)
 static bool decode_picture(unsigned milliseconds)
 {
     if (mp4) {
+        if (mp4_high_rate && !video_due(&mp4_slot, milliseconds))
+            return true;
         MovieSample j;
         if (!aac_picture(milliseconds, &j))
             return false;
+        if (!mp4_high_rate && j.high_rate) {
+            mp4_high_rate = true;
+            video_due(&mp4_slot, milliseconds);
+        }
         if (j.avc)
             return avc_draw(file, &j, screen, &timing.pictures, &timing.skipped);
         if (next_jpeg == j.number + 1)
@@ -365,6 +374,7 @@ bool movie_seek(int seconds)
         bool resume = !paused;
         if (resume)
             audio_pause();
+        mp4_slot = 0;
         audio_seek(seconds);
         bool ok = !audio_error && movie_update(audio_milliseconds());
         if (resume)

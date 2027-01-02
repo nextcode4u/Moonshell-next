@@ -1,4 +1,5 @@
 #include "aac.h"
+#include "video_rate.h"
 #include "alac.h"
 #include <limits.h>
 #include <strings.h>
@@ -266,7 +267,7 @@ bool aac_picture(unsigned ms, MovieSample *out)
         if (t->handler_type != MP4D_HANDLER_TYPE_VIDE ||
             (!avc && t->object_type_indication != 0x6c) || !t->timescale || !t->duration_lo ||
             t->duration_hi || t->sample_count < 2 || t->duration_lo % t->sample_count ||
-            (uint64_t)(t->duration_lo / t->sample_count) * 15 < t->timescale ||
+            (uint64_t)(t->duration_lo / t->sample_count) * VIDEO_INPUT_FPS < t->timescale ||
             !t->SampleDescription.video.width || !t->SampleDescription.video.height ||
             t->SampleDescription.video.width > 256 || t->SampleDescription.video.height > 192)
             continue;
@@ -285,7 +286,9 @@ bool aac_picture(unsigned ms, MovieSample *out)
                              size,
                              i,
                              avc ? MP4D_nearest_sync_frame(&aac.demux, i, lo) : lo,
-                             avc};
+                             avc,
+                             (uint64_t)(t->duration_lo / t->sample_count) * VIDEO_DRAW_FPS <
+                                 t->timescale};
         return true;
     }
     return false;
