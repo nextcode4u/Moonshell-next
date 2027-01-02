@@ -235,6 +235,10 @@ void comb_filter_qext(opus_val32 *y, opus_val32 *x, int T0, int T1, int N,
 #endif
 
 #ifndef OVERRIDE_comb_filter
+// MoonShell: keep this hot loop in ARM9 instruction RAM.
+#if defined(MOONSHELL_NEXT) && defined(ARM9)
+__attribute__((section(".itcm.comb_filter")))
+#endif
 void comb_filter(opus_val32 *y, opus_val32 *x, int T0, int T1, int N,
       opus_val16 g0, opus_val16 g1, int tapset0, int tapset1,
       const celt_coef *window, int overlap, int arch)

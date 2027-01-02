@@ -315,6 +315,10 @@ static void deemphasis_stereo_simple(celt_sig *in[], opus_res *pcm, int N, const
 #ifndef RESYNTH
 static
 #endif
+// MoonShell: keep this hot loop in ARM9 instruction RAM.
+#if defined(MOONSHELL_NEXT) && defined(ARM9)
+__attribute__((section(".itcm.deemphasis")))
+#endif
 void deemphasis(celt_sig *in[], opus_res *pcm, int N, int C, int downsample, const opus_val16 *coef,
       celt_sig *mem, int accum)
 {
@@ -409,6 +413,10 @@ void deemphasis(celt_sig *in[], opus_res *pcm, int N, int C, int downsample, con
 
 #ifndef RESYNTH
 static
+#endif
+// MoonShell: keep this hot loop in ARM9 instruction RAM.
+#if defined(MOONSHELL_NEXT) && defined(ARM9)
+__attribute__((section(".itcm.celt_synthesis")))
 #endif
 void celt_synthesis(const CELTMode *mode, celt_norm *X, celt_sig * out_syn[],
                     celt_glog *oldBandE, int start, int effEnd, int C, int CC,

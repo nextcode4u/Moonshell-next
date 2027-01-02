@@ -265,6 +265,10 @@ void clt_mdct_forward_c(const mdct_lookup *l, kiss_fft_scalar *in, kiss_fft_scal
 #endif /* OVERRIDE_clt_mdct_forward */
 
 #ifndef OVERRIDE_clt_mdct_backward
+// MoonShell: keep this hot loop in ARM9 instruction RAM.
+#if defined(MOONSHELL_NEXT) && defined(ARM9)
+__attribute__((section(".itcm.clt_mdct_backward_c")))
+#endif
 void clt_mdct_backward_c(const mdct_lookup *l, kiss_fft_scalar *in, kiss_fft_scalar * OPUS_RESTRICT out,
       const celt_coef * OPUS_RESTRICT window, int overlap, int shift, int stride, int arch)
 {
