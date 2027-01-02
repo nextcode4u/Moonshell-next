@@ -141,12 +141,10 @@ decoder_resize(DECODER * dec)
     dec->edged_width = 16 * dec->mb_width + 2 * EDGE_SIZE;
     dec->edged_height = 16 * dec->mb_height + 2 * EDGE_SIZE;
 
-    if (   image_create(&dec->cur, dec->edged_width, dec->edged_height)
-        || image_create(&dec->refn[0], dec->edged_width, dec->edged_height)
-        || image_create(&dec->refn[1], dec->edged_width, dec->edged_height) 	/* Support B-frame to reference last 2 frame */
-        || image_create(&dec->tmp, dec->edged_width, dec->edged_height)
-        || image_create(&dec->qtmp, dec->edged_width, dec->edged_height)
-      || image_create(&dec->gmc, dec->edged_width, dec->edged_height) )
+    /* MoonShell decodes I/P frames without postprocessing. GMC prediction
+     * is block based. Allocate quarter-pel scratch only when signalled. */
+    if (image_create(&dec->cur, dec->edged_width, dec->edged_height)
+        || image_create(&dec->refn[0], dec->edged_width, dec->edged_height))
     goto memory_error;
 
     dec->mbs =
@@ -156,21 +154,7 @@ decoder_resize(DECODER * dec)
       goto memory_error;
     memset(dec->mbs, 0, sizeof(MACROBLOCK) * dec->mb_width * dec->mb_height);
 
-    /* For skip MB flag */
-    dec->last_mbs =
-        xvid_malloc(sizeof(MACROBLOCK) * dec->mb_width * dec->mb_height,
-                    CACHE_LINE);
-    if (dec->last_mbs == NULL)
-      goto memory_error;
-    memset(dec->last_mbs, 0, sizeof(MACROBLOCK) * dec->mb_width * dec->mb_height);
-
-    /* nothing happens if that fails */
-    dec->qscale =
-        xvid_malloc(sizeof(int) * dec->mb_width * dec->mb_height, CACHE_LINE);
-
-    if (dec->qscale)
-        memset(dec->qscale, 0, sizeof(int) * dec->mb_width * dec->mb_height);
-
+    /* No colocated B-frame macroblocks or exported quantizer map. */
     return 0;
 
 memory_error:
@@ -1159,7 +1143,7 @@ static void decoder_output(DECODER * dec, IMAGE * img, MACROBLOCK * mbs,
     frame->general &= ~XVID_FILMEFFECT;
 
   if ((frame->general & (XVID_DEBLOCKY|XVID_DEBLOCKUV|XVID_FILMEFFECT) || brightness!=0)
-    && mbs != NULL) /* post process */
+    && mbs != NULL && dec->tmp.y != NULL) /* post process */
   {
     /* note: image is stored to tmp */
     image_copy(&dec->tmp, img, dec->edged_width, dec->height);
@@ -1289,6 +1273,13 @@ repeat:
     goto repeat;
   }
 
+  if (coding_type == B_VOP || coding_type == S_VOP)
+    return XVID_ERR_FORMAT;
+
+  if (dec->quarterpel && !dec->qtmp.y &&
+      image_create(&dec->qtmp, dec->edged_width, dec->edged_height))
+    return XVID_ERR_MEMORY;
+
   if(dec->frames == 0 && coding_type != I_VOP) {
     /* 1st frame is not an i-vop */
     goto repeat;
@@ -1318,9 +1309,7 @@ repeat:
       break;
     case N_VOP :
       /* XXX: not_coded vops are not used for forward prediction */
-      /* we should not swap(last_mbs,mbs) */
       image_copy(&dec->cur, &dec->refn[0], dec->edged_width, dec->height);
-      SWAP(MACROBLOCK *, dec->mbs, dec->last_mbs); /* it will be swapped back */
       break;
     }
 
@@ -1336,11 +1325,9 @@ repeat:
       }
     }
 
-    image_swap(&dec->refn[0], &dec->refn[1]);
-    dec->is_edged[1] = dec->is_edged[0];
+    /* Only the previous reference is needed for I/P playback. */
     image_swap(&dec->cur, &dec->refn[0]);
     dec->is_edged[0] = 0;
-    SWAP(MACROBLOCK *, dec->mbs, dec->last_mbs);
     dec->last_coding_type = coding_type;
 
     dec->frames++;
