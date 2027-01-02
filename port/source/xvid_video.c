@@ -55,9 +55,11 @@ bool xv_frame(FILE *f, unsigned offset, unsigned size, uint16_t *screen)
                                   .bitstream = buffer + used,
                                   .length = size - used};
         xvid_dec_stats_t stats = {.version = XVID_VERSION};
-        frame.output.csp = XVID_CSP_RGB555;
-        frame.output.plane[0] = screen + (192 - rows) * 128;
-        frame.output.stride[0] = 512;
+        frame.output.csp = screen ? XVID_CSP_RGB555 : XVID_CSP_NULL;
+        if (screen) {
+            frame.output.plane[0] = screen + (192 - rows) * 128;
+            frame.output.stride[0] = 512;
+        }
         int n = xvid_decore(handle, XVID_DEC_DECODE, &frame, &stats);
         if (n < 0)
             return false;

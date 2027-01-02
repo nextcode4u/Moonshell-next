@@ -1,6 +1,8 @@
 // Classic single-RIFF AVI. MJPEG or Xvid with optional PCM or constant-rate MP3.
 // Separate cursors let audio prefetch run without moving the video decoder.
 #include "avi.h"
+#include "avi_tags.h"
+#include "video_rate.h"
 #include "video_service.h"
 #ifdef MOONSHELL_NEXT
 #include "xvid_video.h"
@@ -16,7 +18,7 @@ static struct {
     unsigned width, height, scale, fps, frames, hz, channels, start, end, samples, streams;
     Cursor audio, video;
     bool failed, xvid, mp3;
-    unsigned bps, pad;
+    unsigned bps, pad, slot;
 } a;
 static unsigned le16(const uint8_t *p) { return p[0] + 256 * p[1]; }
 static unsigned le32(const uint8_t *p) { return le16(p) + 65536u * le16(p + 2); }
@@ -46,16 +48,6 @@ static bool reject(MediaIssue issue)
 {
     avi_issue = issue;
     return false;
-}
-// FFmpeg's MPEG-4 Part 2 encoder normally writes FMP4, even for a
-// simple I/P stream. Keep the fixed-size and packet checks for every alias.
-static bool mpeg4_part2(const uint8_t *tag)
-{
-    char code[4];
-    for (unsigned i = 0; i < 4; i++)
-        code[i] = tag[i] >= 'a' && tag[i] <= 'z' ? tag[i] - 'a' + 'A' : tag[i];
-    return !memcmp(code, "XVID", 4) || !memcmp(code, "FMP4", 4) ||
-           !memcmp(code, "DIVX", 4) || !memcmp(code, "DX50", 4) || !memcmp(code, "MP4V", 4);
 }
 static bool streams(FILE *f, unsigned at, unsigned end)
 {
@@ -91,7 +83,7 @@ static bool streams(FILE *f, unsigned at, unsigned end)
                     if (!a.scale || a.scale > 1000000 ||
                         !a.frames || a.frames > 1000000)
                         return false;
-                    if (a.fps < a.scale || a.fps > 15 * a.scale)
+                    if (a.fps < a.scale || a.fps > VIDEO_INPUT_FPS * a.scale)
                         return reject(ISSUE_RATE);
                 }
             } else if (!memcmp(s.tag, "strf", 4)) {
@@ -127,7 +119,7 @@ static bool streams(FILE *f, unsigned at, unsigned end)
                         a.xvid = true;
                         continue;
                     }
-                    if (memcmp(b + 16, "MJPG", 4) && memcmp(b + 16, "mjpg", 4))
+                    if (!avi_mjpeg(b + 16))
                         return reject(ISSUE_CODEC);
                     if (!a.width || !a.height || a.width > 256 || a.height > 192)
                         return reject(ISSUE_SIZE);
@@ -280,6 +272,7 @@ bool avi_seek(FILE *f, unsigned sample)
     if (a.mp3 || sample < a.audio.number)
         a.audio = (Cursor){.next = a.start};
     a.video = (Cursor){.next = a.start};
+    a.slot = 0;
     if (a.mp3) {
         unsigned bytes = (uint64_t)sample * a.bps / a.hz;
         return avi_bytes(f, NULL, bytes) == bytes;
@@ -294,9 +287,10 @@ bool avi_draw(FILE *f, unsigned ms, uint16_t *dst, unsigned *pictures, unsigned 
 {
     if (a.failed)
         return false;
-    unsigned target = (uint64_t)ms * a.fps / (1000 * a.scale);
-    if (target >= a.frames)
-        target = a.frames - 1;
+    if (a.fps > VIDEO_DRAW_FPS * a.scale && !video_due(&a.slot, ms))
+        return true;
+    uint64_t frame = (uint64_t)ms * a.fps / (1000 * a.scale);
+    unsigned target = frame < a.frames ? (unsigned)frame : a.frames - 1;
     if (target < a.video.number)
         return true;
 #ifdef MOONSHELL_NEXT
@@ -306,12 +300,17 @@ bool avi_draw(FILE *f, unsigned ms, uint16_t *dst, unsigned *pictures, unsigned 
             if (!xv_open(a.height) || !next_packet(f, &a.video, false))
                 return false;
             unsigned n = a.video.left;
-            if (!xv_frame(f, a.video.next - n - (n & 1), n, dst))
+            if (!xv_frame(f, a.video.next - n - (n & 1), n, NULL))
                 return false;
             a.video.number = 1;
+        }
+        // When far behind, jump to the newest independent frame if available.
+        // Otherwise keep all reference pictures, omitting their RGB conversion.
+        if (target > a.video.number && (a.video.number == 1 || target >= a.video.number + 5)) {
+            unsigned prior_number = a.video.number;
             Cursor scan = a.video;
             while (scan.number <= target) {
-                if (!(REG_KEYINPUT & KEY_B) || (!(scan.number % 32) && !movie_service()))
+                if (!(scan.number % 32) && !movie_service())
                     return false;
                 Cursor prior = scan;
                 if (!next_packet(f, &scan, false))
@@ -328,18 +327,23 @@ bool avi_draw(FILE *f, unsigned ms, uint16_t *dst, unsigned *pictures, unsigned 
                     }
                 scan.number++;
             }
+            *dropped += a.video.number - prior_number;
         }
         while (a.video.number <= target) {
             if (!next_packet(f, &a.video, false))
                 return false;
             unsigned n = a.video.left;
-            if (n && !xv_frame(f, a.video.next - n - (n & 1), n, dst))
+            bool show = a.video.number == target && n;
+            if (n && !xv_frame(f, a.video.next - n - (n & 1), n, show ? dst : NULL))
                 return false;
             a.video.number++;
-            if (a.video.number <= target && !movie_service())
-                return false;
-            if (n)
+            if (show)
                 (*pictures)++;
+            else {
+                (*dropped)++;
+                if (a.video.number <= target && !movie_service())
+                    return false;
+            }
         }
         return true;
     }
@@ -347,8 +351,11 @@ bool avi_draw(FILE *f, unsigned ms, uint16_t *dst, unsigned *pictures, unsigned 
     while (a.video.number <= target) {
         if (!next_packet(f, &a.video, false))
             return false;
-        if (a.video.number++ < target)
+        if (a.video.number++ < target) {
             (*dropped)++;
+            if (!(a.video.number % 32) && !movie_service())
+                return false;
+        }
     }
     unsigned n = a.video.left;
     return mjpeg_draw(f, a.video.next - n - (n & 1), n, a.width, a.height, dst, pictures);
