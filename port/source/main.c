@@ -74,7 +74,7 @@ static char folder_caption[121];
 static bool mixed, active_mix, completed;
 static Pocket session;
 static const char *self_path;
-static unsigned chapter_stop;
+static unsigned chapter_stop, playing_length;
 static bool jump_to(unsigned second);
 static bool absolute_item(const char *name, char path[MEDIA_PATH]);
 static unsigned cue_start[99], cue_count;
@@ -1410,7 +1410,7 @@ static void log_playback(bool done)
     if (active_mix)
         pocket_mark(&session, cursor, done ? 0 : sec);
     if (prefs.history)
-        pocket_record(&session, path, sec, audio_length(), done);
+        pocket_record(&session, path, sec, playing_length, done);
 }
 static void back(void)
 {
@@ -1774,6 +1774,8 @@ static void open_item_at(unsigned image_zoom)
     loop_start = loop_end = -1;
     chapter_stop = 0;
     mode = item.kind;
+    if (mode == MUSIC || mode == VIDEO)
+        playing_length = audio_length();
     if (active_mix && (mode == MUSIC || mode == VIDEO))
         folder_session = true;
     if (mode == MUSIC && (plugins.car_supply || prefs.lid_music))
@@ -1896,6 +1898,7 @@ static void joined_song(int next)
     if (next < 0 || next >= count)
         return;
     log_playback(true);
+    playing_length = audio_length();
     cursor = next;
     planned_cursor = -1;
     memset(&current, 0, sizeof current);
@@ -1903,10 +1906,14 @@ static void joined_song(int next)
     cover = art_show(items[cursor].name, wall, &current, !prefs.hide_covers);
     apply_gain();
     captions_close();
-    timed_text = !cover && !prefs.compact_browser && captions_open(items[cursor].name);
+    timed_text = (spectrum.active || (!cover && !prefs.compact_browser)) &&
+                 captions_open(items[cursor].name);
+    follow = -1;
     if (queue)
         browse_music(queue_all);
     draw();
+    if (spectrum.active)
+        scope_panel(0, 0);
 }
 
 static void skip(int step, bool manual)
@@ -3905,6 +3912,11 @@ static void search_music(void)
                 continue;
             }
             if (k & KEY_Y && n) {
+                if (prefs.lock_folder) {
+                    status = tr(UI_OFF);
+                    dirty = true;
+                    continue;
+                }
                 if (buckets) {
                     if (at < total || state == SCAN_BUSY)
                         status = "Wait for scan to finish";
@@ -3939,6 +3951,11 @@ static void search_music(void)
                 continue;
             }
             if (k & KEY_START) {
+                if (prefs.lock_folder) {
+                    status = tr(UI_OFF);
+                    dirty = true;
+                    continue;
+                }
                 edit_mix();
                 saved = true;
                 dirty = true;
@@ -4107,10 +4124,7 @@ static void launch_path(const char *path)
         notice = tr(UI_MISSING);
 }
 
-static bool allowed_library(void)
-{
-    return !plugins.children && !folder_locked() && !prefs.lock_folder;
-}
+static bool allowed_library(void) { return !plugins.children && !prefs.lock_folder; }
 
 static bool add_item(int index, bool next)
 {
@@ -5280,7 +5294,7 @@ int main(int argc, char **argv)
         if (setup && !imported && !direct && !plugins.children)
             initial_setup();
         large = prefs.double_rows;
-        if (!plugins.children && !prefs.lock_folder && !pocket_load(&session))
+        if (!plugins.children && !pocket_load(&session))
             notice = "Queue could not be loaded";
         wallpaper_load();
         skin_wallpaper(wallpaper_get());

@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <errno.h>
 #include <ctype.h>
+#include <sys/stat.h>
 
 bool mix_add(Mix *mix, const char *folder, const char *track)
 {
@@ -75,6 +76,14 @@ bool mix_save(const Mix *mix, const char *name, char result[48])
             snprintf(result, 48, "%s.m3u8", name);
         else
             snprintf(result, 48, "Mix%03d.m3u8", i);
+        struct stat st;
+        if (!stat(result, &st)) {
+            if (*name)
+                return false;
+            continue;
+        }
+        if (errno != ENOENT)
+            return false;
         f = fopen(result, "wbx");
         if (f)
             break;
