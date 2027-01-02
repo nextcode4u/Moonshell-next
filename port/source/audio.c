@@ -146,9 +146,9 @@ unsigned rate, volume = 96, output_side;
 bool paused;
 const char *audio_error;
 
-static void feed_mpeg(unsigned bytes)
+static void feed_mpeg(unsigned bytes, unsigned window)
 {
-    if (bytes < MP3_WINDOW) {
+    if (bytes < window) {
         final_block = true;
         memset(compressed + bytes, 0, MAD_BUFFER_GUARD);
         bytes += MAD_BUFFER_GUARD;
@@ -168,7 +168,11 @@ static bool decode(void)
                 return false;
             if (keep)
                 memmove(compressed, input.next_frame, keep);
-            unsigned n = MP3_WINDOW - keep;
+            // AVI interleaves sound and pictures. Fetch only a few MP3 frames
+            // so a refill can reuse the same SD pages as the video cursor.
+            // Fall back to the full buffer for an unusually large partial frame.
+            unsigned window = avi && keep < 2048 ? 2048 : MP3_WINDOW;
+            unsigned n = window - keep;
             if (movie && !avi && n > remaining)
                 n = remaining;
             unsigned bytes = keep + (avi ? avi_bytes(file, compressed + keep, n)
@@ -179,7 +183,7 @@ static bool decode(void)
                 audio_error = "Audio read failed";
                 return false;
             }
-            feed_mpeg(bytes);
+            feed_mpeg(bytes, window);
         }
         if (!mad_frame_decode(&frame, &input)) {
             if (rate && frame.header.samplerate != rate) {
@@ -326,7 +330,7 @@ static bool join_mp3(void)
     trim_left = trim.length;
     reset_decoder();
     memcpy(compressed, p->data, p->filled);
-    feed_mpeg(p->filled);
+    feed_mpeg(p->filled, MP3_WINDOW);
     chain.changed = p->id + 1;
     release_pending();
     position = 0;
@@ -583,7 +587,7 @@ static bool reset_mpeg(unsigned offset, bool align)
         unsigned bytes = mp3_seek_window(file, offset, end, rate, compressed);
         if (!bytes)
             return false;
-        feed_mpeg(bytes);
+        feed_mpeg(bytes, MP3_WINDOW);
     } else if (fseek(file, offset, SEEK_SET))
         return false;
     return decode();
