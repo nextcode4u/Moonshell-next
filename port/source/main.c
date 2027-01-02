@@ -71,7 +71,7 @@ extern Spectrum spectrum;
 static Entry *items;
 static Names names_pool;
 static char folder_caption[121];
-static bool mixed, active_mix, completed;
+static bool mixed, active_mix, completed, live_order, live_editor;
 static Pocket session;
 static uint16_t mix_order[MIX_CAPACITY];
 static const char *self_path;
@@ -1398,7 +1398,7 @@ static void mixer_panel(unsigned k, unsigned tick)
 static void log_playback(bool done)
 {
     if (!count || plugins.children || prefs.lock_folder || audio_error || tracks ||
-        (!prefs.history && !active_mix))
+        (!prefs.history && !active_mix && !live_order))
         return;
     char full[MEDIA_PATH];
     const char *name = items[cursor].name;
@@ -1408,8 +1408,8 @@ static void log_playback(bool done)
     if (!path)
         return;
     unsigned sec = audio_seconds();
-    if (active_mix)
-        pocket_mark(&session, mix_order[cursor], done ? 0 : sec);
+    if (active_mix || live_order)
+        pocket_mark(&session, live_order ? session.index : mix_order[cursor], done ? 0 : sec);
     if (prefs.history)
         pocket_record(&session, path, sec, playing_length, done);
 }
@@ -1417,6 +1417,9 @@ static void back(void)
 {
     if (mode == MUSIC || mode == VIDEO) {
         log_playback(completed);
+        if (live_order)
+            active_mix = false;
+        live_order = live_editor = false;
         completed = false;
     }
     spectrum.active = false;
@@ -1877,8 +1880,8 @@ static void queue_input(unsigned k)
 static unsigned planned_order;
 static void plan_music(void)
 {
-    if (chapter_stop || gain_mode || cue_count || loop_start >= 0 || !prefs.gapless || !count ||
-        (planned_cursor == cursor && planned_order == play_order()))
+    if (live_order || chapter_stop || gain_mode || cue_count || loop_start >= 0 || !prefs.gapless ||
+        !count || (planned_cursor == cursor && planned_order == play_order()))
         return;
     planned_cursor = cursor;
     planned_order = play_order();
@@ -1913,12 +1916,154 @@ static void joined_song(int next)
     if (queue)
         browse_music(queue_all);
     draw();
+    if (live_editor) {
+        live_editor = false;
+        queue_dirty = true;
+        draw();
+    }
     if (spectrum.active)
         scope_panel(0, 0);
 }
 
+// Edit the persistent queue independently of the browser list. Leave its
+// allocation and cursor alone until the current decoder finishes.
+static void play_mix(unsigned row, bool resume);
+static void live_close(void)
+{
+    live_editor = false;
+    queue_dirty = true;
+    selected_row = -2;
+    music_keys_state = (MusicKeys){0};
+    consoleSelect(&bottom);
+    consoleClear();
+}
+static void live_queue_input(unsigned keys, unsigned tick)
+{
+    static unsigned row;
+    static const char *message;
+    if (!tick) {
+        row = session.index;
+        message = NULL;
+    }
+    Mix *q = &session.queue;
+    if (keys & KEY_B) {
+        live_close();
+        draw();
+        return;
+    }
+    if (keys) {
+        message = NULL;
+        if (keys & KEY_A)
+            audio_pause();
+        if (q->count) {
+            if (keys & KEY_UP)
+                row = row ? row - 1 : q->count - 1;
+            if (keys & KEY_DOWN)
+                row = (row + 1) % q->count;
+            if (keys & (KEY_LEFT | KEY_RIGHT | KEY_X)) {
+                if (!live_order)
+                    message = "Use R+A or R+B on a song";
+                else if (row <= session.index)
+                    message = "Choose an upcoming track";
+                else if (keys & KEY_X) {
+                    pocket_remove(&session, row);
+                    if (row >= q->count)
+                        row--;
+                } else {
+                    unsigned to = (keys & KEY_LEFT) ? row - 1 : row + 1;
+                    if (to > session.index && to < q->count) {
+                        pocket_move(&session, row, to);
+                        row = to;
+                    }
+                }
+            }
+        }
+        if (keys & KEY_Y) {
+            if (!paused)
+                message = "Pause before saving";
+            else {
+                if (live_order)
+                    pocket_mark(&session, session.index, audio_seconds());
+                message = pocket_store(&session) ? "Saved" : tr(UI_SAVE_ERR);
+            }
+        }
+    }
+    if (!keys && tick % 30)
+        return;
+    // Refresh the top screen without repainting the underlying browser.
+    queue_dirty = false;
+    draw();
+    if (!tick || keys) {
+        dmaFillHalfWords(0x9041, sub, 256 * 192 * 2);
+        header(&bottom, "Up next");
+        for (unsigned i = row / 6 * 6; i < q->count && i < row / 6 * 6 + 6; i++) {
+            unsigned y = 4 + i % 6 * 2;
+            if (i == row)
+                control_box(4, y * 8 - 3, 248, 14, 0x94e2);
+            consoleSetCursor(&bottom, 1, y);
+            consoleSetColor(&bottom, i == row ? CONSOLE_LIGHT_CYAN : CONSOLE_WHITE);
+            printf("%c ", (live_order || active_mix) && i == session.index ? '*' : ' ');
+            label(display_name(q->path[i]), 27);
+        }
+        consoleSetColor(&bottom, CONSOLE_WHITE);
+        if (!q->count) {
+            consoleSetCursor(&bottom, 1, 6);
+            printf("Empty. Back to list with B.\n R+A Play next   R+B Append");
+        }
+        consoleSetCursor(&bottom, 1, 16);
+        if (message)
+            label(message, 29);
+        else if (q->count)
+            printf("%u of %u", row + 1, q->count);
+        consoleSetCursor(&bottom, 1, 18);
+        printf("A Pause   B Back\n Left/right Move   X Remove\n Y Save when paused");
+    }
+    consoleSelect(&bottom);
+    consoleSetCursor(&bottom, 1, 2);
+    printf("%-7s %u:%02u  ", paused ? "Paused" : "Playing", audio_seconds() / 60,
+           audio_seconds() % 60);
+}
+static bool enqueue_selection(bool next)
+{
+    int chosen = queue[queue_cursor];
+    if (!is_song(chosen) || cue_count || tracks || !is_song(cursor))
+        return false;
+    char cwd[MEDIA_PATH];
+    if (!getcwd(cwd, sizeof cwd))
+        return false;
+    int index = live_order ? (int)session.index : active_mix ? (int)mix_order[cursor] : -1;
+    if (!pocket_enqueue_live(&session, cwd, items[cursor].name, index, items[chosen].name, next))
+        return false;
+    audio_plan(NULL, -1);
+    planned_cursor = -1;
+    folder_session = live_order = true;
+    return true;
+}
+
 static void skip(int step, bool manual)
 {
+    if (live_order) {
+        if (!step)
+            return;
+        int index = (int)session.index + step;
+        // The queue can contain missing tracks from another card layout.
+        while (index >= 0 && (unsigned)index < session.queue.count) {
+            struct stat st;
+            const char *path = session.queue.path[index];
+            enum Kind type = kind(path);
+            if ((type == MUSIC || type == VIDEO) && !playlist_file(path) && !stat(path, &st) &&
+                S_ISREG(st.st_mode) && st.st_size > 0)
+                break;
+            index += step;
+        }
+        if (index >= 0 && (unsigned)index < session.queue.count) {
+            back();
+            play_mix(index, false);
+        } else if (!manual)
+            back();
+        return;
+    }
+
     if (!manual && play_order() == REPEAT_ONE && tracks && game_step(0)) {
         completed = false;
         return;
@@ -5167,7 +5312,7 @@ static void playback_marks(void)
 
 static bool checkpoint(void)
 {
-    if (active_mix)
+    if (active_mix || live_order)
         return true;
     if (mode != MUSIC || !prefs.resume_music || plugins.children || tracks || audio_error)
         return true;
@@ -5520,6 +5665,34 @@ int main(int argc, char **argv)
                 k = 0;
             }
             k = filter_idle(k);
+            if (mode == MUSIC && queue && allowed_library() && !mixer_open && !spectrum.active &&
+                !live_editor) {
+                bool adding = (keysHeld() & KEY_R) && (k & (KEY_A | KEY_B));
+                if (adding || ((keysHeld() & KEY_L) && (k & KEY_SELECT))) {
+                    bool ok = !adding || enqueue_selection(k & KEY_A);
+                    if (!adding && active_mix && !live_order) {
+                        // Editing an already queued track must target this occurrence.
+                        session.index = mix_order[cursor];
+                        session.second = session.bytes = session.stamp = 0;
+                        audio_plan(NULL, -1);
+                        planned_cursor = -1;
+                        folder_session = live_order = true;
+                    }
+                    music_keys_state = (MusicKeys){0};
+                    if (ok) {
+                        live_editor = true;
+                        sample_tick = 0;
+                    } else {
+                        consoleSelect(&bottom);
+                        consoleSetCursor(&bottom, 1, 22);
+                        printf("Cannot queue this item");
+                    }
+                    k = 0;
+                }
+            }
+            unsigned editor_key = live_editor ? k : 0;
+            if (live_editor)
+                k = 0;
             if (mode == MUSIC && queue && !plugins.children && !mixer_open && !spectrum.active &&
                 (keysHeld() & KEY_R) && (k & KEY_SELECT)) {
                 if (!timed_text)
@@ -5780,6 +5953,13 @@ int main(int argc, char **argv)
                         back();
                     }
                     draw();
+                    continue;
+                }
+                if (live_editor) {
+                    if (blank_music || keysHeld() & KEY_LID)
+                        live_close();
+                    else
+                        live_queue_input(editor_key, sample_tick);
                     continue;
                 }
                 if (spectrum.active) {
