@@ -1,4 +1,6 @@
 #include "media_info.h"
+#include "avi_tags.h"
+#include "video_rate.h"
 #include "wave.h"
 #include "aac.h"
 #include <stdlib.h>
@@ -64,7 +66,9 @@ bool media_probe(const char *path, MediaInfo *m)
             if (le(a + 4))
                 m->fps10 = 10000000 / le(a + 4);
         }
-        m->video = find(b, n, "XVID", 0) ? "Xvid" : find(b, n, "MJPG", 0) ? "MJPEG" : "Other AVI";
+        const uint8_t *format = find(b, n, "strf", 24);
+        m->video = format && mpeg4_part2(format + 20) ? "Xvid"
+                   : format && avi_mjpeg(format + 20) ? "MJPEG" : "Other AVI";
         const uint8_t *audio = find(b, n, "auds", 0);
         if (audio) {
             const uint8_t *fmt = find(audio, n - (audio - b), "strf", 12);
@@ -74,8 +78,8 @@ bool media_probe(const char *path, MediaInfo *m)
                 m->hz = le(fmt + 8);
             }
         }
-        if (!strcmp(m->video, "Xvid") && (m->width != 256 || m->height % 16))
-            m->advice = "Xvid needs 256 wide, 16n high";
+        if (!strcmp(m->video, "Xvid") && (m->width != 256 || m->height % 2))
+            m->advice = "Xvid needs 256 x even height";
     } else if (le(b) == 0xa3df451a) {
         m->container = find(b, n, "webm", 0) ? "WebM" : "Matroska";
         m->video = find(b, n, "V_VP8", 0)     ? "VP8"
@@ -127,8 +131,11 @@ check:
     if (!ok)
         m->advice = "Cannot read header";
     else if (m->video && strcmp(m->video, "FVDS") && strcmp(m->video, "MPEG") &&
-             (m->width > 256 || m->height > 192 || m->fps10 > 150))
-        m->advice = "Over 256x192 or 15 fps";
+             (m->width > 256 || m->height > 192))
+        m->advice = "Over 256x192";
+    else if (!m->advice && m->video && strcmp(m->video, "FVDS") && strcmp(m->video, "MPEG") &&
+             m->fps10 > 10 * VIDEO_DRAW_FPS && m->channels <= 2)
+        m->advice = m->fps10 > 10 * VIDEO_INPUT_FPS ? "Over 60 fps" : "Auto frame skip";
     else if (m->channels > 2)
         m->advice = "Only mono and stereo";
     return ok;

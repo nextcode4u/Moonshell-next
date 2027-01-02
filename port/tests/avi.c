@@ -34,6 +34,42 @@ int main(int argc, char **argv)
     unsigned shown = 0, dropped = 0;
     assert(argc == 2);
     FILE *f = fopen(argv[1], "rb");
+    if (strstr(argv[1], "overlimit.")) {
+        assert(f);
+        if (strstr(argv[1], ".avi"))
+            assert(!avi_open(f) && avi_issue == ISSUE_RATE);
+        else
+            assert(!mkv_open(f));
+        fclose(f);
+        puts("PASS rates over 60 fps rejected");
+        return 0;
+    }
+    if (strstr(argv[1], "fast60.")) {
+        bool mkv = strstr(argv[1], ".mkv") != NULL;
+        assert(f && (mkv ? mkv_open(f) : avi_open(f)));
+        unsigned rate = mkv ? mkv_rate() : avi_rate();
+        assert((mkv ? mkv_length() : avi_length()) == rate * 2);
+        for (unsigned ms = 0; ms < 2000; ms++) {
+            assert(mkv ? mkv_draw(f, ms, screen, &shown, &dropped)
+                       : avi_draw(f, ms, screen, &shown, &dropped));
+        }
+        assert(shown == 30 && dropped >= 85 && dropped <= 87);
+        assert(mkv ? mkv_seek(0) : avi_seek(f, 0));
+        assert(mkv ? mkv_draw(f, 0, screen, &shown, &dropped)
+                   : avi_draw(f, 0, screen, &shown, &dropped));
+        assert(shown == 31);
+        assert(mkv ? mkv_seek(0) : avi_seek(f, 0));
+        assert(mkv ? mkv_draw(f, 1, screen, &shown, &dropped)
+                   : avi_draw(f, 1, screen, &shown, &dropped));
+        assert(shown == 32);
+        if (mkv)
+            mkv_close();
+        else
+            avi_close();
+        fclose(f);
+        puts("PASS 60 fps MJPEG, 30 presentations in two seconds and same-slot seek");
+        return 0;
+    }
     if (strstr(argv[1], "xvid.avi")) {
         FILE *copy = tmpfile();
         assert(f && copy);
@@ -81,6 +117,7 @@ int main(int argc, char **argv)
         assert(mkv_rate() == 24000 && mkv_length() == 240000);
         int16_t pcm[512];
         unsigned pos = 0;
+        bool fast = strstr(argv[1], "fast30") != NULL;
         for (unsigned ms = 0; ms < 10000; ms += 100) {
             assert(mkv_draw(f, ms + 10, screen, &shown, &dropped));
             for (int i = 0; i < 10; i++) {
@@ -88,12 +125,15 @@ int main(int argc, char **argv)
                 pos += 240;
             }
         }
-        assert(pos == 240000 && !mkv_read(f, pcm, 1) && shown == 100 && !dropped);
+        assert(pos == 240000 && !mkv_read(f, pcm, 1));
+        if (fast)
+            printf("VP8 frames %u, skipped %u\n", shown, dropped);
+        assert(shown - dropped == 100 && (fast ? dropped > 180 : !dropped));
         assert(mkv_seek(72000) && mkv_read(f, pcm, 256) == 256 &&
                mkv_draw(f, 3000, screen, &shown, &dropped));
         mkv_close();
         fclose(f);
-        puts("PASS WebM VP8 and Opus, 100 pictures, end padding and seek");
+        puts("PASS WebM VP8 and Opus, 100 presentations, end padding and seek");
         return 0;
     }
     if (strstr(argv[1], ".mkv")) {

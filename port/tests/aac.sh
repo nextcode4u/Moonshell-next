@@ -30,3 +30,6 @@ for profile in main high;do
     ffmpeg -v error -y -f lavfi -i testsrc2=size=160x112:rate=10:duration=3 -i raw.m4a -c:a copy -c:v libx264 -profile:v "$profile" -threads 1 "$profile.mp4"
     "$dir/check" "$profile.mp4"
 done
+
+ffmpeg -v error -y -f lavfi -i testsrc2=size=160x112:rate=30:duration=3 -i raw.m4a -c:a copy -c:v libx264 -profile:v baseline -bf 0 -refs 1 -g 10 -threads 1 fast30.mp4
+"$dir/check" fast30.mp4
