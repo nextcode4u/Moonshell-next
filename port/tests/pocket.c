@@ -5,6 +5,22 @@
 int main(void)
 {
     Pocket p = {0};
+    assert(pocket_enqueue_live(&p, "sd:/Music", "Intro.wav", -1, "Intro.wav", false));
+    assert(pocket_enqueue_live(&p, "sd:/Music", "Intro.wav", 1, "End.wav", true));
+    assert(p.queue.count == 3 && p.index == 1 && !strcmp(p.queue.path[2], "/Music/End.wav"));
+    assert(pocket_enqueue_live(&p, "sd:/Music", "Intro.wav", -1, "Middle.wav", true));
+    assert(p.index == 1 && !strcmp(p.queue.path[2], "/Music/Middle.wav"));
+    assert(!pocket_enqueue_live(&p, "sd:/Music", "Other.wav", 1, "x.wav", true));
+    assert(!pocket_enqueue_live(&p, "sd:/Music", "Other.wav", -1, "fat:/x.wav", true));
+    assert(p.index == 1 && p.queue.count == 4);
+    while (p.queue.count < MIX_CAPACITY - 1)
+        assert(pocket_append(&p, "/", "Song.wav", false));
+    assert(!pocket_enqueue_live(&p, "/", "New.wav", -1, "Last.wav", false));
+    assert(p.queue.count == MIX_CAPACITY - 1 && p.index == 1);
+    assert(pocket_enqueue_live(&p, "sd:/Music", "Intro.wav", 1, "Final.wav", false));
+    assert(p.queue.count == MIX_CAPACITY &&
+           !pocket_enqueue_live(&p, "/", "A.wav", -1, "B.wav", true));
+    pocket_free(&p);
     assert(pocket_load(&p));
     assert(pocket_append(&p, "sd:/Songs", "A.wav", false));
     assert(pocket_append(&p, "sd:/Songs", "A.wav", false));

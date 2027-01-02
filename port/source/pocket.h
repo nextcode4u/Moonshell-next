@@ -22,3 +22,8 @@ bool pocket_mark(Pocket *p, unsigned index, unsigned second);
 void pocket_move(Pocket *p, unsigned from, unsigned to);
 void pocket_remove(Pocket *p, unsigned index);
 bool pocket_append(Pocket *p, const char *cwd, const char *name, bool next);
+
+// Attach a playing file to the queue and add a selection in one operation.
+// A negative occurrence means playback began outside the persistent queue.
+bool pocket_enqueue_live(Pocket *p, const char *folder, const char *playing, int occurrence,
+                         const char *selection, bool next);

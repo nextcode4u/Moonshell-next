@@ -280,3 +280,48 @@ bool pocket_store(Pocket *p)
     }
     return ok;
 }
+
+bool pocket_enqueue_live(Pocket *p, const char *folder, const char *playing, int occurrence,
+                         const char *selection, bool next)
+{
+    Mix *q = &p->queue;
+    unsigned old = q->count;
+    if (old >= MIX_CAPACITY || !mix_add(q, folder, playing))
+        return false;
+    // Keep the actual occurrence for repeated tracks. When entering from the
+    // browser, prefer a matching saved position over the first duplicate.
+    const char *absolute = q->path[old];
+    if (occurrence < 0) {
+        if (p->index < old && !strcasecmp(absolute, q->path[p->index]))
+            occurrence = p->index;
+        else
+            for (unsigned i = 0; i < old; i++)
+                if (!strcasecmp(absolute, q->path[i])) {
+                    occurrence = i;
+                    break;
+                }
+    }
+    bool insert = occurrence < 0;
+    if (!insert) {
+        bool matches = (unsigned)occurrence < old && !strcasecmp(absolute, q->path[occurrence]);
+        mix_remove(q, old);
+        if (!matches)
+            return false;
+    }
+    if (!mix_add(q, folder, selection)) {
+        if (insert)
+            mix_remove(q, old);
+        return false;
+    }
+    if (insert) {
+        mix_move(q, old, 0);
+        occurrence = 0;
+    }
+    if (insert || p->index != (unsigned)occurrence)
+        p->second = p->bytes = p->stamp = 0;
+    p->index = occurrence;
+    if (next)
+        mix_move(q, q->count - 1, p->index + 1);
+    p->changed = true;
+    return true;
+}
