@@ -555,6 +555,9 @@ void synth_full(struct mad_synth *, struct mad_frame const *,
  * DESCRIPTION:	perform full frequency PCM synthesis
  */
 static
+#if defined(MOONSHELL_NEXT) && defined(__arm__)
+__attribute__((section(".itcm.mad_synth"), noinline))
+#endif
 void synth_full(struct mad_synth *synth, struct mad_frame const *frame,
 		unsigned int nch, unsigned int ns)
 {

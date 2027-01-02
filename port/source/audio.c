@@ -276,9 +276,26 @@ static unsigned read_source(int16_t *dst, unsigned count)
     while (i < count) {
         if (pcm_index == synth.pcm.length && !decode())
             break;
-        *dst++ = sample(synth.pcm.samples[0][pcm_index]);
-        *dst++ = sample(synth.pcm.samples[synth.pcm.channels - 1][pcm_index++]);
-        i++;
+        // Consume a run from this MPEG frame before checking the decoder again.
+        unsigned n = synth.pcm.length - pcm_index;
+        if (!n)
+            break;
+        if (n > count - i)
+            n = count - i;
+        const mad_fixed_t *left = synth.pcm.samples[0] + pcm_index;
+        if (synth.pcm.channels == 1) {
+            for (unsigned j = 0; j < n; j++)
+                dst[2 * j] = dst[2 * j + 1] = sample(left[j]);
+        } else {
+            const mad_fixed_t *right = synth.pcm.samples[1] + pcm_index;
+            for (unsigned j = 0; j < n; j++) {
+                dst[2 * j] = sample(left[j]);
+                dst[2 * j + 1] = sample(right[j]);
+            }
+        }
+        pcm_index += n;
+        dst += 2 * n;
+        i += n;
     }
     return i;
 }
