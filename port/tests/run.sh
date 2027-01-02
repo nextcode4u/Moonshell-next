@@ -97,6 +97,8 @@ cc -O1 -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/option_rows.c s
 "$dir/rows-test"
 cc -O1 -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/classic.c source/option_rows.c source/classic.c source/reader.c source/labels.c source/skin.c -lm -o "$dir/classic-ui-test"
 "$dir/classic-ui-test" "$@"
+cc -std=c11 -O2 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/planar.c -o "$dir/planar"
+"$dir/planar"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/index.c source/dpg_index.c -o "$dir/index"
 "$dir/index"
 cc -std=c11 -Wall -Wextra -fsanitize=undefined -no-pie tests/clock.c -o "$dir/clock"

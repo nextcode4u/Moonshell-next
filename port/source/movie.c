@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "movie.h"
+#include "planar.h"
 #include "video_service.h"
 #include "fv.h"
 #include <strings.h>
@@ -75,8 +76,6 @@ void movie_vblank(void)
     ready = false;
 }
 
-static int clamp(int n) { return n < 0 ? 0 : n > 255 ? 31 : n >> 3; }
-
 static void present(const mpeg2_info_t *info)
 {
     ready = true;
@@ -84,19 +83,8 @@ static void present(const mpeg2_info_t *info)
     const mpeg2_sequence_t *seq = info->sequence;
     unsigned w = seq->picture_width, h = seq->picture_height;
     const mpeg2_fbuf_t *frame = info->display_fbuf;
-    for (unsigned y = 0; y < h; y++) {
-        u16 *dst = screen + (y + (192 - h) / 2) * 256 + (256 - w) / 2;
-        for (unsigned x = 0; x < w; x += 2) {
-            unsigned c = (y / 2) * seq->chroma_width + x / 2;
-            int u = frame->buf[1][c] - 128, v = frame->buf[2][c] - 128;
-            int r = 409 * v, g = -100 * u - 208 * v, b = 516 * u;
-            for (unsigned i = 0; i < 2 && x + i < w; i++) {
-                int l = 298 * (frame->buf[0][y * seq->width + x + i] - 16) + 128;
-                *dst++ =
-                    BIT(15) | RGB15(clamp((l + r) >> 8), clamp((l + g) >> 8), clamp((l + b) >> 8));
-            }
-        }
-    }
+    planar420(frame->buf[0], frame->buf[1], frame->buf[2], seq->width, seq->chroma_width, screen, w,
+              h);
 }
 
 void movie_close(void)
