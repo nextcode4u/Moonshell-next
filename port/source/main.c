@@ -781,7 +781,7 @@ static bool show_file_error(void)
                                    UI_BAD_PHOTO, UI_BAD_TEXT, UI_BAD_SKIN, UI_FULL, UI_FAILED};
     if (!notice)
         return false;
-    bool error = notice == issue_notice;
+    bool error = notice == issue_notice || notice == audio_error;
     for (unsigned i = 0; i < sizeof errors / sizeof *errors; i++)
         if (notice == tr(errors[i]))
             error = true;
@@ -794,7 +794,7 @@ static bool show_file_error(void)
     consoleSetColor(&top, 1);
     // Each non-ASCII label cell is encoded by a pair of tile bytes.
     unsigned line = 17;
-    for (const char *text = notice; *text && line < 22; line += 2) {
+    for (const char *text = display_notice(notice); *text && line < 22; line += 2) {
         consoleSetCursor(&top, 2, line);
         int count = 0, split = 0;
         for (int i = 0; i < 21 && text[count]; i++) {
