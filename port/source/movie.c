@@ -352,7 +352,11 @@ bool movie_update(unsigned milliseconds)
 bool movie_service(void)
 {
     // Feed silence instead of repeating a stale audio buffer while searching.
-    return (REG_KEYINPUT & KEY_B) && audio_update();
+    if (!(REG_KEYINPUT & KEY_B)) {
+        movie_issue = ISSUE_CANCEL;
+        return false;
+    }
+    return audio_update();
 }
 
 bool movie_seek(int seconds)

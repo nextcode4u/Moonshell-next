@@ -6038,13 +6038,21 @@ int main(int argc, char **argv)
                 }
             }
             if (mode == VIDEO) {
+                // Honor Back before a late picture polls B during catch-up.
+                if (k & KEY_B) {
+                    notice = NULL;
+                    back();
+                    draw();
+                    continue;
+                }
                 bool playing = audio_update();
                 // A movie opened paused still needs its first display frame.
                 int64_t clock = (int64_t)audio_milliseconds() - video_delay;
                 if (!playing || ((!paused || !timing.pictures) &&
                                  !movie_update(clock > 0 ? (unsigned)clock : 0))) {
                     completed = !playing && !audio_error;
-                    notice = playing && !audio_error ? problem(movie_issue) : audio_error;
+                    notice = playing && !audio_error && movie_issue != ISSUE_CANCEL
+                                 ? problem(movie_issue) : audio_error;
                     if (!chapter_stop && !playing && !audio_error && mixed && play_order() != ONCE)
                         skip(1, false);
                     else
