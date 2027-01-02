@@ -349,7 +349,7 @@ do {                        \
     val = (SBITS (val, 1) ^ 2047) << 4;    \
 } while (0)
 
-static CODE_IN_ITCM_DPG void get_mpeg1_intra_block (mpeg2_decoder_t * const decoder)
+static CODE_IN_ITCM_DPG int get_mpeg1_intra_block (mpeg2_decoder_t * const decoder)
 {
   int i;
   int j;
@@ -370,7 +370,9 @@ static CODE_IN_ITCM_DPG void get_mpeg1_intra_block (mpeg2_decoder_t * const deco
 
   NEEDBITS (bit_buf, bits, bit_ptr);
 
-  while (1) {
+  /* B-14 code 10 immediately after DC means no AC coefficients. */
+  int flat = UBITS (bit_buf, 2) == 2;
+  while (!flat) {
     if (bit_buf >= 0x28000000) {
 
       tab = DCT_B14AC_5 + (UBITS (bit_buf, 5) - 5);
@@ -464,6 +466,21 @@ static CODE_IN_ITCM_DPG void get_mpeg1_intra_block (mpeg2_decoder_t * const deco
   decoder->bitstream_buf = bit_buf;
   decoder->bitstream_bits = bits;
   decoder->bitstream_ptr = bit_ptr;
+  return flat;
+}
+
+static CODE_IN_ITCM_DPG void copy_intra(mpeg2_decoder_t *decoder, uint8_t *dest, int stride)
+{
+  if (decoder->coding_type != D_TYPE && get_mpeg1_intra_block(decoder)) {
+    /* Same row and column rounding as the full inverse transform. */
+    int level = (decoder->DCTblock[0] + 64) >> 7;
+    unsigned char dc = level < 0 ? 0 : level > 255 ? 255 : level;
+    decoder->DCTblock[0] = 0;
+    for (int row = 0; row < 8; row++)
+      __builtin_memset(dest + row * stride, dc, 8);
+  } else {
+    mpeg2_idct_copy(decoder->DCTblock, dest, stride);
+  }
 }
 
 static int get_mpeg1_non_intra_block (mpeg2_decoder_t * const decoder)
@@ -608,16 +625,7 @@ static int get_mpeg1_non_intra_block (mpeg2_decoder_t * const decoder)
     decoder->DCTblock[0] = \
       decoder->dc_dct_pred[cc] += get_chroma_dc_dct_diff (decoder); \
  \
-/*  if (decoder->mpeg1) { */ \
-    if (decoder->coding_type != D_TYPE) \
-      get_mpeg1_intra_block (decoder); \
-/* \
-  } else if (decoder->intra_vlc_format) \
-    get_intra_block_B15 (decoder, decoder->quantizer_matrix[cc ? 2 : 0]); \
-  else \
-    get_intra_block_B14 (decoder, decoder->quantizer_matrix[cc ? 2 : 0]); \
-*/ \
-  mpeg2_idct_copy (decoder->DCTblock, dest, stride); \
+  copy_intra(decoder, dest, stride); \
 }
 #undef bit_buf
 #undef bits

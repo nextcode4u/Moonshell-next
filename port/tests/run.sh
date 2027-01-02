@@ -99,6 +99,10 @@ cc -O1 -Wall -std=c11 -fsanitize=address,undefined -no-pie tests/classic.c sourc
 "$dir/classic-ui-test" "$@"
 cc -std=c11 -O2 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/planar.c -o "$dir/planar"
 "$dir/planar"
+video=../source/arm9/source/plugin/Video/libmpeg2
+cc -std=gnu11 -O2 -Itests/dpg -I"$video" -DMOONSHELL_NEXT -ffunction-sections -Wl,--gc-sections \
+    -fwrapv -fno-strict-aliasing -fsanitize=address -no-pie "$video/idct.c" tests/dpg_flat.c -o "$dir/dpg-flat"
+"$dir/dpg-flat"
 cc -std=c11 -Wall -Wextra -fsanitize=address,undefined -no-pie tests/index.c source/dpg_index.c -o "$dir/index"
 "$dir/index"
 cc -std=c11 -Wall -Wextra -fsanitize=undefined -no-pie tests/clock.c -o "$dir/clock"
