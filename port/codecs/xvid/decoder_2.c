@@ -60,6 +60,9 @@
 #include "image/postprocessing.h"
 #include "utils/mem_align.h"
 
+extern void simple_idct_put_armv5te(uint8_t *, int, int16_t *);
+extern void simple_idct_add_armv5te(uint8_t *, int, int16_t *);
+
 #define DIV2ROUND(n)  (((n)>>1)|((n)&1))
 #define DIV2(n)       ((n)>>1)
 #define DIVUVMOV(n) (((n) >> 1) + roundtab_79[(n) & 0x3]) //
@@ -117,7 +120,7 @@ decoder_mbintra(DECODER * dec,
 {
 
   DECLARE_ALIGNED_MATRIX(block, 6, 64, int16_t, CACHE_LINE);
-  DECLARE_ALIGNED_MATRIX(data, 6, 64, int16_t, CACHE_LINE);
+  DECLARE_ALIGNED_MATRIX(data, 1, 64, int16_t, CACHE_LINE);
 
   uint32_t stride = dec->edged_width;
   uint32_t stride2 = stride / 2;
@@ -130,7 +133,12 @@ decoder_mbintra(DECODER * dec,
   pU_Cur = dec->cur.u + (y_pos << 3) * stride2 + (x_pos << 3);
   pV_Cur = dec->cur.v + (y_pos << 3) * stride2 + (x_pos << 3);
 
-  //memset(block, 0, 6 * 64 * sizeof(int16_t)); /* clear */
+  if (dec->interlacing && pMB->field_dct) {
+    next_block = stride;
+    stride *= 2;
+  }
+  uint8_t *dst[6] = {pY_Cur, pY_Cur + 8, pY_Cur + next_block,
+                     pY_Cur + 8 + next_block, pU_Cur, pV_Cur};
   mem_clear_arm (block, 6 * 64 * sizeof(int16_t));
 
   for (i = 0; i < 6; i++) {
@@ -179,33 +187,24 @@ decoder_mbintra(DECODER * dec,
     add_acdc(pMB, i, &block[i * 64], iDcScaler, predictors, dec->bs_version);
     stop_prediction_timer();
 
-    start_timer();
-    if (dec->quant_type == 0) {
-      dequant_h263_intra(&data[i * 64], &block[i * 64], iQuant, iDcScaler, dec->mpeg_quant_matrices);
-    } else {
-      dequant_mpeg_intra(&data[i * 64], &block[i * 64], iQuant, iDcScaler, dec->mpeg_quant_matrices);
+    unsigned pitch = i < 4 ? stride : stride2;
+    if (!dec->quant_type && !acpred_flag && !(cbp & (1 << (5 - i)))) {
+      /* Only DC survives. Match the ARMv5TE row shift and column rounding. */
+      int dc = (int16_t)(block[i * 64] * iDcScaler);
+      if (dc < 0) dc = 0;
+      if (dc > 2047) dc = 2047;
+      unsigned sample = ((dc * 8 + 32) * 16383) >> 20;
+      if (sample > 255) sample = 255;
+      for (unsigned row = 0; row < 8; row++)
+        memset(dst[i] + row * pitch, sample, 8);
+      continue;
     }
-    stop_iquant_timer();
-
-    start_timer();
-    idct((short * const)&data[i * 64]);
-    stop_idct_timer();
-
+    if (dec->quant_type == 0)
+      dequant_h263_intra(data, &block[i * 64], iQuant, iDcScaler, dec->mpeg_quant_matrices);
+    else
+      dequant_mpeg_intra(data, &block[i * 64], iQuant, iDcScaler, dec->mpeg_quant_matrices);
+    simple_idct_put_armv5te(dst[i], pitch, data);
   }
-
-  if (dec->interlacing && pMB->field_dct) {
-    next_block = stride;
-    stride *= 2;
-  }
-
-  start_timer();
-  transfer_16to8copy(pY_Cur, &data[0 * 64], stride);
-  transfer_16to8copy(pY_Cur + 8, &data[1 * 64], stride);
-  transfer_16to8copy(pY_Cur + next_block, &data[2 * 64], stride);
-  transfer_16to8copy(pY_Cur + 8 + next_block, &data[3 * 64], stride);
-  transfer_16to8copy(pU_Cur, &data[4 * 64], stride2);
-  transfer_16to8copy(pV_Cur, &data[5 * 64], stride2);
-  stop_transfer_timer();
 }
 
 void
@@ -229,10 +228,6 @@ decoder_mb_decode(DECODER * dec,
       int direction,
       const int quant,
       const uint16_t *matrix);
-  typedef void (*add_residual_function_t)(
-      uint8_t *predicted_block,
-      const int16_t *residual,
-      int stride);
 
   const get_inter_block_function_t get_inter_block = (dec->quant_type == 0)
     ? (get_inter_block_function_t)get_inter_block_h263
@@ -276,15 +271,7 @@ decoder_mb_decode(DECODER * dec,
       get_inter_block(bs, &data[0], direction, iQuant, get_inter_matrix(dec->mpeg_quant_matrices));
       stop_coding_timer();
 
-      /* iDCT */
-      start_timer();
-      idct((short * const)&data[0]);
-      stop_idct_timer();
-
-      /* Add this residual to the predicted block */
-      start_timer();
-      transfer_16to8add(dst[i], &data[0], strides[i]);
-      stop_transfer_timer();
+      simple_idct_add_armv5te(dst[i], strides[i], data);
     }
   }
 }
@@ -317,6 +304,24 @@ decoder_mbinter(DECODER * dec,
   pY_Cur = dec->cur.y + (y_pos << 4) * stride + (x_pos << 4);
   pU_Cur = dec->cur.u + (y_pos << 3) * stride2 + (x_pos << 3);
   pV_Cur = dec->cur.v + (y_pos << 3) * stride2 + (x_pos << 3);
+  /* An unchanged progressive block is just an aligned copy. No motion
+   * vector clipping, chroma rounding or interpolation is needed. */
+  if (!cbp && !bvop && pMB->mode == MODE_NOT_CODED && !dec->interlacing) {
+    const IMAGE *prev = &dec->refn[ref];
+    const uint8_t *y = prev->y + (pY_Cur - dec->cur.y);
+    const uint8_t *u = prev->u + (pU_Cur - dec->cur.u);
+    const uint8_t *v = prev->v + (pV_Cur - dec->cur.v);
+    for (i = 0; i < 16; i++)
+      memcpy(__builtin_assume_aligned(pY_Cur + i * stride, 4),
+             __builtin_assume_aligned(y + i * stride, 4), 16);
+    for (i = 0; i < 8; i++) {
+      memcpy(__builtin_assume_aligned(pU_Cur + i * stride2, 4),
+             __builtin_assume_aligned(u + i * stride2, 4), 8);
+      memcpy(__builtin_assume_aligned(pV_Cur + i * stride2, 4),
+             __builtin_assume_aligned(v + i * stride2, 4), 8);
+    }
+    return;
+  }
   for (i = 0; i < 4; i++)
     mv[i] = pMB->mvs[i];
 
