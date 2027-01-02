@@ -178,3 +178,12 @@ Use the included samples without external player associations. Record DS and DSi
 - **45–47** are ten-second test patterns with alternating audio. Check the moving bars, sound, pause, forward and reverse seeking, and return to the folder. File 47 uses an XVID-tagged MPEG-4 Part 2 stream. Test native Xvid files separately.
 - Try the same file in DS and DSi modes. Save the playback report after stopping each clip. Record any audible gaps even if the late count is zero.
 - In the music list, press L + X. Set Map ABXY to BAYX and press Y. Reopen MoonShell and verify B performs the original A action. Return to L + X, press X then Y to restore defaults.
+
+### Listening Home and voice notes
+
+1. Use SELECT + Down on two tracks, then SELECT + Up on a third. Open SELECT + Left. Reorder entries, remove one and undo it with Y. Play a track, stop partway through and restart the player. A should reopen the selected queue entry paused at the last stop.
+2. Open the album shelf twice. Compare cached counts after changing one file. Cancel a refresh and confirm that the previous index survives.
+3. Play sample 01. In the music list open L + Y, then START. Stop at a chapter boundary. Check a named bookmark and make a short voice note. Listen to it again after restarting. Verify that a cancelled recording leaves no new WAV.
+4. Try R + SELECT during playback. Check LRC scrolling and all three spectrum styles, then START to blank the screens. Test volume and unlock after a lid cycle.
+5. From Gloam run `Moon tests/Play playlist.argv`. Inspect files 43–47 with SELECT + B. The inspector reads headers and cannot guarantee continuous playback.
+6. Save a report after files 29 and 46. Compare packet loading, Opus decoding and total stream update peaks separately. Include audible interruptions and the longest observed drift.

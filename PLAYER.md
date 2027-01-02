@@ -156,15 +156,67 @@ If the saved song is available, it opens paused. Press **A** to continue. WAV po
 
 Use **B** to stop and **B** again to return to the original folder. This command reads the binary PLS2 format from 2.10 Stable. It does not read a desktop PLS radio playlist.
 
+### Listening Home
+
+The classic browser is still the default. Hold **SELECT**, then press a direction in the browser. These shortcuts are available outside Children Mode and Folder Lock.
+
+| Button with SELECT held | Action |
+|---|---|
+| Right | Open Continue Listening |
+| Left | Open Up Next |
+| Up | Insert the highlighted track after the queue's current position |
+| Down | Append the highlighted track |
+| B | Inspect a file's media header and compatibility hints |
+| A on a playlist | Create a Gloam shortcut beside the playlist on DSi SD |
+
+Tap a tab or use **L/R** to switch between Resume, Queue and Top. Tap a row to select it and tap again to open it. Press **B** to return to the browser. **SELECT** toggles whether this screen opens on startup. An explicit file launch or the existing resume-on-start setting takes priority.
+
+Enable history under **L + SELECT → X** to see up to five unfinished tracks and a list ranked by plays. MoonShell keeps up to 48 recent items here. A completed track or a stop at least ten seconds into a track counts as a play. **X** forgets an entry. Opening an unfinished entry seeks to its saved time and pauses. The cover can come from the file or a folder picture.
+
+In Queue, press **A** to play from the selected occurrence. Use **Left/Right** to reorder, **X** to remove and **Y** to undo the last removal. Otherwise Y starts the track from the beginning. The queue plays in order. Stop normally before powering off. The two generations of `listen0.bin` and `listen1.bin` in `/moonshell-next/` store the queue, position and recent listening information. Queue persistence works with history disabled. Disabling history hides earlier activity. Clearing history is separate.
+
+### Albums and recently added music
+
+Press **START** in Listening Home or tap Albums. The scan checks the current card, respects file filters and reads tags only for new or changed entries. Press **B** to cancel. The album cache is `/moonshell-next/albums.idx`. A missing cache can be rebuilt. The timestamp and file size identify changes, so replace the cache if a tag editor preserved both.
+
+- **A** opens an album or plays a track. **Y** queues the highlighted album or song.
+- **L/R** switches between albums and recently added tracks. New means first discovered by this index. The initial list follows scan order.
+- Albums group by title, with folder names as a fallback. Identical titles may be combined. The index is bounded at 1,800 tracks in DS mode and 12,000 in DSi mode. Available memory may lower this limit. An incomplete scan does not replace a complete cache.
+
+### Listening shortcuts
+
+- In the music list, hold **R** and press **SELECT** for the spectrum. **X** cycles through three styles. **A** pauses. **B** returns to the list. With a matching LRC file, Up/Down scrolls lines, **Y** follows the current cue and Left/Right adjusts timing.
+- **START** in the spectrum view switches both screens off and locks the controls. L/R adjusts volume. Hold START for about a second to unlock.
+- Open Bookmarks with **L + Y** in the music list or **Y** in video. Save a slot with **X**. **L** names it with the touch keyboard. Hold **R** to record a voice note and release to save up to ten seconds. **B** cancels recording. **SELECT** plays the note. WAV files remain in `/Recordings/` even when a reference changes.
+- In Bookmarks, Left goes back ten seconds and Right skips thirty seconds. **START** opens Chapters. Highlight a chapter and press **A** to jump, **X** to stop at its end or **Y** to cancel the stop. Use B to close each panel. Stopping returns to the list without powering off the console.
+
+Use a UTF-8 sidecar such as `Episode.chapters.txt` beside `Episode.mp3` for up to 128 chapter starts. CUE tracks are also available when opened via their sheet. Without chapters the end of the track is available.
+
+```text
+00:00:00 Introduction
+00:03:30 Interview
+00:28:10 Closing notes
+```
+
+### Launch from Gloam
+
+Save a UTF-8 text file with the extension `.argv`. Use the actual SD paths and double quotes around names with spaces. For example, this shortcut starts the first playable entry of a playlist.
+
+```text
+"sd:/apps/Moonshell-next/moonshell-next.nds" --play "sd:/Music/Road trip.m3u8"
+```
+
+Replace the arguments after the executable with `--listen`, `--queue` or `--albums` to open a page. A playlist path alone opens the list without autoplay. The test kit includes `Moon tests/Play playlist.argv`. Generating a shortcut with SELECT + A requires an SD-absolute launcher path.
+
 ### Search for music
 
 Hold **SELECT** and press **Y** in a folder or loaded playlist. Type part of a filename with the touch keyboard. Spaces separate terms, so `live 02` matches both terms in either order. ASCII letters ignore case. Use Up/Down to pick a result, Left/Right to page, A to play, X to clear the query or B to return. This filters the results screen and leaves the playback order alone.
 
-Press **R** to scan the active card without starting playback. Press it again to return to the loaded list. **B** cancels. Folder lock prevents a whole-card scan. **L** cycles through path, artist, album, genre and title. Tag search checks MP3, FLAC, Vorbis and Opus one file at a time. Use path search for untagged files and large libraries.
+Press **R** to scan the active card without starting playback. Press it again to return to the loaded list. **B** cancels. Folder lock prevents a whole-card scan. **L** cycles through path, artist, album, genre and title. Tag search checks MP3, M4A, FLAC, Vorbis and Opus one file at a time. Use path search for untagged files and large libraries.
 
 In Artist, Album and Genre, the number next to each group counts tracks. Press A to see the files. Type to narrow them by path. Press B to return. Missing tags go under **(Untagged)**. After scanning, album tracks sort by disc, track number and filename. Press Y on a group to add it in one step. If the group exceeds the remaining mix capacity, nothing is added.
 
-**Y** adds the highlighted result to a session mix. Press **START** to edit. Up/Down selects a track, Left/Right moves it and X removes it. Press START, type a new name or accept the numbered suggestion, then press START again to save an M3U8 in the current folder. Existing files are protected. The mix holds 256 entries including repeats.
+**Y** adds the highlighted result to the persistent queue. Press **START** to edit. Up/Down selects a track, Left/Right moves it and X removes it. Press START, type a new name or accept the numbered suggestion, then press START again to save an M3U8 in the current folder. Existing files are protected. The mix holds 256 entries including repeats.
 
 ### Playback tools
 
