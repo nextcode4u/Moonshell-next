@@ -73,6 +73,7 @@ static Names names_pool;
 static char folder_caption[121];
 static bool mixed, active_mix, completed;
 static Pocket session;
+static uint16_t mix_order[MIX_CAPACITY];
 static const char *self_path;
 static unsigned chapter_stop, playing_length;
 static bool jump_to(unsigned second);
@@ -1408,7 +1409,7 @@ static void log_playback(bool done)
         return;
     unsigned sec = audio_seconds();
     if (active_mix)
-        pocket_mark(&session, cursor, done ? 0 : sec);
+        pocket_mark(&session, mix_order[cursor], done ? 0 : sec);
     if (prefs.history)
         pocket_record(&session, path, sec, playing_length, done);
 }
@@ -4144,17 +4145,34 @@ static void play_mix(unsigned row, bool resume)
         return;
     Entry *entries = NULL;
     Names pool = {0};
-    int used = 0, limit = 0;
+    int used = 0, limit = 0, selected = -1;
     for (unsigned i = 0; i < session.queue.count; i++) {
         const char *path = session.queue.path[i];
         enum Kind type = kind(path);
-        if ((type != MUSIC && type != VIDEO) || playlist_file(path) ||
-            !list_append(&entries, &used, &limit, &pool, path, type, 0)) {
-            free(entries);
-            names_clear(&pool);
-            notice = "Queue unavailable";
-            return;
+        struct stat st;
+        if ((i % 16) == 0 && !(REG_KEYINPUT & KEY_B)) {
+            notice = tr(UI_CANCEL);
+            goto fail;
         }
+        if ((type != MUSIC && type != VIDEO) || playlist_file(path) || stat(path, &st) ||
+            !S_ISREG(st.st_mode) || st.st_size <= 0) {
+            if (i == row) {
+                notice = tr(UI_MISSING);
+                goto fail;
+            }
+            continue;
+        }
+        if (i == row)
+            selected = used;
+        mix_order[used] = i;
+        if (!list_append(&entries, &used, &limit, &pool, path, type, st.st_size)) {
+            notice = tr(UI_FULL);
+            goto fail;
+        }
+    }
+    if (selected < 0) {
+        notice = tr(UI_MISSING);
+        goto fail;
     }
     unsigned second = resume && row == session.index &&
                               pocket_valid(session.queue.path[row], session.bytes, session.stamp)
@@ -4167,7 +4185,7 @@ static void play_mix(unsigned row, bool resume)
     items = entries;
     count = total_entries = used;
     capacity = limit;
-    cursor = row;
+    cursor = selected;
     scroll_y = queue_y = 0;
     selected_row = -2;
     scan_failed = false;
@@ -4186,6 +4204,11 @@ static void play_mix(unsigned row, bool resume)
             notice = tr(UI_BAD_SEEK);
         }
     }
+    return;
+fail:
+    active_mix = false;
+    names_clear(&pool);
+    free(entries);
 }
 
 static Catalog catalog;
