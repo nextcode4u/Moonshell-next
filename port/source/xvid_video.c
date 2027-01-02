@@ -18,7 +18,7 @@ void xv_close(void)
 bool xv_open(unsigned height)
 {
     xv_close();
-    if (!height || height > 192 || height % 16)
+    if (!height || height > 192 || height % 2)
         return false;
     xvid_gbl_init_t init = {.version = XVID_VERSION, .cpu_flags = XVID_CPU_FORCE};
     if (xvid_global(NULL, 0, &init, NULL) < 0)

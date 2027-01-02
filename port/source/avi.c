@@ -122,7 +122,7 @@ static bool streams(FILE *f, unsigned at, unsigned end)
                     if (mpeg4_part2(b + 16)) {
                         if (a.width != 256)
                             return reject(ISSUE_XWIDTH);
-                        if (!a.height || a.height > 192 || a.height % 16)
+                        if (!a.height || a.height > 192 || a.height % 2)
                             return reject(ISSUE_XHEIGHT);
                         a.xvid = true;
                         continue;

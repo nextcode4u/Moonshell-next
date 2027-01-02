@@ -53,6 +53,8 @@ int main(int argc, char **argv)
         bad_header(f, "strh", 24, 99999999, ISSUE_RATE);
         bad_header(f, "strh", 0, 0, ISSUE_ORDER);
         bad_header(f, "strf", 4, 160, ISSUE_XWIDTH);
+        bad_header(f, "strf", 8, 136, ISSUE_NONE);
+        bad_header(f, "strf", 8, 194, ISSUE_XHEIGHT);
         bad_header(f, "strf", 8, 145, ISSUE_XHEIGHT);
         bad_header(f, "strf", 16, 0, ISSUE_CODEC);
         bad_header(f, "RIFF", 0, 0, ISSUE_AVI);

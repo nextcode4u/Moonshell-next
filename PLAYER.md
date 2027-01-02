@@ -309,11 +309,11 @@ With a compatible skin, the music buttons run from previous, pause or resume, ne
 | File | Picture | Sound |
 | --- | --- | --- |
 | MP4 or M4V | H.264 Baseline with up to two reference frames, or MJPEG | AAC-LC |
-| AVI | Xvid I/P pictures at 256 pixels wide, height a multiple of 16, or MJPEG | Constant-rate MP3, signed 16-bit PCM or silent |
+| AVI | MPEG-4 Part 2 I/P pictures at 256 pixels wide with even height, or MJPEG | Constant-rate MP3, signed 16-bit PCM or silent |
 | WebM | VP8, one visible picture per block | Opus |
 | MKV | VP8 or MJPEG | Opus or little-endian 16-bit PCM |
 
-Use constant frame rate, at most 256×192 and 15 fps. Try 160×112 for H.264 and VP8. Use DSi mode for VP8. DS-mode tests missed audio deadlines even at 160×112. AVI needs one RIFF with video first. MP3 seeking uses the declared byte rate and can be approximate. MKV and WebM use two unlaced tracks, millisecond timestamps and an in-memory index limited to 16,384 packets per track. Hold B to cancel indexing. VP9, AV1, H.264 Main/High and B-frame Xvid are unsupported.
+Use constant frame rate, at most 256×192 and 15 fps. Try 160×112 for H.264 and VP8. Use DSi mode for VP8. DS-mode tests missed audio deadlines even at 160×112. AVI needs one RIFF with video first. For MPEG-4 Part 2, try 10–12 fps and disable B-frames. Recognized tags include XVID, FMP4, DIVX, DX50 and MP4V. The tag alone does not guarantee compatibility. MP3 seeking uses the declared byte rate and can be approximate. MKV and WebM use two unlaced tracks, millisecond timestamps and an in-memory index limited to 16,384 packets per track. Hold B to cancel indexing. VP9, AV1, H.264 Main/High and B-frame Xvid are unsupported.
 
 **Lossless audio** includes integer WavPack (.wv, up to 24 bits) and 16-bit ALAC in M4A with standard compression parameters and up to 4,096 samples per packet. Use mono or stereo at 8–48 kHz. Hybrid WavPack and raw ALAC streams are unsupported.
 
