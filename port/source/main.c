@@ -440,10 +440,14 @@ static void control_box(int x, int y, int w, int h, uint16_t color)
     }
 }
 
-static void playback_progress(unsigned sec, unsigned total)
+static void progress_label(unsigned sec, unsigned total)
 {
     consoleSetCursor(&bottom, 1, 3);
     printf("%02u:%02u / %02u:%02u   Vol %3u", sec / 60, sec % 60, total / 60, total % 60, volume);
+}
+static void playback_progress(unsigned sec, unsigned total)
+{
+    progress_label(sec, total);
     control_box(8, 36, 240, 19, 0xaca4);
     unsigned fill = total ? (uint64_t)sec * 240 / total : 0;
     if (fill)
@@ -517,7 +521,6 @@ static void video_panel(void)
     static TransportState old;
     static unsigned timer, choice;
     static const char *shown;
-    static uint16_t footer[31 * 256];
     bool init = selected_row != MOVIE_PANEL;
     bool classic = skin_transport_ready();
     TransportState now = {audio_milliseconds() / 1000, audio_length(), volume, paused};
@@ -543,8 +546,24 @@ static void video_panel(void)
         if (classic)
             skin_transport_update(sub, &old, &now);
         else {
-            if (time_changed)
-                playback_progress(now.seconds, now.total);
+            if (time_changed) {
+                progress_label(now.seconds, now.total);
+                unsigned a = old.total ? (uint64_t)old.seconds * 240 / old.total : 0;
+                unsigned b = now.total ? (uint64_t)now.seconds * 240 / now.total : 0;
+                if (a > 240)
+                    a = 240;
+                if (b > 240)
+                    b = 240;
+                if (a != b)
+                    for (int y = 0; y < 19; y++) {
+                        int pad = y == 0 || y == 18 ? 3 : y == 1 || y == 17 ? 1 : 0;
+                        int from = (int)(a < b ? a : b) - pad, to = (int)(a > b ? a : b) - pad;
+                        if (from < pad)
+                            from = pad;
+                        for (int x = from; x < to; x++)
+                            sub[(36 + y) * 256 + 8 + x] = a < b ? 0xeb24 : 0xaca4;
+                    }
+            }
             if (old.paused != paused) {
                 const char *title = tr(paused ? UI_PLAY : UI_PAUSE);
                 for (unsigned i = 11; i < 21; i++)
@@ -556,7 +575,7 @@ static void video_panel(void)
     }
     bool restore = shown && !caption;
     if (restore)
-        memcpy(sub + 161 * 256, footer, sizeof footer);
+        movie_footer(sub, true);
     if (!caption) {
         if (classic && (time_changed || restore)) {
             consoleSetCursor(&bottom, 1, 21);
@@ -572,7 +591,7 @@ static void video_panel(void)
         }
     } else if (caption != shown || caption == video_message) {
         if (!shown) {
-            memcpy(footer, sub + 161 * 256, sizeof footer);
+            movie_footer(sub, false);
             // The fallback clock is above the subtitle area. Clear only the
             // footer rows that can overlap the cue.
             for (unsigned row = classic ? 21 : 22; row <= 22; row++)

@@ -77,6 +77,18 @@ void movie_vblank(void)
     ready = false;
 }
 
+// Movie bitmaps are 256 lines high. Keep the covered controls beneath
+// the 192 visible lines instead of reserving another 15.5 KiB of main RAM.
+void movie_footer(uint16_t *panel, bool restore)
+{
+    uint16_t *saved = pages[0] + 192 * 256;
+    uint16_t *footer = panel + 161 * 256;
+    if (restore)
+        memcpy(footer, saved, 31 * 256 * 2);
+    else
+        memcpy(saved, footer, 31 * 256 * 2);
+}
+
 static __attribute__((section(".itcm.movie"), noinline)) void present(const mpeg2_info_t *info)
 {
     ready = true;
