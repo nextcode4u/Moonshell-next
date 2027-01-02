@@ -10,7 +10,17 @@ static inline uint16_t video_pixel(unsigned y, int red, int green, int blue)
         17,       18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 31, 31,
         31,       31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31,
         31,       31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31};
-    int luma = 298 * ((int)y - 16) + 128 + (35 << 11);
+    // Reuse the exact fixed-point luma term across all three channels.
+#define Y(n) (298 * ((n) - 16) + 128 + (35 << 11))
+#define Y4(n) Y(n), Y(n+1), Y(n+2), Y(n+3)
+#define Y16(n) Y4(n), Y4(n+4), Y4(n+8), Y4(n+12)
+#define Y64(n) Y16(n), Y16(n+16), Y16(n+32), Y16(n+48)
+    static const int scaled[256] = {Y64(0), Y64(64), Y64(128), Y64(192)};
+#undef Y64
+#undef Y16
+#undef Y4
+#undef Y
+    int luma = scaled[y];
     return 0x8000 | levels[(luma + red) >> 11] | (levels[(luma + green) >> 11] << 5) |
            (levels[(luma + blue) >> 11] << 10);
 }
