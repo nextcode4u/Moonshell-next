@@ -28,14 +28,14 @@ void catalog_free(Catalog *c)
 }
 static Song *find(Catalog *c, const char *path)
 {
-    unsigned slot = hash(path) % (2 * c->limit);
+    unsigned slot = hash(path) % (3 * c->limit);
     while (c->hash[slot]) {
         Song *s = c->song + c->hash[slot] - 1;
         if (!strcmp(s->path, path))
             return s;
-        slot = (slot + 1) % (2 * c->limit);
+        slot = (slot + 1) % (3 * c->limit);
     }
-    if (c->count >= c->limit)
+    if (c->count >= 2 * c->limit)
         return NULL;
     if (c->count == c->cap) {
         Song *items = realloc(c->song, (c->cap + 64) * sizeof *items);
@@ -90,7 +90,7 @@ bool catalog_begin(Catalog *c, unsigned limit)
     if (!limit || limit > 16384)
         return false;
     c->limit = limit;
-    c->hash = calloc(2 * limit, sizeof *c->hash);
+    c->hash = calloc(3 * limit, sizeof *c->hash);
     if (!c->hash)
         return false;
     FILE *f = fopen(DATA, "rb");
@@ -102,7 +102,7 @@ bool catalog_begin(Catalog *c, unsigned limit)
         if (!ok) {
             catalog_free(c);
             c->limit = limit;
-            c->hash = calloc(2 * limit, sizeof *c->hash);
+            c->hash = calloc(3 * limit, sizeof *c->hash);
             if (!c->hash)
                 return false;
             c->dirty = true;
@@ -115,14 +115,18 @@ bool catalog_visit(Catalog *c, const char *path, unsigned bytes)
     struct stat st;
     if (stat(path, &st) || !S_ISREG(st.st_mode))
         return true;
+    // Cached files that disappeared can occupy every old slot. During
+    // discovery allow the old and new sets to coexist, then compact once.
+    if (!c->hash || c->used >= c->limit)
+        return false;
     Song *r = find(c, path);
     if (!r)
         return false;
     if (r->seen)
         return true;
-    r->seen = true;
-    c->used++;
     if (r->album && r->size == bytes && r->stamp == (uint32_t)st.st_mtime) {
+        r->seen = true;
+        c->used++;
         c->matched++;
         return true;
     }
@@ -145,6 +149,8 @@ bool catalog_visit(Catalog *c, const char *path, unsigned bytes)
     r->album = names_add(&c->names, album);
     if (!r->album)
         return false;
+    r->seen = true;
+    c->used++;
     r->size = bytes;
     r->stamp = st.st_mtime;
     r->order = ((uint32_t)(tags.disc ? tags.disc : 1) << 16) | (tags.number ? tags.number : 65535);
@@ -164,7 +170,19 @@ static bool owned(const char *path)
 }
 bool catalog_finish(Catalog *c, bool persist)
 {
-    if (!persist || (!c->dirty && c->count == c->used))
+    // Release the hash before allocating the shelf and drop stale entries
+    // even on a partial scan. Never persist an incomplete generation.
+    free(c->hash);
+    c->hash = NULL;
+    if (c->count != c->used) {
+        unsigned kept = 0;
+        for (unsigned i = 0; i < c->count; i++)
+            if (c->song[i].seen)
+                c->song[kept++] = c->song[i];
+        c->count = kept;
+        c->dirty = true;
+    }
+    if (!persist || !c->dirty)
         return true;
     if ((mkdir(ROOT, 0777) && errno != EEXIST) || !owned(DATA) || !owned(OLD) || !owned(TEMP))
         return false;

@@ -4428,8 +4428,7 @@ static void album_shelf(bool newest)
             printf("%u tracks   %u cached", catalog.used, catalog.matched);
         }
     }
-    if (state == SCAN_OK)
-        cached = catalog_finish(&catalog, true);
+    cached = catalog_finish(&catalog, state == SCAN_OK) && state == SCAN_OK;
     if (!catalog.used) {
         notice = tr(UI_NONE);
         goto finish;
