@@ -23,7 +23,7 @@ static void bad_header(FILE *f, const char *chunk, unsigned field, unsigned valu
     for (unsigned j = 0; j < 4; j++)
         assert(fputc((value >> (8 * j)) & 255, f) != EOF);
     rewind(f);
-    assert(!avi_open(f) && avi_issue == expected);
+    assert(avi_open(f) == (expected == ISSUE_NONE) && avi_issue == expected);
     avi_close();
     assert(avi_issue == expected);
     assert(!fseek(f, offset, SEEK_SET) && fwrite(buf + offset, 1, 4, f) == 4);
@@ -44,6 +44,12 @@ int main(int argc, char **argv)
         assert(!ferror(f));
         fclose(f);
         f = copy;
+        const char *tags[] = {"FMP4", "mp4v", "DX50", "DivX", "xViD", "H264", "DIV3"};
+        for (unsigned i = 0; i < sizeof tags / sizeof tags[0]; i++) {
+            const char *t = tags[i];
+            unsigned code = t[0] | t[1] << 8 | t[2] << 16 | (unsigned)t[3] << 24;
+            bad_header(f, "strf", 16, code, i < 5 ? ISSUE_NONE : ISSUE_CODEC);
+        }
         bad_header(f, "strh", 24, 99999999, ISSUE_RATE);
         bad_header(f, "strh", 0, 0, ISSUE_ORDER);
         bad_header(f, "strf", 4, 160, ISSUE_XWIDTH);

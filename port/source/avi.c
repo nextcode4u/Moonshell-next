@@ -47,6 +47,16 @@ static bool reject(MediaIssue issue)
     avi_issue = issue;
     return false;
 }
+// FFmpeg's MPEG-4 Part 2 encoder normally writes FMP4, even for a
+// simple I/P stream. Keep the fixed-size and packet checks for every alias.
+static bool mpeg4_part2(const uint8_t *tag)
+{
+    char code[4];
+    for (unsigned i = 0; i < 4; i++)
+        code[i] = tag[i] >= 'a' && tag[i] <= 'z' ? tag[i] - 'a' + 'A' : tag[i];
+    return !memcmp(code, "XVID", 4) || !memcmp(code, "FMP4", 4) ||
+           !memcmp(code, "DIVX", 4) || !memcmp(code, "DX50", 4) || !memcmp(code, "MP4V", 4);
+}
 static bool streams(FILE *f, unsigned at, unsigned end)
 {
     Chunk c;
@@ -109,7 +119,7 @@ static bool streams(FILE *f, unsigned at, unsigned end)
                 } else {
                     a.width = le32(b + 4);
                     a.height = le32(b + 8);
-                    if (!memcmp(b + 16, "XVID", 4) || !memcmp(b + 16, "xvid", 4)) {
+                    if (mpeg4_part2(b + 16)) {
                         if (a.width != 256)
                             return reject(ISSUE_XWIDTH);
                         if (!a.height || a.height > 192 || a.height % 16)
@@ -117,7 +127,7 @@ static bool streams(FILE *f, unsigned at, unsigned end)
                         a.xvid = true;
                         continue;
                     }
-                    if (memcmp(b + 16, "MJPG", 4))
+                    if (memcmp(b + 16, "MJPG", 4) && memcmp(b + 16, "mjpg", 4))
                         return reject(ISSUE_CODEC);
                     if (!a.width || !a.height || a.width > 256 || a.height > 192)
                         return reject(ISSUE_SIZE);
@@ -191,7 +201,10 @@ static bool next_packet(FILE *f, Cursor *cur, bool audio)
     while (cur->next < a.end) {
         if (!chunk(f, &cur->next, a.end, &c) || !memcmp(c.tag, "LIST", 4))
             return false;
-        if ((!c.size && (audio || !a.xvid)) || memcmp(c.tag, audio ? "01wb" : "00dc", 4))
+        if (!c.size && (audio || !a.xvid))
+            continue;
+        if (audio ? memcmp(c.tag, "01wb", 4)
+                  : (memcmp(c.tag, "00dc", 4) && memcmp(c.tag, "00db", 4)))
             continue;
         if (audio && !a.mp3 && (c.size % (2 * a.channels)))
             return false;
