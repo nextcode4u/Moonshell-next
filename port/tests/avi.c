@@ -33,9 +33,17 @@ int main(int argc, char **argv)
 {
     unsigned shown = 0, dropped = 0;
     assert(argc == 2);
-    FILE *f = fopen(argv[1], strstr(argv[1], "xvid.avi") ? "r+b" : "rb");
+    FILE *f = fopen(argv[1], "rb");
     if (strstr(argv[1], "xvid.avi")) {
-        assert(f);
+        FILE *copy = tmpfile();
+        assert(f && copy);
+        unsigned char buf[4096];
+        size_t bytes;
+        while ((bytes = fread(buf, 1, sizeof buf, f)))
+            assert(fwrite(buf, 1, bytes, copy) == bytes);
+        assert(!ferror(f));
+        fclose(f);
+        f = copy;
         bad_header(f, "strh", 24, 99999999, ISSUE_RATE);
         bad_header(f, "strh", 0, 0, ISSUE_ORDER);
         bad_header(f, "strf", 4, 160, ISSUE_XWIDTH);
